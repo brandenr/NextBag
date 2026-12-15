@@ -94,7 +94,7 @@ features. In this repo that means:
 - TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
   macOS on merges to `main` and uploads both, using cloud-managed signing with
   an Admin-role App Store Connect API key from the `ASC_KEY_ID`,
-  `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets. Build number = run number. It may
+  `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets. Build number = run number and attempt (`12.1`). It may
   move to Xcode Cloud later (README). Either way the shared scheme in
   `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive action.
 

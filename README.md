@@ -37,7 +37,7 @@ One-time setup:
 `.github/workflows/testflight.yml` then archives iOS and macOS on GitHub's Mac
 runner and uploads both to TestFlight on each merge to `main` (docs-only
 changes skipped), or by hand from the Actions tab. Without the secrets it
-skips with a notice. The build number is the workflow's run number.
+skips with a notice. The build number is the run number and attempt, like `12.1`.
 
 Before a TestFlight build that adds model fields, deploy the CloudKit schema
 from Development to Production in the CloudKit Console (icloud.developer.apple.com).

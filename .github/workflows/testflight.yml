@@ -32,9 +32,10 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      # Unique, increasing build number for both platforms. If TestFlight
-      # builds later move to Xcode Cloud, start its build numbers above this.
-      BUILD_NUMBER: ${{ github.run_number }}
+      # Unique, increasing build number for both platforms: run.attempt, so a
+      # re-run after a partial upload gets a fresh number. If TestFlight builds
+      # later move to Xcode Cloud, start its build numbers above the last run.
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
     defaults:
       run:
         shell: bash
