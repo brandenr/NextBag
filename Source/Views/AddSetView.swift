@@ -11,6 +11,7 @@ struct AddSetView: View {
   @State private var theme = ""
 
   private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+  private var trimmedTheme: String { theme.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
     NavigationStack {
@@ -18,8 +19,14 @@ struct AddSetView: View {
         TextField("Name", text: $name)
         TextField("Set number", text: $setNumber)
         TextField("Theme", text: $theme)
+        if !trimmedTheme.isEmpty {
+          // Shows the brick color the theme gets across the app.
+          LabeledContent("Theme brick") { BrickTag(theme: trimmedTheme) }
+        }
       }
       .formStyle(.grouped)
+      .scrollContentBackground(.hidden)
+      .background(BrickPalette.baseplate)
       .navigationTitle("Add Set")
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -40,7 +47,7 @@ struct AddSetView: View {
     let newSet = LegoSet(
       setNumber: setNumber.trimmingCharacters(in: .whitespacesAndNewlines),
       name: trimmedName,
-      theme: theme.trimmingCharacters(in: .whitespacesAndNewlines)
+      theme: trimmedTheme
     )
     modelContext.insert(newSet)
     onAdd(newSet)
