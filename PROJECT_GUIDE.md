@@ -35,6 +35,7 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
 | `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
+| `CloudKit/NextBag.ckdb` | CloudKit schema for the models; checked by `CloudKitSchemaTests` (generator in `CloudKitSchemaFile.swift`), loaded by `.github/workflows/cloudkit-schema.yml` |
 | `NextBag-Info.plist` | Keys merged into the generated Info.plist (export compliance) |
 
 ## Building for change
@@ -71,9 +72,15 @@ features. In this repo that means:
   logs the error and opens a local-only store, so sync stops. Read `photos` through
   `LegoSet.sortedPhotos`.
 - Schema changes after the first TestFlight build must be additive (new
-  optional or defaulted properties). Deploy the CloudKit schema from
-  Development to Production in the CloudKit Console before shipping a build
-  that adds fields.
+  optional or defaulted properties). `CloudKit/NextBag.ckdb` is the schema
+  SwiftData's CloudKit mirroring expects (`CD_` record types, `CD_entityName`,
+  `_ckAsset` companions for strings and data, to-one relationships as record
+  names). `CloudKitSchemaTests` regenerates it from the models and fails on any
+  difference. The manual "CloudKit schema" workflow imports it into
+  Development with `cktool` (secret `CLOUDKIT_MANAGEMENT_TOKEN`); then deploy
+  to Production in the CloudKit Console before shipping a build that changes
+  models. Many-to-many relationships and model inheritance aren't mapped yet;
+  the test throws for them.
 - Builds without the iCloud entitlement (CI, unsigned tests) open a
   local-only store, so tests never touch CloudKit.
 - Each seeded set carries a `seedKey`. Two devices can seed before their
