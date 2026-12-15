@@ -1,0 +1,63 @@
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  claude:
+    # Listens for @claude-max specifically so it doesn't collide with
+    # GitHub's Partner Agent Claude (which owns the plain @claude
+    # mention). @claude routes to Partner Agent (Copilot-allocation);
+    # @claude-max routes here (Claude Max / Opus 4.7).
+    #
+    # Trust gate: only OWNER/MEMBER/COLLABORATOR can fire this. The job
+    # has pull-requests:write + issues:write and a long-lived OAuth
+    # token, so untrusted commenters must not be able to drive it. The
+    # gate also filters bot-quoted strings: Copilot's PR-review
+    # summaries and similar will routinely include the literal text
+    # "@claude-max" when describing this workflow, and bots are not
+    # OWNER/MEMBER/COLLABORATOR. The fork check on PR-scoped events is
+    # belt-and-suspenders for any repo ever made public.
+    #
+    # `|| ''` coalesce on review.body / issue.body — those fields can
+    # be null (Approve review with no text, issue opened without a
+    # description), which can make contains() error out. Title is
+    # required so it doesn't need the guard.
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body || '', '@claude-max') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body || '', '@claude-max') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) && github.event.pull_request.head.repo.fork == false) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body || '', '@claude-max') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) && github.event.pull_request.head.repo.fork == false) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body || '', '@claude-max') || contains(github.event.issue.title, '@claude-max')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read # Required for Claude to read CI results on PRs
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1.0.298
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+          # This is an optional setting that allows Claude to read CI results on PRs
+          additional_permissions: |
+            actions: read
+
+          # Alias tracks the latest Opus on the Max subscription — don't
+          # pin a dated model ID here.
+          claude_args: '--model opus'

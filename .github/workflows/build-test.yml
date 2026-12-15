@@ -1,0 +1,83 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    # Keep this name stable: repository governance uses it as a required check.
+    name: BrickRebuild build and tests
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      BRICKREBUILD_TEST_OUTPUT: build/ci-results
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select an available iOS simulator
+        id: simulator
+        run: |
+          set -euo pipefail
+          mkdir -p "$BRICKREBUILD_TEST_OUTPUT"
+          xcodebuild -version | tee "$BRICKREBUILD_TEST_OUTPUT/toolchain.log"
+          python3 .github/scripts/test_select_simulator.py
+          xcodebuild -showdestinations -project BrickRebuild.xcodeproj -scheme BrickRebuild \
+            2>&1 | tee "$BRICKREBUILD_TEST_OUTPUT/destinations.log"
+          simulator_id=$(python3 .github/scripts/select_simulator.py "$BRICKREBUILD_TEST_OUTPUT/destinations.log")
+          echo "id=$simulator_id" >> "$GITHUB_OUTPUT"
+
+      - name: Build and run the tests on iOS
+        env:
+          BRICKREBUILD_SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
+        run: |
+          set -euo pipefail
+          xcodebuild test -project BrickRebuild.xcodeproj -scheme BrickRebuild \
+            -destination "platform=iOS Simulator,id=$BRICKREBUILD_SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/BrickRebuildDerivedData" \
+            -resultBundlePath "$BRICKREBUILD_TEST_OUTPUT/Tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$BRICKREBUILD_TEST_OUTPUT/xcodebuild-ios.log"
+
+      - name: Confirm tests executed
+        run: |
+          set -euo pipefail
+          xcrun xcresulttool get test-results summary \
+            --path "$BRICKREBUILD_TEST_OUTPUT/Tests.xcresult" \
+            > "$BRICKREBUILD_TEST_OUTPUT/summary.json"
+          cat "$BRICKREBUILD_TEST_OUTPUT/summary.json"
+          jq -e '.result == "Passed" and .passedTests > 0 and .failedTests == 0' \
+            "$BRICKREBUILD_TEST_OUTPUT/summary.json"
+
+      - name: Build for macOS
+        run: |
+          set -euo pipefail
+          xcodebuild build -project BrickRebuild.xcodeproj -scheme BrickRebuild \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/BrickRebuildDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$BRICKREBUILD_TEST_OUTPUT/xcodebuild-macos.log"
+
+      - name: Retain build logs and test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: brickrebuild-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.BRICKREBUILD_TEST_OUTPUT }}
+          if-no-files-found: warn
+          retention-days: 14

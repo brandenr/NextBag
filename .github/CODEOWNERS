@@ -1,0 +1,18 @@
+# Requests a review from Branden on every pull request.
+#
+# Why: the GitHub mobile app's "Pull requests" tab lists PRs you authored, are
+# assigned to, or have been asked to review. A Dependabot PR is none of those by
+# default, so it never surfaces there and only shows up if you go looking in the
+# repo. This file makes every PR a review request, which is what puts bot PRs in
+# front of you on a phone.
+#
+# This is notification-only, not a merge gate. The governance workflow applies
+# `require_code_owner_reviews: false`, hardcoded in the jq expression in
+# .github/workflows/repo-governance.yml — it is deliberately not one of the knobs
+# exposed by .github/repo-governance.json. Change it there if you ever want code
+# owner approval genuinely enforced.
+#
+# Dependabot PRs additionally set `assignees` in .github/dependabot.yml — that is
+# Dependabot's own purpose-built mechanism, and it populates the "Assigned" tab.
+
+* @brandenr

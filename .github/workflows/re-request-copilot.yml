@@ -1,0 +1,48 @@
+name: Copilot PR review
+
+# Requests a GitHub Copilot code review when a PR opens, and re-requests one
+# whenever new commits change the PR diff -- so Copilot always reviews the
+# latest state. Without the re-request, Copilot's first review goes stale once
+# the author pushes fixes.
+#
+# Error handling: benign cases are warned-and-skipped -- requesting a reviewer
+# already on the PR, or "Copilot review not enabled" (no Copilot subscription),
+# both surface as a 4xx and must not fail the run. Any *unexpected* error fails
+# the job so a real breakage (auth, API outage, a typo'd reviewer login) is
+# noticed instead of silently disabling "Copilot reviews every PR".
+#
+# Skips drafts (still WIP) and fork PRs (GITHUB_TOKEN is read-only on PRs from
+# forks, so requestReviewers would 403).
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  copilot-review:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.fork == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            try {
+              await github.rest.pulls.requestReviewers({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.payload.pull_request.number,
+                reviewers: ['Copilot']
+              });
+              core.info(`Requested Copilot review on PR #${context.payload.pull_request.number}`);
+            } catch (error) {
+              // 422 = already requested / Copilot not enabled; 404 = reviewer not found.
+              // Treat those as benign; fail loudly on anything else.
+              if (error.status === 422 || error.status === 404) {
+                core.warning(`Copilot review not requested (HTTP ${error.status}): ${error.message}`);
+              } else {
+                core.setFailed(`Unexpected error requesting Copilot review: ${error.message}`);
+              }
+            }

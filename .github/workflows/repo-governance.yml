@@ -1,0 +1,43 @@
+name: Repository governance
+
+# Applies this repo's branch-protection rules, merge settings, and repo-only
+# labels. These live in repo Settings (not in version control), so this
+# workflow is the source of truth and re-asserts them:
+#   - on demand (workflow_dispatch) -- run once from the Actions tab after merge,
+#   - whenever the config below changes (push to the default branch),
+#   - weekly, to undo any drift made by hand in the UI.
+#
+# Config:
+#   .github/repo-governance.json  -- branch-protection + merge settings for THIS repo
+#   .github/labels.local.json     -- optional labels only THIS repo uses
+#
+# The steps live in brandenr/claude-plugins
+# (.github/workflows/shared-repo-governance.yml). The shared label set lives
+# there too (governance/labels.json) and is pushed to every personal repo
+# listed in governance/repos.json -- edit shared labels there, not here.
+#
+# Needs the APP_CLIENT_ID variable and APP_PRIVATE_KEY secret from the
+# "Branden CI Automation" GitHub App; see the shared workflow's header.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - .github/repo-governance.json
+      - .github/labels.local.json
+      - .github/workflows/repo-governance.yml
+  schedule:
+    - cron: "30 8 * * 1"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  apply:
+    uses: brandenr/claude-plugins/.github/workflows/shared-repo-governance.yml@main
+    with:
+      app-client-id: ${{ vars.APP_CLIENT_ID }}
+    secrets:
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}

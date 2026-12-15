@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "brandenr": {
+      "source": {
+        "source": "github",
+        "repo": "brandenr/claude-plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "dev@brandenr": true,
+    "ios@brandenr": true
+  }
+}
