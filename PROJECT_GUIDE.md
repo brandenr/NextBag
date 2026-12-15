@@ -131,17 +131,22 @@ by hand, so the look and motion stay consistent:
   builds for macOS on every PR. Its job name, `NextBag build and tests`,
   is the required check in `.github/repo-governance.json`.
 - TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
-  macOS on merges to `main` and uploads both, using cloud-managed signing with
-  an Admin-role App Store Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID`
-  and `ASC_KEY_P8` secrets. Build number = run number and attempt (`12.1`).
-  It archives with `CODE_SIGNING_ALLOWED=NO`, because Apple refuses an API key
-  when automatic signing asks for a development profile, then signs the app
-  ad hoc with its entitlements (macOS adds the sandbox, network-client and
-  read-only user-selected-files keys that the `ENABLE_*` settings normally
-  add) so export keeps them. Keep that list in step with those settings.
-  Cleanup still revokes any Apple Development certificate a run creates
-  (`.github/scripts/asc_dev_certs.rb`), since Apple limits how many can be
-  active. It may move to Xcode Cloud later (README). Either way the shared
+  macOS on merges to `main` and uploads both with an Admin-role App Store
+  Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`
+  secrets. Build number = run number and attempt (`12.1`). Signing is manual
+  and per run: `.github/scripts/asc_signing.rb` makes an Apple Distribution
+  certificate, a Mac Installer Distribution certificate and iOS/Mac App Store
+  profiles from a key generated on the runner, and cleanup deletes all of them
+  (uploaded builds stay valid). Cloud-managed signing isn't used, because
+  Apple refused it even for an Admin key ("You haven't been given access to
+  cloud-managed distribution certificates").
+  It archives with `CODE_SIGNING_ALLOWED=NO`, then signs the app ad hoc with
+  its entitlements (push set to production; macOS adds the sandbox,
+  network-client and read-only user-selected-files keys that the `ENABLE_*`
+  settings normally add) so export keeps them. Keep that list in step with
+  those settings. If one platform can't be signed, the other still uploads
+  and the run fails.
+  It may move to Xcode Cloud later (README). Either way the shared
   scheme in `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive
   action.
 
