@@ -61,6 +61,8 @@ jobs:
             --environment development --file "$SCHEMA_FILE"
 
       - name: Show Development and Production schemas
+        env:
+          IMPORTED: ${{ inputs.import }}
         run: |
           set -euo pipefail
           for environment in development production; do
@@ -72,6 +74,11 @@ jobs:
           {
             echo "### CloudKit schema"
             echo
-            echo "Development now matches \`$SCHEMA_FILE\`. To finish, open CloudKit Console, pick"
-            echo "$CONTAINER_ID, choose **Deploy Schema Changes…** and confirm."
+            if [[ $IMPORTED == true ]]; then
+              echo "Development now matches \`$SCHEMA_FILE\`. To finish, open CloudKit Console, pick"
+              echo "$CONTAINER_ID, choose **Deploy Schema Changes…** and confirm."
+            else
+              echo "Checked only: \`$SCHEMA_FILE\` is valid, and Development is unchanged."
+              echo "Run again with **import** on before you deploy to Production."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
