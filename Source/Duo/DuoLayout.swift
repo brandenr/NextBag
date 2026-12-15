@@ -128,7 +128,7 @@ struct DuoSplitView<Primary: View, Secondary: View>: View {
 /// Zero-size UIKit host for a `UIHingeInteraction`, which SwiftUI has no
 /// equivalent for. Same approach as ChoresBoard's `HingePosture`.
 private struct HingeStatusReader: UIViewRepresentable {
-  let onChange: (HingeStatus) -> Void
+  let onChange: @MainActor (HingeStatus) -> Void
 
   func makeCoordinator() -> Coordinator { Coordinator(onChange: onChange) }
 
@@ -152,10 +152,10 @@ private struct HingeStatusReader: UIViewRepresentable {
 
   @MainActor
   final class Coordinator {
-    var onChange: (HingeStatus) -> Void
+    var onChange: @MainActor (HingeStatus) -> Void
     private var last: HingeStatus?
 
-    init(onChange: @escaping (HingeStatus) -> Void) { self.onChange = onChange }
+    init(onChange: @escaping @MainActor (HingeStatus) -> Void) { self.onChange = onChange }
 
     /// Forwards only real changes; hinge updates also fire for angle moves
     /// that leave the status unchanged.

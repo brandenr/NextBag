@@ -44,7 +44,7 @@ struct ContentView: View {
         if context.panes.secondary != nil {
           // One page each side of the fold: the list left, the set right.
           DuoSplitView(context: context) {
-            NavigationStack { setList }
+            NavigationStack { setList(selectsOnTap: true) }
           } secondary: {
             NavigationStack { detail }
           }
@@ -71,7 +71,11 @@ struct ContentView: View {
     }
   }
 
-  private var setList: some View {
+  private var setList: some View { setList(selectsOnTap: false) }
+
+  /// - Parameter selectsOnTap: Outside a split view's sidebar, iPhone lists
+  ///   don't reliably select rows on tap, so the book layout selects by hand.
+  private func setList(selectsOnTap: Bool) -> some View {
     List(selection: $selection) {
       if searchText.isEmpty, !sets.isEmpty {
         Section {
@@ -85,6 +89,9 @@ struct ContentView: View {
           ForEach(section.items) { set in
             SetRow(set: set)
               .tag(set)
+              .contentShape(.rect)
+              // Simultaneous, so it never takes the tap from the list's own selection.
+              .simultaneousGesture(TapGesture().onEnded { if selectsOnTap { selection = set } })
               .listRowBackground(BrickPalette.tile)
               .contextMenu {
                 Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
@@ -146,9 +153,11 @@ struct ContentView: View {
   /// Opens a set that was just added once its brick has landed on the
   /// collection stack. Opening it at once would cover the stack on iPhone.
   private func select(added newSet: LegoSet) {
+    let selectionBefore = selection
     Task {
       if !reduceMotion { try? await Task.sleep(for: .milliseconds(800)) }
-      selection = newSet
+      // Leave it alone if a set was picked meanwhile.
+      if selection == selectionBefore { selection = newSet }
     }
   }
 
@@ -163,10 +172,6 @@ struct ContentView: View {
 private struct CollectionHeader: View {
   let sets: [LegoSet]
 
-  private func count(_ status: BuildStatus) -> Int {
-    sets.count(where: { BuildStatus(progress: $0.buildProgress) == status })
-  }
-
   var body: some View {
     HStack(alignment: .bottom, spacing: 16) {
       BrickStackView(count: sets.count, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
@@ -174,7 +179,7 @@ private struct CollectionHeader: View {
         Text(sets.count == 1 ? "1 set" : "\(sets.count) sets")
           .font(.brick(.title2))
           .foregroundStyle(BrickPalette.ink)
-        Text("\(count(.complete)) rebuilt, \(count(.inProgress)) in progress")
+        Text("\(SetOrganizer.count(sets, status: .complete)) rebuilt, \(SetOrganizer.count(sets, status: .inProgress)) in progress")
           .font(.brick(.subheadline, weight: .semibold))
           .foregroundStyle(BrickPalette.inkSecondary)
       }

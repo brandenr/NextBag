@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Stack
 
 /// The collection as a growing stack. Adding a set drops a new brick on top
-/// that lands with a squash and a click; removing one lifts it off.
+/// that lands with a squash and a click; removing one shortens the stack.
 struct BrickStackView: View {
   var count: Int
   var maximumVisible = 7

@@ -91,12 +91,16 @@ struct BrickTag: View {
 
 /// How many bricks of a progress bar are placed.
 enum BrickProgressMath {
-  /// Rounds down so a bar shows full only at 100%, but shows at least one
-  /// brick once any progress is made.
+  /// Rounds down so a bar shows full only once the set counts as rebuilt,
+  /// but shows at least one brick once it counts as started. Uses the same
+  /// thresholds as `BuildStatus`, so the bar and the status always agree.
   nonisolated static func placedBricks(progress: Double, slots: Int) -> Int {
-    guard slots > 0, progress.isFinite, progress > 0 else { return 0 }
-    let clamped = min(progress, 1)
-    return max(1, min(slots, Int((clamped * Double(slots)).rounded(.down))))
+    guard slots > 0, progress.isFinite else { return 0 }
+    switch BuildStatus(progress: progress) {
+    case .notStarted: return 0
+    case .complete: return slots
+    case .inProgress: return max(1, min(slots, Int((progress * Double(slots)).rounded(.down))))
+    }
   }
 
   nonisolated static func percent(_ progress: Double) -> Int {

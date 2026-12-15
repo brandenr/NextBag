@@ -4,7 +4,8 @@ import Testing
 
 struct BrickProgressMathTests {
   @Test(arguments: [
-    (0.0, 0), (0.05, 1), (0.1, 1), (0.35, 3), (0.99, 9), (1.0, 10), (1.5, 10), (-0.2, 0), (Double.nan, 0),
+    (0.0, 0), (0.003, 0), (0.05, 1), (0.1, 1), (0.35, 3), (0.99, 9), (0.996, 10), (1.0, 10), (1.5, 10),
+    (-0.2, 0), (Double.nan, 0),
   ])
   func placedBricks(progress: Double, expected: Int) {
     #expect(BrickProgressMath.placedBricks(progress: progress, slots: 10) == expected)
@@ -45,6 +46,12 @@ struct BrickColorTests {
     for theme in ["Star Wars", "Minecraft", "City", "", "Ninjago"] {
       #expect(BrickColor.playful.contains(BrickColor.forTheme(theme)))
     }
+  }
+
+  @Test func rowsMatchTheirSectionHeader() {
+    // Headers show `SetOrganizer.displayTheme`; rows pass the raw theme.
+    #expect(BrickColor.forTheme("Star Wars ") == BrickColor.forTheme("Star Wars"))
+    #expect(BrickColor.forTheme("") == BrickColor.forTheme(SetOrganizer.noTheme))
   }
 
   @Test func themeColorsVary() {

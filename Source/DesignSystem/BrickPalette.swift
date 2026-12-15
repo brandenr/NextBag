@@ -43,10 +43,11 @@ enum BrickColor: String, CaseIterable, Identifiable, Sendable {
 
   /// A stable color for a theme name, so "Star Wars" gets the same brick on
   /// every launch and device. `String.hashValue` is seeded per process, so
-  /// this uses its own FNV-1a hash instead.
+  /// this uses its own FNV-1a hash instead. Names go through
+  /// `SetOrganizer.displayTheme` first, so a row and its section header match.
   static func forTheme(_ theme: String) -> BrickColor {
     var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-    for byte in theme.lowercased().utf8 {
+    for byte in SetOrganizer.displayTheme(theme).lowercased().utf8 {
       hash ^= UInt64(byte)
       hash &*= 0x0000_0100_0000_01B3
     }

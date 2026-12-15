@@ -67,6 +67,9 @@ struct SetProgressPanel: View {
         completions += 1
       }
     }
+    // A new identity per set, so switching to a rebuilt set doesn't read as
+    // finishing it.
+    .id(set.persistentModelID)
   }
 
   private func step(to progress: Double) {
