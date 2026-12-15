@@ -240,14 +240,18 @@ jobs:
       - name: Delete this run's certificates, profiles, key and keychain
         if: always() && steps.key.outputs.ready == 'true'
         run: |
+          # Every cleanup step should run even if an earlier one fails (the
+          # job shell starts with -e and pipefail).
+          set +e +o pipefail
           # Uploaded builds stay valid; Apple re-signs them for TestFlight.
           if [[ -s "${ASC_CREATED:-}" ]]; then
             # Profiles first, since each names a certificate.
             for kind in profiles certificates; do
-              grep "^$kind " "$ASC_CREATED" | while read -r _ id; do
-                ruby .github/scripts/asc_signing.rb delete "$kind" "$id" \
+              while read -r listed_kind id; do
+                [[ $listed_kind == "$kind" ]] || continue
+                ruby .github/scripts/asc_signing.rb delete "$kind" "$id" < /dev/null \
                   || echo "::warning::Couldn't delete $kind $id; remove it in Certificates, Identifiers & Profiles."
-              done
+              done < "$ASC_CREATED"
             done
           fi
           rm -rf "$RUNNER_TEMP/signing"
