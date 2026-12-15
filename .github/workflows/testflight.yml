@@ -79,7 +79,10 @@ jobs:
           # Archiving creates an Apple Development certificate whose private
           # key leaves with this keychain. Note the existing ones so cleanup
           # revokes only what this run created.
-          ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.txt"
+          # Written only after a successful listing: cleanup revokes nothing
+          # without a real snapshot.
+          ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.tmp"
+          mv "$RUNNER_TEMP/dev-certs-before.tmp" "$RUNNER_TEMP/dev-certs-before.txt"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -135,8 +138,9 @@ jobs:
       - name: Revoke this run's certificates and remove key and keychain
         if: always() && steps.key.outputs.ready == 'true'
         run: |
-          if [[ -f "$RUNNER_TEMP/dev-certs-before.txt" ]]; then
-            ruby .github/scripts/asc_dev_certs.rb revoke-new "$RUNNER_TEMP/dev-certs-before.txt" \
+          if [[ -f "$RUNNER_TEMP/dev-certs-before.txt" && -n "${SIGNING_KEYCHAIN:-}" ]] \
+            && security find-certificate -a -p "$SIGNING_KEYCHAIN" > "$RUNNER_TEMP/keychain-certs.pem"; then
+            ruby .github/scripts/asc_dev_certs.rb revoke-new "$RUNNER_TEMP/dev-certs-before.txt" "$RUNNER_TEMP/keychain-certs.pem" \
               || echo "::warning::Couldn't revoke this run's development certificate; remove it in Certificates, Identifiers & Profiles."
           fi
           rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
