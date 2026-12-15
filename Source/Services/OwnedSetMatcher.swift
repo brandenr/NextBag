@@ -1,0 +1,24 @@
+import Foundation
+
+/// Answers "which of my sets could this piece be from?" by combining a
+/// catalog lookup with the sets Branden owns. Pure logic over the protocols,
+/// so it works with any catalog and is tested with a fake.
+struct OwnedSetMatcher: Sendable {
+  var catalog: any SetCatalog
+
+  /// Owned set numbers that contain the part, in the order the catalog lists them.
+  func ownedSets(containingPart partNumber: String, ownedSetNumbers: Set<String>) async throws -> [CatalogSet] {
+    let normalizedOwned = Set(ownedSetNumbers.map(Self.normalized))
+    return try await catalog.sets(containingPart: partNumber)
+      .filter { normalizedOwned.contains(Self.normalized($0.setNumber)) }
+  }
+
+  /// Catalogs write set numbers with a variant suffix ("75316-1"); owners usually don't.
+  static func normalized(_ setNumber: String) -> String {
+    let trimmed = setNumber.trimmingCharacters(in: .whitespaces).lowercased()
+    guard let dashIndex = trimmed.lastIndex(of: "-"),
+          trimmed[trimmed.index(after: dashIndex)...].allSatisfy(\.isNumber)
+    else { return trimmed }
+    return String(trimmed[..<dashIndex])
+  }
+}

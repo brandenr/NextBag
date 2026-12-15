@@ -1,0 +1,42 @@
+import Foundation
+
+// Each outside data source sits behind one of these protocols, so a feature
+// can swap a source (Rebrickable today, another catalog later) or use a fake
+// in tests and previews without touching its views.
+
+/// Set details, parts lists and themes (planned source: Rebrickable).
+protocol SetCatalog: Sendable {
+  func set(number: String) async throws -> CatalogSet
+  func parts(inSet setNumber: String) async throws -> [CatalogPart]
+  /// Sets that contain a part, for "which of my sets is this piece from?".
+  func sets(containingPart partNumber: String) async throws -> [CatalogSet]
+}
+
+/// Instruction booklets (planned source: Brickset).
+protocol InstructionsProvider: Sendable {
+  func booklets(forSet setNumber: String) async throws -> [InstructionBooklet]
+}
+
+/// Identifies parts in a photo (planned source: Brickognize).
+protocol PartRecognizer: Sendable {
+  func recognizeParts(inImage imageData: Data) async throws -> [PartMatch]
+}
+
+/// The network seam every web-backed service uses, so tests never go online.
+protocol HTTPClient: Sendable {
+  /// Sends the request and returns the body of a 2xx response.
+  func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+extension URLSession: HTTPClient {
+  func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    let (data, response) = try await data(for: request)
+    guard let httpResponse = response as? HTTPURLResponse else {
+      throw ServiceError.badResponse(statusCode: -1)
+    }
+    guard (200..<300).contains(httpResponse.statusCode) else {
+      throw ServiceError.badResponse(statusCode: httpResponse.statusCode)
+    }
+    return (data, httpResponse)
+  }
+}
