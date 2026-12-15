@@ -13,7 +13,7 @@ Read [PROJECT_GUIDE.md](PROJECT_GUIDE.md) first. Shared Claude skills come from
 [brandenr/claude-plugins](https://github.com/brandenr/claude-plugins); see
 [AI_SETUP.md](AI_SETUP.md).
 
-## Xcode Cloud and TestFlight
+## TestFlight
 
 One-time setup:
 
@@ -25,13 +25,25 @@ One-time setup:
    `com.goplaysoftware.nextbag.app-debug` too.
 2. **Web:** in App Store Connect, create the app with iOS and macOS, that
    bundle ID, and any SKU.
-3. **Mac, once:** in Xcode, Report navigator → Cloud → Get Started, pick the
-   `NextBag` product, grant access to this repo, and create a workflow
-   with Archive actions for iOS and macOS and a TestFlight internal-testing
-   post-action.
+3. **Web:** in App Store Connect → Users and Access → Integrations → App Store
+   Connect API, create a **team** key with the **Admin** role (App Manager
+   and Developer keys can't use cloud-managed signing). Download the `.p8`
+   once.
+4. **Web:** in this repo's Settings → Secrets and variables → Actions, add
+   three repository secrets: `ASC_KEY_ID` (the key ID), `ASC_ISSUER_ID` (the
+   issuer ID shown above the keys list) and `ASC_KEY_P8` (the whole text of
+   the `.p8` file, including the BEGIN and END lines).
+
+`.github/workflows/testflight.yml` then archives iOS and macOS on GitHub's Mac
+runner and uploads both to TestFlight on each merge to `main` (docs-only
+changes skipped), or by hand from the Actions tab. Without the secrets it
+skips with a notice. The build number is the workflow's run number.
 
 Before a TestFlight build that adds model fields, deploy the CloudKit schema
 from Development to Production in the CloudKit Console (icloud.developer.apple.com).
 
-After the first build, workflows can be edited in App Store Connect →
-Xcode Cloud on the web. Build numbers are set by Xcode Cloud.
+Later, Xcode Cloud (25 free hours a month with the developer membership) can
+take over: on a Mac, Xcode → Report navigator → Cloud → Get Started, pick
+`NextBag`, and add Archive actions for iOS and macOS with a TestFlight
+post-action. Set its next build number above the last GitHub run number in
+App Store Connect → Xcode Cloud → Settings, then delete `testflight.yml`.
