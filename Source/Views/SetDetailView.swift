@@ -64,7 +64,7 @@ struct SetDetailView: View {
         .padding(.vertical, 4)
         if let photoError {
           Text(photoError)
-            .foregroundStyle(BrickColor.red.fill)
+            .foregroundStyle(BrickPalette.danger)
             .font(.footnote)
         }
       } header: {

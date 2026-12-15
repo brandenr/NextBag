@@ -30,7 +30,7 @@ enum BrickColor: String, CaseIterable, Identifiable, Sendable {
     case .red:      (0xE3242B, 0xA3161C, 0xFFFFFF)
     case .yellow:   (0xFFC814, 0xC79500, 0x2A2100)
     case .blue:     (0x1E6FD9, 0x124C9C, 0xFFFFFF)
-    case .green:    (0x178C3E, 0x0F612A, 0xFFFFFF)
+    case .green:    (0x137A35, 0x0C5726, 0xFFFFFF)
     case .orange:   (0xFF7F1F, 0xC2560A, 0x2A1400)
     case .purple:   (0x7B4FD6, 0x5634A0, 0xFFFFFF)
     case .white:    (0xF4F1EA, 0xC9C3B6, 0x23262B)
@@ -65,6 +65,8 @@ enum BrickPalette {
   static let socket = Color(light: 0xE4DFD3, dark: 0x2E323A)
   static let ink = Color(light: 0x1C1F24, dark: 0xF5F3EE)
   static let inkSecondary = Color(light: 0x5A606B, dark: 0xA9AFBA)
+  /// Error text, readable on the page and on panels in both modes.
+  static let danger = Color(light: 0xB3141B, dark: 0xFF7A7F)
 }
 
 extension Color {

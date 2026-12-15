@@ -47,6 +47,15 @@ struct DuoPanes: Equatable, Sendable {
         primary: CGRect(x: 0, y: 0, width: size.width, height: hinge.minY),
         secondary: CGRect(x: 0, y: hinge.maxY, width: size.width, height: size.height - hinge.maxY)
       )
+    case .book(let hinge):
+      // Too little room on one side for a page: use the bigger side alone.
+      let left = CGRect(x: 0, y: 0, width: hinge.minX, height: size.height)
+      let right = CGRect(x: hinge.maxX, y: 0, width: size.width - hinge.maxX, height: size.height)
+      self.init(primary: left.width >= right.width ? left : right, secondary: nil)
+    case .tabletop(let hinge):
+      let top = CGRect(x: 0, y: 0, width: size.width, height: hinge.minY)
+      let bottom = CGRect(x: 0, y: hinge.maxY, width: size.width, height: size.height - hinge.maxY)
+      self.init(primary: top.height >= bottom.height ? top : bottom, secondary: nil)
     case .cover, .tented:
       self.init(primary: whole, secondary: nil)
     default:

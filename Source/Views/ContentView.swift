@@ -9,6 +9,9 @@ struct ContentView: View {
   @State private var selection: LegoSet?
   @State private var searchText = ""
   @State private var isAddingSet = false
+  /// Opens a just-added set after its brick lands; cancelled if the user
+  /// picks or deletes something first.
+  @State private var pendingSelection: Task<Void, Never>?
 
   private var sections: [SetSection<LegoSet>] {
     SetOrganizer.sections(
@@ -40,7 +43,7 @@ struct ContentView: View {
           TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $selection)
             .onAppear(perform: pinFocusedSet)
         } else {
-          splitView
+          clearOfHinge(context)
         }
       case .book:
         if context.panes.secondary != nil {
@@ -51,7 +54,7 @@ struct ContentView: View {
             NavigationStack { detail }
           }
         } else {
-          splitView
+          clearOfHinge(context)
         }
       case .standard, .cover, .flat:
         splitView
@@ -67,6 +70,16 @@ struct ContentView: View {
   /// switch to a different set mid-tap.
   private func pinFocusedSet() {
     if selection == nil { selection = setsByProgress.first }
+  }
+
+  /// The usual layout, kept to one side of a hinge too close to an edge
+  /// for two panes.
+  private func clearOfHinge(_ context: DuoLayoutContext) -> some View {
+    DuoSplitView(context: context) {
+      splitView
+    } secondary: {
+      EmptyView()
+    }
   }
 
   private var splitView: some View {
@@ -86,7 +99,8 @@ struct ContentView: View {
   ///   don't reliably select rows on tap, so the book layout selects by hand.
   private func setList(selectsOnTap: Bool) -> some View {
     List(selection: $selection) {
-      if searchText.isEmpty, !sets.isEmpty {
+      // Mounted even when empty, so the first set added still drops in.
+      if searchText.isEmpty {
         Section {
           CollectionHeader(sets: sets)
             .listRowBackground(Color.clear)
@@ -163,14 +177,17 @@ struct ContentView: View {
   /// collection stack. Opening it at once would cover the stack on iPhone.
   private func select(added newSet: LegoSet) {
     let selectionBefore = selection
-    Task {
+    pendingSelection?.cancel()
+    pendingSelection = Task {
       if !reduceMotion { try? await Task.sleep(for: .milliseconds(800)) }
-      // Leave it alone if a set was picked meanwhile.
-      if selection == selectionBefore { selection = newSet }
+      // Leave it alone if a set was picked or the new one deleted meanwhile.
+      guard !Task.isCancelled, !newSet.isDeleted, selection == selectionBefore else { return }
+      selection = newSet
     }
   }
 
   private func delete(_ set: LegoSet) {
+    pendingSelection?.cancel()
     if selection == set { selection = nil }
     modelContext.delete(set)
   }

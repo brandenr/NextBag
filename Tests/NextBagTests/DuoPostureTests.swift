@@ -63,6 +63,15 @@ struct DuoPanesTests {
     let hinge = CGRect(x: 100, y: 0, width: 20, height: 860)
     let panes = DuoPanes(posture: .book(hinge: hinge), size: CGSize(width: 400, height: 860))
     #expect(panes.secondary == nil)
+    // The single pane stays on the roomier side, clear of the hinge.
+    #expect(panes.primary == CGRect(x: 120, y: 0, width: 280, height: 860))
+  }
+
+  @Test func aLowTabletopHingeKeepsContentAboveIt() {
+    let hinge = CGRect(x: 0, y: 760, width: 860, height: 20)
+    let panes = DuoPanes(posture: .tabletop(hinge: hinge), size: CGSize(width: 860, height: 860))
+    #expect(panes.secondary == nil)
+    #expect(panes.primary == CGRect(x: 0, y: 0, width: 860, height: 760))
   }
 
   @Test func coverAndTentedUseTheWholeScreen() {
