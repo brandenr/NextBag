@@ -18,8 +18,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 - iOS, iPadOS and macOS 26.0+. One multiplatform target (`SDKROOT = auto`).
 - Team `5339UE75EW`. Bundle IDs: `com.goplaysoftware.nextbag.app`
   (Release), `com.goplaysoftware.nextbag.app-debug` (Debug).
-- Version: `MARKETING_VERSION` in the project; build numbers come from
-  Xcode Cloud, so leave `CURRENT_PROJECT_VERSION` at 1.
+- Version: `MARKETING_VERSION` in the project; the TestFlight workflow
+  passes the build number, so leave `CURRENT_PROJECT_VERSION` at 1.
 - Tests: Swift Testing in `Tests/NextBagTests`, hosted in the app.
 
 ## File map
@@ -123,10 +123,15 @@ by hand, so the look and motion stay consistent:
 - CI: `.github/workflows/build-test.yml` runs the tests on an iOS simulator and
   builds for macOS on every PR. Its job name, `NextBag build and tests`,
   is the required check in `.github/repo-governance.json`.
-- Xcode Cloud archives `NextBag` for iOS and macOS and sends builds to
-  TestFlight. Workflows live in App Store Connect; the shared scheme in
-  `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive action.
-  See README for first-time setup.
+- TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
+  macOS on merges to `main` and uploads both, using cloud-managed signing with
+  an Admin-role App Store Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID`
+  and `ASC_KEY_P8` secrets. Build number = run number and attempt (`12.1`). Each
+  run revokes the Apple Development certificate it creates
+  (`.github/scripts/asc_dev_certs.rb`), since Apple limits how many can be
+  active. It may move to Xcode Cloud later (README). Either way the shared
+  scheme in `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive
+  action.
 
 ## Roadmap
 

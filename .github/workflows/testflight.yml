@@ -1,0 +1,149 @@
+name: TestFlight upload
+
+# Archives NextBag for iOS and macOS and uploads both to TestFlight.
+# Runs only on merges to main (and by hand) to keep Mac runner minutes low.
+# Signing is cloud-managed through an App Store Connect API key, so no
+# certificates or profiles live in the repo. The key must have the Admin
+# role: App Manager and Developer keys can't use cloud-managed
+# distribution certificates.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/instructions/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Archive and upload to TestFlight
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      # Unique, increasing build number for both platforms: run.attempt, so a
+      # re-run after a partial upload gets a fresh number. If TestFlight builds
+      # later move to Xcode Cloud, start its build numbers above the last run.
+      BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check for App Store Connect key
+        id: key
+        run: |
+          if [[ -z "$ASC_KEY_ID" || -z "$ASC_ISSUER_ID" || -z "$ASC_KEY_P8" ]]; then
+            echo "::notice::TestFlight upload skipped: add the ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 repository secrets to turn it on."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Install API key and temporary keychain
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          key_dir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$key_dir"
+          key_path="$key_dir/AuthKey_${ASC_KEY_ID}.p8"
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$key_path")
+          echo "ASC_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+          # Xcode stores the signing certificates it fetches in the default
+          # keychain, so give it a fresh unlocked one for this run.
+          keychain="$RUNNER_TEMP/nextbag-signing.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          security default-keychain -s "$keychain"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+          # Archiving creates an Apple Development certificate whose private
+          # key leaves with this keychain. Note the existing ones so cleanup
+          # revokes only what this run created.
+          # Written only after a successful listing: cleanup revokes nothing
+          # without a real snapshot.
+          ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.tmp"
+          mv "$RUNNER_TEMP/dev-certs-before.tmp" "$RUNNER_TEMP/dev-certs-before.txt"
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>5339UE75EW</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+          </dict>
+          </plist>
+          PLIST
+
+      - name: Archive and upload
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          auth=(
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$ASC_KEY_PATH"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          )
+          for platform in iOS macOS; do
+            archive="$RUNNER_TEMP/NextBag-$platform.xcarchive"
+            echo "::group::Archive $platform (build $BUILD_NUMBER)"
+            xcodebuild archive \
+              -project NextBag.xcodeproj \
+              -scheme NextBag \
+              -configuration Release \
+              -destination "generic/platform=$platform" \
+              -archivePath "$archive" \
+              CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+              "${auth[@]}"
+            echo "::endgroup::"
+            echo "::group::Upload $platform"
+            xcodebuild -exportArchive \
+              -archivePath "$archive" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+              -exportPath "$RUNNER_TEMP/export-$platform" \
+              "${auth[@]}"
+            echo "::endgroup::"
+          done
+          echo "::notice::Uploaded build $BUILD_NUMBER for iOS and macOS. TestFlight processing takes a few minutes."
+
+      - name: Revoke this run's certificates and remove key and keychain
+        if: always() && steps.key.outputs.ready == 'true'
+        run: |
+          if [[ -f "$RUNNER_TEMP/dev-certs-before.txt" && -n "${SIGNING_KEYCHAIN:-}" ]] \
+            && security find-certificate -a -p "$SIGNING_KEYCHAIN" > "$RUNNER_TEMP/keychain-certs.pem"; then
+            ruby .github/scripts/asc_dev_certs.rb revoke-new "$RUNNER_TEMP/dev-certs-before.txt" "$RUNNER_TEMP/keychain-certs.pem" \
+              || echo "::warning::Couldn't revoke this run's development certificate; remove it in Certificates, Identifiers & Profiles."
+          fi
+          rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+          fi
