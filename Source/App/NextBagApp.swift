@@ -10,6 +10,7 @@ struct NextBagApp: App {
   var body: some Scene {
     WindowGroup {
       ContentView()
+        .environment(\.services, AppServices.current)
         .task { SeedImporter.seedIfNeeded(container.mainContext) }
     }
     .modelContainer(container)

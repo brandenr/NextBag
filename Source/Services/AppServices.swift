@@ -1,0 +1,48 @@
+import SwiftUI
+
+/// Every outside service the app uses, handed to views through the environment.
+/// A new integration adds a protocol in `ServiceProtocols.swift`, a property
+/// here, a live implementation, and a fake in the tests.
+struct AppServices: Sendable {
+  var catalog: any SetCatalog
+  var instructions: any InstructionsProvider
+  var partRecognizer: any PartRecognizer
+
+  /// What ships until each live service is written: every call reports
+  /// `ServiceError.notConfigured`, so views can show "coming soon" safely.
+  static let unconfigured = AppServices(
+    catalog: UnconfiguredService(),
+    instructions: UnconfiguredService(),
+    partRecognizer: UnconfiguredService()
+  )
+
+  /// The services the app runs with. Swap in live ones here as they land.
+  static let current = unconfigured
+}
+
+extension EnvironmentValues {
+  @Entry var services: AppServices = .unconfigured
+}
+
+/// Stands in for any service that isn't built yet.
+struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRecognizer {
+  func set(number: String) async throws -> CatalogSet {
+    throw ServiceError.notConfigured(feature: "Set catalog")
+  }
+
+  func parts(inSet setNumber: String) async throws -> [CatalogPart] {
+    throw ServiceError.notConfigured(feature: "Parts lists")
+  }
+
+  func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
+    throw ServiceError.notConfigured(feature: "Part lookup")
+  }
+
+  func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] {
+    throw ServiceError.notConfigured(feature: "Instructions")
+  }
+
+  func recognizeParts(inImage imageData: Data) async throws -> [PartMatch] {
+    throw ServiceError.notConfigured(feature: "Photo part lookup")
+  }
+}

@@ -32,7 +32,34 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Models/OwnedSetSeed.swift` | Branden's owned-set list, imported on first launch |
 | `Source/Models/SeedImporter.swift` | One-time seed import, and merging of sets two devices both seeded |
 | `Source/Views/` | Split-view list, set detail with progress and photos, add-set sheet |
+| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher` |
 | `NextBag-Info.plist` | Keys merged into the generated Info.plist (export compliance) |
+
+## Building for change
+
+Branden's standing rule: code is reusable and easy to extend with new
+features. In this repo that means:
+
+- **Outside data sits behind a protocol.** `SetCatalog` (Rebrickable),
+  `InstructionsProvider` (Brickset) and `PartRecognizer` (Brickognize) live
+  in `Source/Services/ServiceProtocols.swift`. Views read them from
+  `@Environment(\.services)`, never construct a client. Web services take an
+  `HTTPClient`, so tests never go online.
+- **Adding an integration:** write the live type conforming to its protocol,
+  set it in `AppServices.current`, and test against a fake (see
+  `Tests/NextBagTests/ServiceTests.swift`). Until then
+  `UnconfiguredService` throws `ServiceError.notConfigured`, which a view can
+  show as "coming soon".
+- **Logic lives in plain types, not views.** Sorting is `SetOrganizer`,
+  seeding is `SeedImporter`, piece lookup is `OwnedSetMatcher`; each takes
+  protocols or value types so it can be tested and reused on every platform.
+- **Feature folders as features grow.** When a feature passes a few views
+  (parts list, instructions, photo lookup), give it a folder under
+  `Source/Features/<Feature>/` with its views and view models, sharing
+  `Models`, `Services` and the design system.
+- **Next step:** once the brick UI pull request lands, move `Models` and
+  `Services` into a local Swift package (`NextBagKit`) so the app target
+  holds only UI, and widgets or a watch app can reuse the core.
 
 ## Invariants
 
