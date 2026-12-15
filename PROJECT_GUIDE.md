@@ -5,7 +5,11 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 ## Stack
 
-- Swift 6 (strict concurrency), SwiftUI, SwiftData, PhotosUI.
+- Swift 6 language mode on the newest Xcode (27.1 in CI), with approachable
+  concurrency and member import visibility on, as new Xcode projects have.
+  SwiftUI, SwiftData, PhotosUI.
+- Dependencies come only through Swift Package Manager. No CocoaPods or
+  Carthage. There are no packages yet.
 - iCloud sync: SwiftData with CloudKit, private database, container
   `iCloud.com.goplaysoftware.nextbag.app`. Entitlements:
   `NextBag-iOS.entitlements` and `NextBag-macOS.entitlements`
