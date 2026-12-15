@@ -19,8 +19,9 @@ struct TentedSetView: View {
             SetProgressPanel(set: set, showsSlider: false)
           }
           if let photo = set.sortedPhotos.first {
-            NewestPhotoView(photo: photo, fills: true)
+            SetPhotoImage(photo: photo)
               .frame(maxWidth: 220, maxHeight: .infinity)
+              .accessibilityHidden(true)
           }
         }
         .padding(20)
@@ -52,8 +53,9 @@ struct TabletopSetView: View {
           .lineLimit(2)
           .minimumScaleFactor(0.6)
         if let photo = set.sortedPhotos.first {
-          NewestPhotoView(photo: photo, fills: false)
+          SetPhotoImage(photo: photo, contentMode: .fit)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
         } else {
           Spacer(minLength: 0)
         }
@@ -82,28 +84,3 @@ struct TabletopSetView: View {
   }
 }
 
-/// A set's newest photo, decoded once per photo rather than on every redraw,
-/// since progress taps redraw these screens while bricks animate.
-private struct NewestPhotoView: View {
-  let photo: SetPhoto
-  /// Fill and crop the frame, or fit inside it.
-  let fills: Bool
-  @State private var image: Image?
-
-  var body: some View {
-    Group {
-      if let image {
-        image
-          .resizable()
-          .aspectRatio(contentMode: fills ? .fill : .fit)
-          .clipShape(.rect(cornerRadius: BrickMetrics.cornerRadius))
-      } else {
-        Color.clear
-      }
-    }
-    .accessibilityHidden(true)
-    .task(id: photo.persistentModelID) {
-      image = Image(data: photo.imageData)
-    }
-  }
-}

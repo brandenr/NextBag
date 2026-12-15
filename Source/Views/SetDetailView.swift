@@ -40,7 +40,8 @@ struct SetDetailView: View {
         } else {
           LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
             ForEach(sortedPhotos) { photo in
-              PhotoThumbnail(photo: photo)
+              SetPhotoImage(photo: photo)
+                .frame(width: 110, height: 110)
                 .contextMenu {
                   Button("Delete Photo", systemImage: "trash", role: .destructive) {
                     modelContext.delete(photo)
@@ -113,26 +114,6 @@ struct SetDetailView: View {
     set.setNumber = set.setNumber.trimmingCharacters(in: .whitespacesAndNewlines)
     set.theme = set.theme.trimmingCharacters(in: .whitespacesAndNewlines)
     set.notes = set.notes.trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-}
-
-private struct PhotoThumbnail: View {
-  let photo: SetPhoto
-
-  var body: some View {
-    Group {
-      if let image = Image(data: photo.imageData) {
-        image
-          .resizable()
-          .scaledToFill()
-      } else {
-        Image(systemName: "photo")
-          .foregroundStyle(.secondary)
-      }
-    }
-    .frame(width: 110, height: 110)
-    .clipShape(.rect(cornerRadius: 10))
-    .accessibilityLabel(photo.caption.isEmpty ? "Set photo" : photo.caption)
   }
 }
 

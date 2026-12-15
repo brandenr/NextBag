@@ -34,9 +34,11 @@ struct ContentView: View {
       case .tented:
         // Standing on the table: a hands-free view of one rebuild.
         TentedSetView(set: focusedSet)
+          .onAppear(perform: pinFocusedSet)
       case .tabletop:
         if let focusedSet, context.panes.secondary != nil {
           TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $selection)
+            .onAppear(perform: pinFocusedSet)
         } else {
           splitView
         }
@@ -58,6 +60,13 @@ struct ContentView: View {
     .sheet(isPresented: $isAddingSet) {
       AddSetView { newSet in select(added: newSet) }
     }
+  }
+
+  /// Selects the set a one-set posture opened on. Otherwise placing its
+  /// last brick moves it down the progress order and the screen would
+  /// switch to a different set mid-tap.
+  private func pinFocusedSet() {
+    if selection == nil { selection = setsByProgress.first }
   }
 
   private var splitView: some View {
