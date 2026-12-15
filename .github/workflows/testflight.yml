@@ -81,7 +81,8 @@ jobs:
           # revokes only what this run created.
           # Written only after a successful listing: cleanup revokes nothing
           # without a real snapshot.
-          ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.tmp"
+          # $GITHUB_ENV only reaches later steps, so pass the key path here.
+          ASC_KEY_PATH="$key_path" ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.tmp"
           mv "$RUNNER_TEMP/dev-certs-before.tmp" "$RUNNER_TEMP/dev-certs-before.txt"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
