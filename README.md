@@ -39,8 +39,25 @@ runner and uploads both to TestFlight on each merge to `main` (docs-only
 changes skipped), or by hand from the Actions tab. Without the secrets it
 skips with a notice. The build number is the run number and attempt, like `12.1`.
 
-Before a TestFlight build that adds model fields, deploy the CloudKit schema
-from Development to Production in the CloudKit Console (icloud.developer.apple.com).
+## iCloud schema
+
+TestFlight and App Store builds sync through CloudKit's Production
+environment, which only accepts record types that were first set up in
+Development and then deployed. `CloudKit/NextBag.ckdb` holds the full schema
+the SwiftData models need, so no Mac or debug build is required:
+
+1. In the CloudKit Console (icloud.developer.apple.com), open your account
+   settings and create a **management token**. Copy it.
+2. In NextBag's GitHub settings, add it as the repository secret
+   `CLOUDKIT_MANAGEMENT_TOKEN` (Secrets and variables → Actions).
+3. In the Actions tab, run **CloudKit schema**. It loads the file into
+   Development and prints both environments' schemas.
+4. In the CloudKit Console, pick `iCloud.com.goplaysoftware.nextbag.app`,
+   choose **Deploy Schema Changes…** and confirm.
+
+Repeat steps 3 and 4 before shipping a build that changes a model. The
+"Build and test" check fails until `CloudKit/NextBag.ckdb` matches the models,
+and its failure message holds the new file.
 
 Later, Xcode Cloud (25 free hours a month with the developer membership) can
 take over: on a Mac, Xcode → Report navigator → Cloud → Get Started, pick

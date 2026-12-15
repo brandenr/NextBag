@@ -1,0 +1,30 @@
+DEFINE SCHEMA
+
+    RECORD TYPE CD_LegoSet (
+        "___recordID" REFERENCE QUERYABLE,
+        CD_buildProgress DOUBLE,
+        CD_dateAdded TIMESTAMP,
+        CD_entityName STRING,
+        CD_name STRING,
+        CD_name_ckAsset ASSET,
+        CD_notes STRING,
+        CD_notes_ckAsset ASSET,
+        CD_pieceCount INT64,
+        CD_seedKey STRING,
+        CD_seedKey_ckAsset ASSET,
+        CD_setNumber STRING,
+        CD_setNumber_ckAsset ASSET,
+        CD_theme STRING,
+        CD_theme_ckAsset ASSET
+    );
+
+    RECORD TYPE CD_SetPhoto (
+        "___recordID" REFERENCE QUERYABLE,
+        CD_caption STRING,
+        CD_caption_ckAsset ASSET,
+        CD_dateTaken TIMESTAMP,
+        CD_entityName STRING,
+        CD_imageData BYTES,
+        CD_imageData_ckAsset ASSET,
+        CD_legoSet STRING
+    );
