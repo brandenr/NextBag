@@ -38,7 +38,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 - CloudKit model rules: every stored property is optional or has a default,
   every relationship is optional, and nothing is `@Attribute(.unique)`.
-  Breaking one makes the store fall back to local-only. Read `photos` through
+  Breaking one makes the synced store fail to load; `makeContainer` then
+  logs the error and opens a local-only store, so sync stops. Read `photos` through
   `LegoSet.sortedPhotos`.
 - Schema changes after the first TestFlight build must be additive (new
   optional or defaulted properties). Deploy the CloudKit schema from
