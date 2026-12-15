@@ -31,8 +31,10 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
 | `Source/Models/OwnedSetSeed.swift` | Branden's owned-set list, imported on first launch |
 | `Source/Models/SeedImporter.swift` | One-time seed import, and merging of sets two devices both seeded |
-| `Source/Views/` | Split-view list, set detail with progress and photos, add-set sheet |
+| `Source/Views/` | Split-view list, set detail, add-set sheet, the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher` |
+| `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
+| `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
 | `NextBag-Info.plist` | Keys merged into the generated Info.plist (export compliance) |
 
 ## Building for change
@@ -85,6 +87,36 @@ features. In this repo that means:
 - The seed import runs once per device (`didSeedOwnedSets`) and never over existing data.
 - `NextBag-Info.plist` stays outside `Source/` so the synchronized group
   doesn't copy it as a resource.
+
+## UI building blocks
+
+New screens and features should be built from these rather than restyled
+by hand, so the look and motion stay consistent:
+
+- **Colors:** `BrickColor` for brick faces (each has `fill`, `shade` and a
+  readable `label` color), `BrickColor.forTheme(_:)` for a theme's stable
+  color, and `BrickPalette` for page, panel and text colors in light and
+  dark mode. Never hard-code a color in a view.
+- **Shapes and type:** `.brickBackground(_:)` puts any content on a drawn
+  brick; `BrickCard`, `BrickTag` and `.buttonStyle(.brick(_:))` cover cards,
+  labels and buttons. `Font.brick(_:weight:)` is the rounded heavy type.
+  Bricks are drawn from scratch: no maker's logo, figures or artwork.
+- **Motion:** take timings from `BrickMotion` and transitions from
+  `.brickDrop(reduceMotion:)`. Reusable effects: `BrickProgressBar` (bricks
+  fill), `BrickStackView` (brick drops on add), `.brickBurst(trigger:)`
+  (celebrate a save or a finish) and `BrickBuildingIndicator` (busy). Every
+  animated view reads `accessibilityReduceMotion` and fades instead of
+  moving; haptics come with the component, so callers don't add their own.
+- **iPhone Duo:** wrap a screen in `DuoPostureReader` and switch on
+  `context.posture`; place two panes with `DuoSplitView(context:)`, which
+  keeps content off the hinge. Postures: `.cover`, `.tented`, `.book`,
+  `.tabletop`, `.flat`, and `.standard` on every other device. Set
+  `\.duoPostureOverride` to preview or UI-test a posture. Posture and pane
+  math is pure and tested in `DuoPostureTests`.
+- **Pure logic stays testable:** layout and step math live in
+  `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,
+  `DuoPosture.resolve`, `DuoPanes`) with Swift Testing suites; grouping and
+  counting stay in `SetOrganizer`.
 
 ## Build, test, ship
 

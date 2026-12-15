@@ -66,6 +66,18 @@ struct SetOrganizerTests {
     #expect(!SetOrganizer.matches(item, query: "Batman"))
   }
 
+  @Test func countsSetsByStatus() {
+    let items = [
+      Item(setNumber: "1", name: "Done", theme: "A", buildProgress: 1),
+      Item(setNumber: "2", name: "Half", theme: "A", buildProgress: 0.5),
+      Item(setNumber: "3", name: "Started", theme: "A", buildProgress: 0.1),
+      Item(setNumber: "4", name: "Boxed", theme: "A"),
+    ]
+    #expect(SetOrganizer.count(items, status: .complete) == 1)
+    #expect(SetOrganizer.count(items, status: .inProgress) == 2)
+    #expect(SetOrganizer.count(items, status: .notStarted) == 1)
+  }
+
   @Test func buildStatusThresholds() {
     #expect(BuildStatus(progress: 0) == .notStarted)
     #expect(BuildStatus(progress: 0.05) == .inProgress)
