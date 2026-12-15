@@ -179,7 +179,10 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID"
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           )
-          for platform in $PLATFORMS; do
+          # Archives, signs and uploads one platform. Runs in a subshell so a
+          # failure stops only that platform.
+          ship() {
+            local platform=$1
             archive="$RUNNER_TEMP/NextBag-$platform.xcarchive"
             echo "::group::Archive $platform (build $BUILD_NUMBER)"
             # Archive unsigned and let the export sign with this run's
@@ -231,9 +234,24 @@ jobs:
               "${auth[@]}"
             echo "::endgroup::"
             echo "::notice::Uploaded $platform build $BUILD_NUMBER. TestFlight processing takes a few minutes."
+          }
+
+          failed=()
+          for platform in $PLATFORMS; do
+            # Not in an if: bash ignores set -e inside a condition, even in a
+            # subshell.
+            set +e
+            (set -euo pipefail; ship "$platform")
+            status=$?
+            set -e
+            if [[ $status -ne 0 ]]; then
+              echo "::endgroup::"
+              echo "::error::The $platform archive or upload failed; see the log above."
+              failed+=("$platform")
+            fi
           done
-          if [[ "${SIGNING_INCOMPLETE:-}" == true ]]; then
-            echo "::error::Only $PLATFORMS was uploaded; the other platform couldn't be signed."
+          if [[ ${#failed[@]} -gt 0 || "${SIGNING_INCOMPLETE:-}" == true ]]; then
+            echo "::error::Not every platform reached TestFlight."
             exit 1
           fi
 
