@@ -1,4 +1,4 @@
-"""Choose an installed iOS 26+ simulator that can run the BrickRebuild scheme."""
+"""Choose an installed iOS 26+ simulator that can run the NextBag scheme."""
 
 import json
 import re

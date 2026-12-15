@@ -1,34 +1,34 @@
-# BrickRebuild — project guide
+# NextBag — project guide
 
-Brick Rebuild tracks the LEGO sets Branden owns and how far each rebuild has
+Next Bag tracks the LEGO sets Branden owns and how far each rebuild has
 got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 ## Stack
 
 - Swift 6 (strict concurrency), SwiftUI, SwiftData, PhotosUI.
 - iCloud sync: SwiftData with CloudKit, private database, container
-  `iCloud.com.goplaysoftware.brickrebuild.app`. Entitlements:
-  `BrickRebuild-iOS.entitlements` and `BrickRebuild-macOS.entitlements`
+  `iCloud.com.goplaysoftware.nextbag.app`. Entitlements:
+  `NextBag-iOS.entitlements` and `NextBag-macOS.entitlements`
   (`aps-environment` has a different key on macOS). Background remote
   notifications are on so iOS receives sync pushes.
 - iOS, iPadOS and macOS 26.0+. One multiplatform target (`SDKROOT = auto`).
-- Team `5339UE75EW`. Bundle IDs: `com.goplaysoftware.brickrebuild.app`
-  (Release), `com.goplaysoftware.brickrebuild.app-debug` (Debug).
+- Team `5339UE75EW`. Bundle IDs: `com.goplaysoftware.nextbag.app`
+  (Release), `com.goplaysoftware.nextbag.app-debug` (Debug).
 - Version: `MARKETING_VERSION` in the project; build numbers come from
   Xcode Cloud, so leave `CURRENT_PROJECT_VERSION` at 1.
-- Tests: Swift Testing in `Tests/BrickRebuildTests`, hosted in the app.
+- Tests: Swift Testing in `Tests/NextBagTests`, hosted in the app.
 
 ## File map
 
 | Path | What it holds |
 |---|---|
-| `Source/App/BrickRebuildApp.swift` | App entry, CloudKit-backed SwiftData container, seed and merge on launch |
+| `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, seed and merge on launch |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
 | `Source/Models/OwnedSetSeed.swift` | Branden's owned-set list, imported on first launch |
 | `Source/Models/SeedImporter.swift` | One-time seed import, and merging of sets two devices both seeded |
 | `Source/Views/` | Split-view list, set detail with progress and photos, add-set sheet |
-| `BrickRebuild-Info.plist` | Keys merged into the generated Info.plist (export compliance) |
+| `NextBag-Info.plist` | Keys merged into the generated Info.plist (export compliance) |
 
 ## Invariants
 
@@ -51,17 +51,17 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
   with their set.
 - The seed import runs once per device (`didSeedOwnedSets`) and never over existing data.
-- `BrickRebuild-Info.plist` stays outside `Source/` so the synchronized group
+- `NextBag-Info.plist` stays outside `Source/` so the synchronized group
   doesn't copy it as a resource.
 
 ## Build, test, ship
 
 - CI: `.github/workflows/build-test.yml` runs the tests on an iOS simulator and
-  builds for macOS on every PR. Its job name, `BrickRebuild build and tests`,
+  builds for macOS on every PR. Its job name, `NextBag build and tests`,
   is the required check in `.github/repo-governance.json`.
-- Xcode Cloud archives `BrickRebuild` for iOS and macOS and sends builds to
+- Xcode Cloud archives `NextBag` for iOS and macOS and sends builds to
   TestFlight. Workflows live in App Store Connect; the shared scheme in
-  `BrickRebuild.xcodeproj/xcshareddata/xcschemes` must keep its Archive action.
+  `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive action.
   See README for first-time setup.
 
 ## Roadmap

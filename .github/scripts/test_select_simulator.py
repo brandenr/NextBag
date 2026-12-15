@@ -11,7 +11,7 @@ from select_simulator import resolve_simulator, select_simctl_simulator, select_
 class SelectSimulatorTests(unittest.TestCase):
     def test_selects_latest_available_iphone_and_ignores_unusable_destinations(self):
         destinations = """
-Available destinations for the "BrickRebuild" scheme:
+Available destinations for the "NextBag" scheme:
 { platform:iOS Simulator, id:dvtdevice-placeholder, name:Any iOS Simulator Device }
 { platform:iOS, id:11111111-1111-1111-1111-111111111111, OS:27.0, name:iPhone Physical }
 { platform:iOS Simulator, id:22222222-2222-2222-2222-222222222222, OS:18.5, name:iPhone Old }
@@ -19,16 +19,16 @@ Available destinations for the "BrickRebuild" scheme:
 { platform:iOS Simulator, id:44444444-4444-4444-4444-444444444444, OS:26.5, name:iPhone New }
 { platform:iOS Simulator, id:55555555-5555-5555-5555-555555555555, OS:27.0, name:iPad New }
 { platform:visionOS Simulator, id:66666666-6666-6666-6666-666666666666, OS:27.0, name:Apple Vision Pro }
-Ineligible destinations for the "BrickRebuild" scheme:
+Ineligible destinations for the "NextBag" scheme:
 { platform:iOS Simulator, id:77777777-7777-7777-7777-777777777777, OS:28.0, name:iPhone Unavailable }
 """
         self.assertEqual(select_simulator(destinations), "44444444-4444-4444-4444-444444444444")
 
     def test_supports_new_xcode_headings_and_ipad_only_installations(self):
         destinations = """
-Destinations compatible with the "BrickRebuild" scheme:
+Destinations compatible with the "NextBag" scheme:
 { platform:iOS Simulator, arch:arm64, id:11111111-1111-1111-1111-111111111111, OS:27.0, name:iPad Future }
-Destinations incompatible with the "BrickRebuild" scheme:
+Destinations incompatible with the "NextBag" scheme:
 { platform:iOS Simulator, id:22222222-2222-2222-2222-222222222222, OS:28.0, name:iPhone Unavailable }
 """
         self.assertEqual(select_simulator(destinations), "11111111-1111-1111-1111-111111111111")
@@ -48,7 +48,7 @@ Destinations incompatible with the "BrickRebuild" scheme:
 
 
 class SimctlFallbackTests(unittest.TestCase):
-    placeholder = ('Available destinations for the "BrickRebuild" scheme:\n'
+    placeholder = ('Available destinations for the "NextBag" scheme:\n'
                    '{ platform:iOS Simulator, id:placeholder, name:Any iOS Simulator Device }')
 
     @staticmethod

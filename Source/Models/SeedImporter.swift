@@ -15,7 +15,7 @@ extension LegoSet: SeedMergeCandidate {
 
 enum SeedImporter {
   static let didSeedKey = "didSeedOwnedSets"
-  private static let logger = Logger(subsystem: "com.goplaysoftware.brickrebuild", category: "Seed")
+  private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Seed")
 
   static func key(for seed: SeedSet) -> String {
     "\(seed.number)|\(seed.name)"

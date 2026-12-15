@@ -3,9 +3,9 @@ import SwiftData
 import SwiftUI
 
 @main
-struct BrickRebuildApp: App {
+struct NextBagApp: App {
   @Environment(\.scenePhase) private var scenePhase
-  private let container = BrickRebuildApp.makeContainer()
+  private let container = NextBagApp.makeContainer()
 
   var body: some Scene {
     WindowGroup {
@@ -27,7 +27,7 @@ struct BrickRebuildApp: App {
     do {
       return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .automatic))
     } catch {
-      Logger(subsystem: "com.goplaysoftware.brickrebuild", category: "Store")
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
         .error("Synced store failed to open, using local storage: \(error.localizedDescription, privacy: .public)")
       do {
         return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))

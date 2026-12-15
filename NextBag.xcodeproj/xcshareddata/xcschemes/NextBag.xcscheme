@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A10000000000000000000005"
-               BuildableName = "BrickRebuild.app"
-               BlueprintName = "BrickRebuild"
-               ReferencedContainer = "container:BrickRebuild.xcodeproj">
+               BuildableName = "NextBag.app"
+               BlueprintName = "NextBag"
+               ReferencedContainer = "container:NextBag.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -30,9 +30,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "B10000000000000000000B01"
-               BuildableName = "BrickRebuildTests.xctest"
-               BlueprintName = "BrickRebuildTests"
-               ReferencedContainer = "container:BrickRebuild.xcodeproj">
+               BuildableName = "NextBagTests.xctest"
+               BlueprintName = "NextBagTests"
+               ReferencedContainer = "container:NextBag.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -49,9 +49,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "B10000000000000000000B01"
-               BuildableName = "BrickRebuildTests.xctest"
-               BlueprintName = "BrickRebuildTests"
-               ReferencedContainer = "container:BrickRebuild.xcodeproj">
+               BuildableName = "NextBagTests.xctest"
+               BlueprintName = "NextBagTests"
+               ReferencedContainer = "container:NextBag.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -72,9 +72,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000000000000000000005"
-            BuildableName = "BrickRebuild.app"
-            BlueprintName = "BrickRebuild"
-            ReferencedContainer = "container:BrickRebuild.xcodeproj">
+            BuildableName = "NextBag.app"
+            BlueprintName = "NextBag"
+            ReferencedContainer = "container:NextBag.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -89,9 +89,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000000000000000000005"
-            BuildableName = "BrickRebuild.app"
-            BlueprintName = "BrickRebuild"
-            ReferencedContainer = "container:BrickRebuild.xcodeproj">
+            BuildableName = "NextBag.app"
+            BlueprintName = "NextBag"
+            ReferencedContainer = "container:NextBag.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

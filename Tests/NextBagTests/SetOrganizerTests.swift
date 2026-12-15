@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import BrickRebuild
+@testable import NextBag
 
 private struct Item: SetSortable, Equatable {
   var setNumber: String

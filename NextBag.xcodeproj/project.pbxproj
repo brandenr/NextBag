@@ -12,16 +12,16 @@
 			containerPortal = A10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000005;
-			remoteInfo = BrickRebuild;
+			remoteInfo = NextBag;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		A10000000000000000000006 /* BrickRebuild.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BrickRebuild.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000010 /* BrickRebuild-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BrickRebuild-Info.plist"; sourceTree = SOURCE_ROOT; };
-		A10000000000000000000011 /* BrickRebuild-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BrickRebuild-iOS.entitlements"; sourceTree = SOURCE_ROOT; };
-		A10000000000000000000012 /* BrickRebuild-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BrickRebuild-macOS.entitlements"; sourceTree = SOURCE_ROOT; };
-		B10000000000000000000B02 /* BrickRebuildTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BrickRebuildTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000006 /* NextBag.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NextBag.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000010 /* NextBag-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "NextBag-Info.plist"; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000011 /* NextBag-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "NextBag-iOS.entitlements"; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000012 /* NextBag-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "NextBag-macOS.entitlements"; sourceTree = SOURCE_ROOT; };
+		B10000000000000000000B02 /* NextBagTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NextBagTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -30,9 +30,9 @@
 			path = Source;
 			sourceTree = "<group>";
 		};
-		B10000000000000000000B06 /* Tests/BrickRebuildTests */ = {
+		B10000000000000000000B06 /* Tests/NextBagTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Tests/BrickRebuildTests;
+			path = Tests/NextBagTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -55,10 +55,10 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000020 /* Source */,
-				B10000000000000000000B06 /* Tests/BrickRebuildTests */,
-				A10000000000000000000010 /* BrickRebuild-Info.plist */,
-				A10000000000000000000011 /* BrickRebuild-iOS.entitlements */,
-				A10000000000000000000012 /* BrickRebuild-macOS.entitlements */,
+				B10000000000000000000B06 /* Tests/NextBagTests */,
+				A10000000000000000000010 /* NextBag-Info.plist */,
+				A10000000000000000000011 /* NextBag-iOS.entitlements */,
+				A10000000000000000000012 /* NextBag-macOS.entitlements */,
 				A10000000000000000000004 /* Products */,
 			);
 			indentWidth = 2;
@@ -68,8 +68,8 @@
 		A10000000000000000000004 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000006 /* BrickRebuild.app */,
-				B10000000000000000000B02 /* BrickRebuildTests.xctest */,
+				A10000000000000000000006 /* NextBag.app */,
+				B10000000000000000000B02 /* NextBagTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -77,9 +77,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A10000000000000000000005 /* BrickRebuild */ = {
+		A10000000000000000000005 /* NextBag */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A1000000000000000000000B /* Build configuration list for PBXNativeTarget "BrickRebuild" */;
+			buildConfigurationList = A1000000000000000000000B /* Build configuration list for PBXNativeTarget "NextBag" */;
 			buildPhases = (
 				A10000000000000000000007 /* Sources */,
 				A10000000000000000000008 /* Frameworks */,
@@ -92,14 +92,14 @@
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000020 /* Source */,
 			);
-			name = BrickRebuild;
-			productName = BrickRebuild;
-			productReference = A10000000000000000000006 /* BrickRebuild.app */;
+			name = NextBag;
+			productName = NextBag;
+			productReference = A10000000000000000000006 /* NextBag.app */;
 			productType = "com.apple.product-type.application";
 		};
-		B10000000000000000000B01 /* BrickRebuildTests */ = {
+		B10000000000000000000B01 /* NextBagTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B10000000000000000000B09 /* Build configuration list for PBXNativeTarget "BrickRebuildTests" */;
+			buildConfigurationList = B10000000000000000000B09 /* Build configuration list for PBXNativeTarget "NextBagTests" */;
 			buildPhases = (
 				B10000000000000000000B03 /* Sources */,
 				B10000000000000000000B04 /* Frameworks */,
@@ -111,11 +111,11 @@
 				B10000000000000000000B0A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				B10000000000000000000B06 /* Tests/BrickRebuildTests */,
+				B10000000000000000000B06 /* Tests/NextBagTests */,
 			);
-			name = BrickRebuildTests;
-			productName = BrickRebuildTests;
-			productReference = B10000000000000000000B02 /* BrickRebuildTests.xctest */;
+			name = NextBagTests;
+			productName = NextBagTests;
+			productReference = B10000000000000000000B02 /* NextBagTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
@@ -137,7 +137,7 @@
 					};
 				};
 			};
-			buildConfigurationList = A1000000000000000000000A /* Build configuration list for PBXProject "BrickRebuild" */;
+			buildConfigurationList = A1000000000000000000000A /* Build configuration list for PBXProject "NextBag" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -150,8 +150,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A10000000000000000000005 /* BrickRebuild */,
-				B10000000000000000000B01 /* BrickRebuildTests */,
+				A10000000000000000000005 /* NextBag */,
+				B10000000000000000000B01 /* NextBagTests */,
 			);
 		};
 /* End PBXProject section */
@@ -185,13 +185,13 @@
 /* Begin PBXTargetDependency section */
 		B10000000000000000000B0A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A10000000000000000000005 /* BrickRebuild */;
+			target = A10000000000000000000005 /* NextBag */;
 			targetProxy = B10000000000000000000B0B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		A1000000000000000000000C /* Debug configuration for PBXProject "BrickRebuild" */ = {
+		A1000000000000000000000C /* Debug configuration for PBXProject "NextBag" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -259,7 +259,7 @@
 			};
 			name = Debug;
 		};
-		A1000000000000000000000D /* Release configuration for PBXProject "BrickRebuild" */ = {
+		A1000000000000000000000D /* Release configuration for PBXProject "NextBag" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -320,13 +320,13 @@
 			};
 			name = Release;
 		};
-		A1000000000000000000000E /* Debug configuration for PBXNativeTarget "BrickRebuild" */ = {
+		A1000000000000000000000E /* Debug configuration for PBXNativeTarget "NextBag" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = "BrickRebuild-iOS.entitlements";
-				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "BrickRebuild-macOS.entitlements";
+				CODE_SIGN_ENTITLEMENTS = "NextBag-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "NextBag-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -334,8 +334,8 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "BrickRebuild-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Brick Rebuild";
+				INFOPLIST_FILE = "NextBag-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Next Bag";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -353,7 +353,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.goplaysoftware.brickrebuild.app-debug";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.goplaysoftware.nextbag.app-debug";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -364,13 +364,13 @@
 			};
 			name = Debug;
 		};
-		A1000000000000000000000F /* Release configuration for PBXNativeTarget "BrickRebuild" */ = {
+		A1000000000000000000000F /* Release configuration for PBXNativeTarget "NextBag" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = "BrickRebuild-iOS.entitlements";
-				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "BrickRebuild-macOS.entitlements";
+				CODE_SIGN_ENTITLEMENTS = "NextBag-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "NextBag-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -378,8 +378,8 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "BrickRebuild-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Brick Rebuild";
+				INFOPLIST_FILE = "NextBag-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Next Bag";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -397,7 +397,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.goplaysoftware.brickrebuild.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.goplaysoftware.nextbag.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -408,62 +408,62 @@
 			};
 			name = Release;
 		};
-		B10000000000000000000B07 /* Debug configuration for PBXNativeTarget "BrickRebuildTests" */ = {
+		B10000000000000000000B07 /* Debug configuration for PBXNativeTarget "NextBagTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.goplaysoftware.brickrebuild.app-debug.tests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.goplaysoftware.nextbag.app-debug.tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BrickRebuild.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BrickRebuild";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NextBag.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NextBag";
 			};
 			name = Debug;
 		};
-		B10000000000000000000B08 /* Release configuration for PBXNativeTarget "BrickRebuildTests" */ = {
+		B10000000000000000000B08 /* Release configuration for PBXNativeTarget "NextBagTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.goplaysoftware.brickrebuild.app.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.goplaysoftware.nextbag.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BrickRebuild.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BrickRebuild";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NextBag.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NextBag";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A1000000000000000000000A /* Build configuration list for PBXProject "BrickRebuild" */ = {
+		A1000000000000000000000A /* Build configuration list for PBXProject "NextBag" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A1000000000000000000000C /* Debug configuration for PBXProject "BrickRebuild" */,
-				A1000000000000000000000D /* Release configuration for PBXProject "BrickRebuild" */,
+				A1000000000000000000000C /* Debug configuration for PBXProject "NextBag" */,
+				A1000000000000000000000D /* Release configuration for PBXProject "NextBag" */,
 			);
 			defaultConfigurationName = Release;
 		};
-		A1000000000000000000000B /* Build configuration list for PBXNativeTarget "BrickRebuild" */ = {
+		A1000000000000000000000B /* Build configuration list for PBXNativeTarget "NextBag" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A1000000000000000000000E /* Debug configuration for PBXNativeTarget "BrickRebuild" */,
-				A1000000000000000000000F /* Release configuration for PBXNativeTarget "BrickRebuild" */,
+				A1000000000000000000000E /* Debug configuration for PBXNativeTarget "NextBag" */,
+				A1000000000000000000000F /* Release configuration for PBXNativeTarget "NextBag" */,
 			);
 			defaultConfigurationName = Release;
 		};
-		B10000000000000000000B09 /* Build configuration list for PBXNativeTarget "BrickRebuildTests" */ = {
+		B10000000000000000000B09 /* Build configuration list for PBXNativeTarget "NextBagTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B10000000000000000000B07 /* Debug configuration for PBXNativeTarget "BrickRebuildTests" */,
-				B10000000000000000000B08 /* Release configuration for PBXNativeTarget "BrickRebuildTests" */,
+				B10000000000000000000B07 /* Debug configuration for PBXNativeTarget "NextBagTests" */,
+				B10000000000000000000B08 /* Release configuration for PBXNativeTarget "NextBagTests" */,
 			);
 			defaultConfigurationName = Release;
 		};

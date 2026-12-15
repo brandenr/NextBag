@@ -6,5 +6,5 @@
   "allow_force_pushes": false,
   "allow_deletions": false,
   "delete_branch_on_merge": true,
-  "required_status_checks": ["BrickRebuild build and tests"]
+  "required_status_checks": ["NextBag build and tests"]
 }

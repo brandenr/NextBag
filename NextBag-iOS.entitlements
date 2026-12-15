@@ -6,7 +6,7 @@
 	<string>development</string>
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
-		<string>iCloud.com.goplaysoftware.brickrebuild.app</string>
+		<string>iCloud.com.goplaysoftware.nextbag.app</string>
 	</array>
 	<key>com.apple.developer.icloud-services</key>
 	<array>

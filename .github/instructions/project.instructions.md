@@ -2,7 +2,7 @@
 applyTo: "**"
 ---
 
-# Copilot PR Review Instructions — BrickRebuild
+# Copilot PR Review Instructions — NextBag
 
 ## Project at a glance
 

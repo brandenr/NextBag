@@ -1,4 +1,4 @@
-# BrickRebuild — instructions for ChatGPT/Codex and other agents
+# NextBag — instructions for ChatGPT/Codex and other agents
 
 ## Start here
 
