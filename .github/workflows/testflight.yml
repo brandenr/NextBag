@@ -76,12 +76,13 @@ jobs:
           security default-keychain -s "$keychain"
           echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
-          # Archiving creates an Apple Development certificate whose private
+          # Signing can create an Apple Development certificate whose private
           # key leaves with this keychain. Note the existing ones so cleanup
           # revokes only what this run created.
           # Written only after a successful listing: cleanup revokes nothing
           # without a real snapshot.
-          ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.tmp"
+          # $GITHUB_ENV only reaches later steps, so pass the key path here.
+          ASC_KEY_PATH="$key_path" ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.tmp"
           mv "$RUNNER_TEMP/dev-certs-before.tmp" "$RUNNER_TEMP/dev-certs-before.txt"
 
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
@@ -116,6 +117,10 @@ jobs:
           for platform in iOS macOS; do
             archive="$RUNNER_TEMP/NextBag-$platform.xcarchive"
             echo "::group::Archive $platform (build $BUILD_NUMBER)"
+            # Archive unsigned: Apple refuses an API key when automatic signing
+            # asks for a development profile ("Authentication failed ... bearer
+            # token"). The key works for the export below, which signs for
+            # App Store Connect.
             xcodebuild archive \
               -project NextBag.xcodeproj \
               -scheme NextBag \
@@ -123,8 +128,35 @@ jobs:
               -destination "generic/platform=$platform" \
               -archivePath "$archive" \
               CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-              "${auth[@]}"
+              CODE_SIGNING_ALLOWED=NO
             echo "::endgroup::"
+
+            # Export keeps the entitlements of the archived app's signature, so
+            # sign it locally (no certificate) with the app's entitlements.
+            app="$archive/Products/Applications/NextBag.app"
+            entitlements="$RUNNER_TEMP/NextBag-$platform.entitlements"
+            sign_options=()
+            if [[ $platform == iOS ]]; then
+              cp NextBag-iOS.entitlements "$entitlements"
+            else
+              cp NextBag-macOS.entitlements "$entitlements"
+              # Keys the ENABLE_* build settings add when Xcode signs.
+              for key in com.apple.security.app-sandbox \
+                com.apple.security.network.client \
+                com.apple.security.files.user-selected.read-only; do
+                /usr/libexec/PlistBuddy -c "Add :$key bool true" "$entitlements"
+              done
+              sign_options=(--options runtime)
+            fi
+            # The + form keeps macOS's bash 3.2 happy with an empty array under set -u.
+            codesign --force --sign - ${sign_options[@]+"${sign_options[@]}"} \
+              --entitlements "$entitlements" "$app"
+            signed="$(codesign -d --entitlements - "$app" 2>/dev/null)"
+            if [[ $signed != *iCloud.com.goplaysoftware.nextbag.app* ]]; then
+              echo "::error::The $platform archive lost its iCloud entitlement."
+              exit 1
+            fi
+
             echo "::group::Upload $platform"
             xcodebuild -exportArchive \
               -archivePath "$archive" \
