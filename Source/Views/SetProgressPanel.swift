@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// A set's rebuild progress as a brick card: bricks fill the bar, the

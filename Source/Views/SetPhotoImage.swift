@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// A stored set photo, decoded once per photo rather than on every redraw,
