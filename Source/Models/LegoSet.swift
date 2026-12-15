@@ -3,7 +3,7 @@ import SwiftData
 
 // CloudKit-backed SwiftData rules: every stored property is optional or has a
 // default, every relationship is optional, and nothing is `.unique`. Break one
-// and the container silently falls back to local-only storage.
+// and the synced store fails to load (the app then opens a local-only store).
 
 /// One set Branden owns, plus where its rebuild stands.
 @Model

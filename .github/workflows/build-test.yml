@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$NEXTBAG_TEST_OUTPUT"
-          xcodebuild -version | tee "$NEXTBAG_TEST_OUTPUT/toolchain.log"
+          { xcodebuild -version; xcrun swift --version; } | tee "$NEXTBAG_TEST_OUTPUT/toolchain.log"
           python3 .github/scripts/test_select_simulator.py
           xcodebuild -showdestinations -project NextBag.xcodeproj -scheme NextBag \
             2>&1 | tee "$NEXTBAG_TEST_OUTPUT/destinations.log"

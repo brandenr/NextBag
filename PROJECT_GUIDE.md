@@ -5,7 +5,11 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 ## Stack
 
-- Swift 6 (strict concurrency), SwiftUI, SwiftData, PhotosUI.
+- Swift 6 language mode on the newest Xcode (27.1 in CI), with approachable
+  concurrency and member import visibility on, as new Xcode projects have.
+  SwiftUI, SwiftData, PhotosUI.
+- Dependencies come only through Swift Package Manager. No CocoaPods or
+  Carthage. There are no packages yet.
 - iCloud sync: SwiftData with CloudKit, private database, container
   `iCloud.com.goplaysoftware.nextbag.app`. Entitlements:
   `NextBag-iOS.entitlements` and `NextBag-macOS.entitlements`
@@ -34,7 +38,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 - CloudKit model rules: every stored property is optional or has a default,
   every relationship is optional, and nothing is `@Attribute(.unique)`.
-  Breaking one makes the store fall back to local-only. Read `photos` through
+  Breaking one makes the synced store fail to load; `makeContainer` then
+  logs the error and opens a local-only store, so sync stops. Read `photos` through
   `LegoSet.sortedPhotos`.
 - Schema changes after the first TestFlight build must be additive (new
   optional or defaulted properties). Deploy the CloudKit schema from
