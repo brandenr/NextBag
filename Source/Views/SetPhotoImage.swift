@@ -11,19 +11,21 @@ struct SetPhotoImage: View {
   @State private var failed = false
 
   var body: some View {
-    Group {
-      if let image {
-        image
-          .resizable()
-          .aspectRatio(contentMode: contentMode)
-      } else if failed {
-        Image(systemName: "photo")
-          .foregroundStyle(BrickPalette.inkSecondary)
-      } else {
-        Color.clear
+    // Color.clear takes exactly the size the caller's frame offers, and the
+    // photo sits in an overlay clipped to it, so a filled photo can't spill
+    // past that frame onto neighbors.
+    Color.clear
+      .overlay {
+        if let image {
+          image
+            .resizable()
+            .aspectRatio(contentMode: contentMode)
+        } else if failed {
+          Image(systemName: "photo")
+            .foregroundStyle(BrickPalette.inkSecondary)
+        }
       }
-    }
-    .clipShape(.rect(cornerRadius: BrickMetrics.cornerRadius))
+      .clipShape(.rect(cornerRadius: BrickMetrics.cornerRadius))
     .accessibilityLabel(photo.caption.isEmpty ? "Set photo" : photo.caption)
     .task(id: photo.persistentModelID) {
       image = Image(data: photo.imageData)
