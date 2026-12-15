@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 @testable import BrickRebuild
 
 private struct Item: SetSortable, Equatable {
@@ -84,5 +85,31 @@ struct OwnedSetSeedTests {
 
   @Test func everySetHasANameAndTheme() {
     #expect(OwnedSetSeed.sets.allSatisfy { !$0.name.isEmpty && !$0.theme.isEmpty })
+  }
+}
+
+private struct Copy: SeedMergeCandidate, Equatable {
+  let id: Int
+  var buildProgress: Double = 0
+  var photoCount: Int = 0
+  var dateAdded: Date = .distantPast
+}
+
+struct SeedMergeTests {
+  @Test func keepsTheCopyWithTheMostProgress() {
+    let copies = [Copy(id: 1, buildProgress: 0.2, photoCount: 5), Copy(id: 2, buildProgress: 0.6)]
+    #expect(SeedImporter.preferredCopy(in: copies)?.id == 2)
+  }
+
+  @Test func breaksProgressTiesByPhotosThenAge() {
+    let older = Date(timeIntervalSince1970: 0)
+    let newer = Date(timeIntervalSince1970: 100)
+    #expect(SeedImporter.preferredCopy(in: [Copy(id: 1), Copy(id: 2, photoCount: 1)])?.id == 2)
+    #expect(SeedImporter.preferredCopy(in: [Copy(id: 1, dateAdded: newer), Copy(id: 2, dateAdded: older)])?.id == 2)
+  }
+
+  @Test func seedKeysAreUnique() {
+    let keys = OwnedSetSeed.sets.map(SeedImporter.key(for:))
+    #expect(Set(keys).count == keys.count)
   }
 }

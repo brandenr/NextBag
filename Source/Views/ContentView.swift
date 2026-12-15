@@ -70,7 +70,6 @@ struct ContentView: View {
     .sheet(isPresented: $isAddingSet) {
       AddSetView { newSet in selection = newSet }
     }
-    .task { SeedImporter.seedIfNeeded(modelContext) }
   }
 
   private func delete(_ set: LegoSet) {

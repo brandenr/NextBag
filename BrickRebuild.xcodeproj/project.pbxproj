@@ -19,6 +19,8 @@
 /* Begin PBXFileReference section */
 		A10000000000000000000006 /* BrickRebuild.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BrickRebuild.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000010 /* BrickRebuild-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BrickRebuild-Info.plist"; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000011 /* BrickRebuild-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BrickRebuild-iOS.entitlements"; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000012 /* BrickRebuild-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BrickRebuild-macOS.entitlements"; sourceTree = SOURCE_ROOT; };
 		B10000000000000000000B02 /* BrickRebuildTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BrickRebuildTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -55,6 +57,8 @@
 				A10000000000000000000020 /* Source */,
 				B10000000000000000000B06 /* Tests/BrickRebuildTests */,
 				A10000000000000000000010 /* BrickRebuild-Info.plist */,
+				A10000000000000000000011 /* BrickRebuild-iOS.entitlements */,
+				A10000000000000000000012 /* BrickRebuild-macOS.entitlements */,
 				A10000000000000000000004 /* Products */,
 			);
 			indentWidth = 2;
@@ -321,6 +325,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BrickRebuild-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "BrickRebuild-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -363,6 +369,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "BrickRebuild-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "BrickRebuild-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;

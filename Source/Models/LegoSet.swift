@@ -1,21 +1,28 @@
 import Foundation
 import SwiftData
 
+// CloudKit-backed SwiftData rules: every stored property is optional or has a
+// default, every relationship is optional, and nothing is `.unique`. Break one
+// and the container silently falls back to local-only storage.
+
 /// One set Branden owns, plus where its rebuild stands.
 @Model
 final class LegoSet {
   /// LEGO's set number without the variant suffix, such as "70708". Empty when unknown.
-  var setNumber: String
-  var name: String
-  var theme: String
+  var setNumber: String = ""
+  var name: String = ""
+  var theme: String = ""
   var pieceCount: Int?
   /// Rebuild progress from 0 (still in pieces) to 1 (fully rebuilt).
-  var buildProgress: Double
-  var notes: String
-  var dateAdded: Date
+  var buildProgress: Double = 0
+  var notes: String = ""
+  var dateAdded: Date = Date.now
+  /// Set only on rows created from the owned-set list, so copies that two
+  /// devices seeded before they synced can be merged. Nil for sets added by hand.
+  var seedKey: String?
 
   @Relationship(deleteRule: .cascade, inverse: \SetPhoto.legoSet)
-  var photos: [SetPhoto] = []
+  var photos: [SetPhoto]? = []
 
   init(
     setNumber: String,
@@ -24,7 +31,8 @@ final class LegoSet {
     pieceCount: Int? = nil,
     buildProgress: Double = 0,
     notes: String = "",
-    dateAdded: Date = .now
+    dateAdded: Date = .now,
+    seedKey: String? = nil
   ) {
     self.setNumber = setNumber
     self.name = name
@@ -33,18 +41,25 @@ final class LegoSet {
     self.buildProgress = buildProgress
     self.notes = notes
     self.dateAdded = dateAdded
+    self.seedKey = seedKey
+  }
+
+  /// Photos newest first. Use this rather than `photos`, which CloudKit requires to be optional.
+  var sortedPhotos: [SetPhoto] {
+    (photos ?? []).sorted { $0.dateTaken > $1.dateTaken }
   }
 }
 
 extension LegoSet: SetSortable {}
 
-/// A photo of a set, a chunk of one, or a printed piece.
+/// A photo of a set, a chunk of one, or a printed piece. Stored outside the
+/// database file, which CloudKit uploads as an asset in the user's iCloud storage.
 @Model
 final class SetPhoto {
   @Attribute(.externalStorage)
-  var imageData: Data
-  var caption: String
-  var dateTaken: Date
+  var imageData: Data = Data()
+  var caption: String = ""
+  var dateTaken: Date = Date.now
   var legoSet: LegoSet?
 
   init(imageData: Data, caption: String = "", dateTaken: Date = .now) {
