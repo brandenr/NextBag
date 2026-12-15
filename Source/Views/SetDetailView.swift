@@ -8,7 +8,7 @@ struct SetDetailView: View {
   @State private var pickedPhotos: [PhotosPickerItem] = []
   @State private var photoError: String?
 
-  private var sortedPhotos: [SetPhoto] { set.sortedPhotos }
+  private var sortedPhotos: [SetPhoto] { self.set.sortedPhotos }
 
   var body: some View {
     Form {
