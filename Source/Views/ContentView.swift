@@ -3,11 +3,15 @@ import SwiftUI
 
 struct ContentView: View {
   @Environment(\.modelContext) private var modelContext
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Query private var sets: [LegoSet]
   @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
   @State private var selection: LegoSet?
   @State private var searchText = ""
   @State private var isAddingSet = false
+  /// Opens a just-added set after its brick lands; cancelled if the user
+  /// picks or deletes something first.
+  @State private var pendingSelection: Task<Void, Never>?
 
   private var sections: [SetSection<LegoSet>] {
     SetOrganizer.sections(
@@ -16,65 +20,223 @@ struct ContentView: View {
     )
   }
 
+  /// Sets in progress order, rebuilds under way first.
+  private var setsByProgress: [LegoSet] {
+    SetOrganizer.sections(for: sets, order: .progress).flatMap(\.items)
+  }
+
+  /// What the one-set postures (tented, tabletop) show: the selected set,
+  /// or else the first rebuild under way.
+  private var focusedSet: LegoSet? {
+    selection ?? setsByProgress.first
+  }
+
   var body: some View {
-    NavigationSplitView {
-      List(selection: $selection) {
-        ForEach(sections) { section in
-          Section("\(section.title) (\(section.items.count))") {
-            ForEach(section.items) { set in
-              SetRow(set: set)
-                .tag(set)
-                .contextMenu {
-                  Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
-                }
-            }
-            .onDelete { offsets in
-              offsets.map { section.items[$0] }.forEach(delete)
-            }
+    DuoPostureReader { context in
+      switch context.posture {
+      case .tented:
+        // Standing on the table: a hands-free view of one rebuild.
+        TentedSetView(set: focusedSet)
+          .onAppear(perform: pinFocusedSet)
+      case .tabletop:
+        if let focusedSet, context.panes.secondary != nil {
+          TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $selection)
+            .onAppear(perform: pinFocusedSet)
+        } else {
+          clearOfHinge(context)
+        }
+      case .book:
+        if context.panes.secondary != nil {
+          // One page each side of the fold: the list left, the set right.
+          DuoSplitView(context: context) {
+            NavigationStack { setList(selectsOnTap: true) }
+          } secondary: {
+            NavigationStack { detail }
           }
+        } else {
+          clearOfHinge(context)
         }
-      }
-      .overlay {
-        if sets.isEmpty {
-          ContentUnavailableView("No Sets Yet", systemImage: "square.stack.3d.up", description: Text("Add a set to start tracking its rebuild."))
-        } else if sections.isEmpty {
-          ContentUnavailableView.search(text: searchText)
-        }
-      }
-      .searchable(text: $searchText, prompt: "Name, number or theme")
-      .navigationTitle("My Sets")
-      #if os(macOS)
-      .navigationSplitViewColumnWidth(min: 260, ideal: 320)
-      #endif
-      .toolbar {
-        ToolbarItem {
-          Menu("Sort", systemImage: "arrow.up.arrow.down") {
-            Picker("Sort by", selection: $sortOrder) {
-              ForEach(SetSortOrder.allCases) { order in
-                Text(order.title).tag(order)
-              }
-            }
-          }
-        }
-        ToolbarItem(placement: .primaryAction) {
-          Button("Add Set", systemImage: "plus") { isAddingSet = true }
-        }
-      }
-    } detail: {
-      if let selection {
-        SetDetailView(set: selection)
-      } else {
-        ContentUnavailableView("Select a Set", systemImage: "shippingbox", description: Text("Pick a set to update its rebuild progress and photos."))
+      case .standard, .cover, .flat:
+        splitView
       }
     }
     .sheet(isPresented: $isAddingSet) {
-      AddSetView { newSet in selection = newSet }
+      AddSetView { newSet in select(added: newSet) }
+    }
+  }
+
+  /// Selects the set a one-set posture opened on. Otherwise placing its
+  /// last brick moves it down the progress order and the screen would
+  /// switch to a different set mid-tap.
+  private func pinFocusedSet() {
+    if selection == nil { selection = setsByProgress.first }
+  }
+
+  /// The usual layout, kept to one side of a hinge too close to an edge
+  /// for two panes.
+  private func clearOfHinge(_ context: DuoLayoutContext) -> some View {
+    DuoSplitView(context: context) {
+      splitView
+    } secondary: {
+      EmptyView()
+    }
+  }
+
+  private var splitView: some View {
+    NavigationSplitView {
+      setList
+        #if os(macOS)
+        .navigationSplitViewColumnWidth(min: 260, ideal: 320)
+        #endif
+    } detail: {
+      detail
+    }
+  }
+
+  private var setList: some View { setList(selectsOnTap: false) }
+
+  /// - Parameter selectsOnTap: Outside a split view's sidebar, iPhone lists
+  ///   don't reliably select rows on tap, so the book layout selects by hand.
+  private func setList(selectsOnTap: Bool) -> some View {
+    List(selection: $selection) {
+      // Mounted even when empty, so the first set added still drops in.
+      if searchText.isEmpty {
+        Section {
+          CollectionHeader(sets: sets)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+      }
+      ForEach(sections) { section in
+        Section {
+          ForEach(section.items) { set in
+            SetRow(set: set)
+              .tag(set)
+              .contentShape(.rect)
+              // Simultaneous, so it never takes the tap from the list's own selection.
+              .simultaneousGesture(TapGesture().onEnded { if selectsOnTap { selection = set } })
+              .listRowBackground(BrickPalette.tile)
+              .contextMenu {
+                Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+              }
+          }
+          .onDelete { offsets in
+            offsets.map { section.items[$0] }.forEach(delete)
+          }
+        } header: {
+          SectionHeader(title: section.title, count: section.items.count, isTheme: sortOrder == .theme)
+        }
+      }
+    }
+    .scrollContentBackground(.hidden)
+    .background(BrickPalette.baseplate)
+    .overlay {
+      if sets.isEmpty {
+        ContentUnavailableView {
+          Label("No Sets Yet", systemImage: "square.stack.3d.up")
+        } description: {
+          Text("Add a set to start tracking its rebuild.")
+        } actions: {
+          Button("Add Set", systemImage: "plus") { isAddingSet = true }
+            .buttonStyle(.brick)
+        }
+      } else if sections.isEmpty {
+        ContentUnavailableView.search(text: searchText)
+      }
+    }
+    .searchable(text: $searchText, prompt: "Name, number or theme")
+    .navigationTitle("My Sets")
+    .toolbar {
+      ToolbarItem {
+        Menu("Sort", systemImage: "arrow.up.arrow.down") {
+          Picker("Sort by", selection: $sortOrder) {
+            ForEach(SetSortOrder.allCases) { order in
+              Text(order.title).tag(order)
+            }
+          }
+        }
+      }
+      ToolbarItem(placement: .primaryAction) {
+        Button("Add Set", systemImage: "plus") { isAddingSet = true }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var detail: some View {
+    if let selection {
+      SetDetailView(set: selection)
+    } else {
+      ContentUnavailableView("Select a Set", systemImage: "shippingbox", description: Text("Pick a set to update its rebuild progress and photos."))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(BrickPalette.baseplate)
+    }
+  }
+
+  /// Opens a set that was just added once its brick has landed on the
+  /// collection stack. Opening it at once would cover the stack on iPhone.
+  private func select(added newSet: LegoSet) {
+    let selectionBefore = selection
+    pendingSelection?.cancel()
+    pendingSelection = Task {
+      if !reduceMotion { try? await Task.sleep(for: .milliseconds(800)) }
+      // Leave it alone if a set was picked or the new one deleted meanwhile.
+      guard !Task.isCancelled, !newSet.isDeleted, selection == selectionBefore else { return }
+      selection = newSet
     }
   }
 
   private func delete(_ set: LegoSet) {
+    pendingSelection?.cancel()
     if selection == set { selection = nil }
     modelContext.delete(set)
+  }
+}
+
+/// The collection as a stack of bricks with its totals. Adding a set drops
+/// a brick on top.
+private struct CollectionHeader: View {
+  let sets: [LegoSet]
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 16) {
+      BrickStackView(count: sets.count, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(sets.count == 1 ? "1 set" : "\(sets.count) sets")
+          .font(.brick(.title2))
+          .foregroundStyle(BrickPalette.ink)
+        Text("\(SetOrganizer.count(sets, status: .complete)) rebuilt, \(SetOrganizer.count(sets, status: .inProgress)) in progress")
+          .font(.brick(.subheadline, weight: .semibold))
+          .foregroundStyle(BrickPalette.inkSecondary)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.vertical, 6)
+  }
+}
+
+private struct SectionHeader: View {
+  let title: String
+  let count: Int
+  /// Theme sections get the theme's brick, so the color matches the rows.
+  let isTheme: Bool
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if isTheme {
+        BrickTag(theme: title)
+      } else {
+        Text(title)
+          .font(.brick(.subheadline))
+          .foregroundStyle(BrickPalette.ink)
+      }
+      Text("\(count)")
+        .font(.brick(.subheadline, weight: .bold))
+        .monospacedDigit()
+        .foregroundStyle(BrickPalette.inkSecondary)
+    }
+    .textCase(nil)
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -82,26 +244,47 @@ private struct SetRow: View {
   let set: LegoSet
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .firstTextBaseline) {
         Text(set.name)
-          .font(.headline)
+          .font(.brick(.headline, weight: .bold))
+          .foregroundStyle(BrickPalette.ink)
         Spacer()
-        Text(set.buildProgress, format: .percent.precision(.fractionLength(0)))
-          .font(.subheadline.monospacedDigit())
-          .foregroundStyle(.secondary)
+        if BuildStatus(progress: set.buildProgress) == .complete {
+          Image(systemName: "checkmark.seal.fill")
+            .foregroundStyle(BrickColor.green.fill)
+            .accessibilityLabel("Rebuilt")
+        }
       }
-      ProgressView(value: set.buildProgress)
+      BrickProgressBar(progress: set.buildProgress, color: .forTheme(set.theme), slots: SetProgressPanel.slots)
       Text(set.setNumber.isEmpty ? "Set number unknown" : "#\(set.setNumber)")
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(BrickPalette.inkSecondary)
     }
-    .padding(.vertical, 2)
+    .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
   }
 }
 
-#Preview {
+#Preview("Standard") {
   ContentView()
-    .modelContainer(for: [LegoSet.self, SetPhoto.self], inMemory: true)
+    .modelContainer(PreviewSampleData.container())
+}
+
+#Preview("Duo tented") {
+  ContentView()
+    .environment(\.duoPostureOverride, .tented)
+    .modelContainer(PreviewSampleData.container())
+}
+
+#Preview("Duo book") {
+  ContentView()
+    .environment(\.duoPostureOverride, .book(hinge: CGRect(x: 190, y: 0, width: 20, height: 2000)))
+    .modelContainer(PreviewSampleData.container())
+}
+
+#Preview("Duo tabletop") {
+  ContentView()
+    .environment(\.duoPostureOverride, .tabletop(hinge: CGRect(x: 0, y: 380, width: 2000, height: 20)))
+    .modelContainer(PreviewSampleData.container())
 }

@@ -1,0 +1,174 @@
+import SwiftUI
+
+// MARK: - Button
+
+/// A button drawn as a brick that sinks into its side while pressed, with a
+/// light click on devices that have haptics.
+struct BrickButtonStyle: ButtonStyle {
+  var color: BrickColor = .red
+
+  func makeBody(configuration: Configuration) -> some View {
+    BrickButtonBody(configuration: configuration, color: color)
+  }
+}
+
+private struct BrickButtonBody: View {
+  let configuration: ButtonStyleConfiguration
+  let color: BrickColor
+  @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  /// Disabled buttons turn into plain white bricks.
+  private var shownColor: BrickColor { isEnabled ? color : .white }
+
+  var body: some View {
+    configuration.label
+      .font(.brick(.headline))
+      .foregroundStyle(shownColor.label)
+      .padding(.horizontal, 18)
+      .padding(.vertical, 10)
+      .frame(minHeight: 44)
+      .brickBackground(shownColor, isPressed: configuration.isPressed)
+      .opacity(isEnabled ? 1 : 0.55)
+      .contentShape(Rectangle())
+      .animation(reduceMotion ? nil : BrickMotion.snap, value: configuration.isPressed)
+      .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, isPressed in isPressed }
+  }
+}
+
+extension ButtonStyle where Self == BrickButtonStyle {
+  static var brick: BrickButtonStyle { BrickButtonStyle() }
+  static func brick(_ color: BrickColor) -> BrickButtonStyle { BrickButtonStyle(color: color) }
+}
+
+// MARK: - Card
+
+/// A colored brick with a smooth tile printed on its face, for set cards
+/// and grouped content.
+struct BrickCard<Content: View>: View {
+  var color: BrickColor
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    content
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(14)
+      .background(BrickPalette.tile, in: RoundedRectangle(cornerRadius: BrickMetrics.cornerRadius - 2))
+      .padding(6)
+      .brickBackground(color)
+  }
+}
+
+// MARK: - Tag
+
+/// A small brick naming a theme or status. Theme tags take their color from
+/// `BrickColor.forTheme`, so a theme looks the same everywhere.
+struct BrickTag: View {
+  var text: String
+  var color: BrickColor
+
+  init(_ text: String, color: BrickColor) {
+    self.text = text
+    self.color = color
+  }
+
+  init(theme: String) {
+    self.init(theme, color: .forTheme(theme))
+  }
+
+  var body: some View {
+    Text(text)
+      .font(.brick(.caption, weight: .bold))
+      .foregroundStyle(color.label)
+      .lineLimit(1)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 3)
+      .brickBackground(color, studCount: 2)
+  }
+}
+
+// MARK: - Progress
+
+/// How many bricks of a progress bar are placed.
+enum BrickProgressMath {
+  /// Rounds down so a bar shows full only once the set counts as rebuilt,
+  /// but shows at least one brick once it counts as started. Uses the same
+  /// thresholds as `BuildStatus`, so the bar and the status always agree.
+  nonisolated static func placedBricks(progress: Double, slots: Int) -> Int {
+    guard slots > 0, progress.isFinite else { return 0 }
+    switch BuildStatus(progress: progress) {
+    case .notStarted: return 0
+    case .complete: return slots
+    case .inProgress: return max(1, min(slots, Int((progress * Double(slots)).rounded(.down))))
+    }
+  }
+
+  nonisolated static func percent(_ progress: Double) -> Int {
+    guard progress.isFinite else { return 0 }
+    return Int((min(max(progress, 0), 1) * 100).rounded())
+  }
+
+  /// Progress with one more brick placed, snapped to whole bricks so the
+  /// buttons and the bar always agree.
+  nonisolated static func addingBrick(to progress: Double, slots: Int) -> Double {
+    guard slots > 0 else { return progress }
+    let step = 1 / Double(slots)
+    let whole = progress.isFinite ? max(progress, 0) : 0
+    // The small nudge keeps 0.3, stored as 0.29999…, from counting as 2 bricks.
+    let placed = (whole / step + 0.0001).rounded(.down)
+    return min(1, (placed + 1) * step)
+  }
+
+  /// Progress with the top brick taken off, snapped to whole bricks.
+  nonisolated static func removingBrick(from progress: Double, slots: Int) -> Double {
+    guard slots > 0 else { return progress }
+    let step = 1 / Double(slots)
+    let whole = progress.isFinite ? min(progress, 1) : 0
+    let started = (whole / step - 0.0001).rounded(.up)
+    return max(0, (started - 1) * step)
+  }
+}
+
+/// Rebuild progress shown as bricks dropping into a row of sockets. New
+/// bricks fall in one after another; removed ones lift out.
+struct BrickProgressBar: View {
+  var progress: Double
+  var color: BrickColor = .green
+  var slots = 10
+  var showsPercent = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var placed: Int { BrickProgressMath.placedBricks(progress: progress, slots: slots) }
+
+  var body: some View {
+    HStack(spacing: 10) {
+      HStack(spacing: 3) {
+        ForEach(0..<slots, id: \.self) { index in
+          ZStack {
+            RoundedRectangle(cornerRadius: 4)
+              .fill(BrickPalette.socket)
+              .padding(.top, BrickMetrics.studHeight)
+            if index < placed {
+              BrickSurface(color: color, studCount: 1, cornerRadius: 4)
+                .transition(.brickDrop(reduceMotion: reduceMotion))
+            }
+          }
+          .frame(height: 28)
+          .animation(reduceMotion ? BrickMotion.fade : BrickMotion.fill(index: index), value: placed)
+        }
+      }
+      if showsPercent {
+        Text("\(BrickProgressMath.percent(progress))%")
+          .font(.brick(.subheadline))
+          .monospacedDigit()
+          .foregroundStyle(BrickPalette.ink)
+          .contentTransition(.numericText(value: progress))
+          .animation(BrickMotion.fade, value: progress)
+      }
+    }
+    .sensoryFeedback(.increase, trigger: placed) { old, new in new > old }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Rebuild progress")
+    .accessibilityValue("\(BrickProgressMath.percent(progress)) percent")
+  }
+}

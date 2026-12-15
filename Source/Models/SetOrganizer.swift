@@ -54,6 +54,11 @@ enum SetOrganizer {
     return trimmed.isEmpty ? noTheme : trimmed
   }
 
+  /// How many items are at the given stage of their rebuild.
+  static func count<Item: SetSortable>(_ items: [Item], status: BuildStatus) -> Int {
+    items.count(where: { BuildStatus(progress: $0.buildProgress) == status })
+  }
+
   static func matches(_ item: some SetSortable, query: String) -> Bool {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return true }
