@@ -93,10 +93,13 @@ features. In this repo that means:
   is the required check in `.github/repo-governance.json`.
 - TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
   macOS on merges to `main` and uploads both, using cloud-managed signing with
-  an Admin-role App Store Connect API key from the `ASC_KEY_ID`,
-  `ASC_ISSUER_ID` and `ASC_KEY_P8` secrets. Build number = run number and attempt (`12.1`). It may
-  move to Xcode Cloud later (README). Either way the shared scheme in
-  `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive action.
+  an Admin-role App Store Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID`
+  and `ASC_KEY_P8` secrets. Build number = run number and attempt (`12.1`). Each
+  run revokes the Apple Development certificate it creates
+  (`.github/scripts/asc_dev_certs.rb`), since Apple limits how many can be
+  active. It may move to Xcode Cloud later (README). Either way the shared
+  scheme in `NextBag.xcodeproj/xcshareddata/xcschemes` must keep its Archive
+  action.
 
 ## Roadmap
 

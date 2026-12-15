@@ -76,6 +76,11 @@ jobs:
           security default-keychain -s "$keychain"
           echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
+          # Archiving creates an Apple Development certificate whose private
+          # key leaves with this keychain. Note the existing ones so cleanup
+          # revokes only what this run created.
+          ruby .github/scripts/asc_dev_certs.rb list > "$RUNNER_TEMP/dev-certs-before.txt"
+
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -127,9 +132,13 @@ jobs:
           done
           echo "::notice::Uploaded build $BUILD_NUMBER for iOS and macOS. TestFlight processing takes a few minutes."
 
-      - name: Remove key and keychain
+      - name: Revoke this run's certificates and remove key and keychain
         if: always() && steps.key.outputs.ready == 'true'
         run: |
+          if [[ -f "$RUNNER_TEMP/dev-certs-before.txt" ]]; then
+            ruby .github/scripts/asc_dev_certs.rb revoke-new "$RUNNER_TEMP/dev-certs-before.txt" \
+              || echo "::warning::Couldn't revoke this run's development certificate; remove it in Certificates, Identifiers & Profiles."
+          fi
           rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
           if [[ -n "${SIGNING_KEYCHAIN:-}" ]]; then
             security delete-keychain "$SIGNING_KEYCHAIN" || true
