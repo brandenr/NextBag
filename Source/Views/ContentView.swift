@@ -8,7 +8,8 @@ struct ContentView: View {
   @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
   @State private var selection: LegoSet?
   /// The set the one-set postures (tented, tabletop) show. Kept apart from
-  /// `selection` so a posture change never opens a set in the list.
+  /// `selection` so a posture change never opens a set in the list, and
+  /// cleared when the list's selection changes so a new pick wins.
   @State private var oneSetFocus: LegoSet?
   @State private var searchText = ""
   @State private var isAddingSet = false
@@ -66,17 +67,19 @@ struct ContentView: View {
     .sheet(isPresented: $isAddingSet) {
       AddSetView { newSet in select(added: newSet) }
     }
+    .onChange(of: selection) { oneSetFocus = nil }
   }
 
-  /// Pins the set a one-set posture opened on, starting from the list's
-  /// selection. Otherwise placing its last brick moves it down the progress
-  /// order and the screen would switch to a different set mid-tap.
+  /// Pins the set a one-set posture opened on: the one already pinned
+  /// (kept between tented and tabletop), else the list's selection.
+  /// Otherwise placing its last brick moves it down the progress order and
+  /// the screen would switch to a different set mid-tap.
   ///
   /// Pins to `oneSetFocus`, never `selection`: on iPhone a selection pushes
   /// the set's page, so pinning there opened a set the user never picked
   /// once the phone left the posture.
   private func pinFocusedSet() {
-    oneSetFocus = SetOrganizer.focus(preferring: selection, oneSetFocus, in: setsByProgress)
+    oneSetFocus = focusedSet
   }
 
   /// The usual layout, kept to one side of a hinge too close to an edge
