@@ -6,6 +6,7 @@ struct ContentView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Query private var sets: [LegoSet]
   @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
+  @AppStorage("setKindFilter") private var kindFilter: SetKindFilter = .all
   @State private var selection: LegoSet?
   /// The set the one-set postures (tented, tabletop) show. Kept apart from
   /// `selection` so a posture change never opens a set in the list, and
@@ -22,7 +23,7 @@ struct ContentView: View {
 
   private var sections: [SetSection<LegoSet>] {
     SetOrganizer.sections(
-      for: sets.filter { SetOrganizer.matches($0, query: searchText) },
+      for: SetOrganizer.filter(sets, by: kindFilter).filter { SetOrganizer.matches($0, query: searchText) },
       order: sortOrder
     )
   }
@@ -178,18 +179,42 @@ struct ContentView: View {
             .buttonStyle(.brick)
         }
       } else if sections.isEmpty {
-        ContentUnavailableView.search(text: searchText)
+        if searchText.isEmpty {
+          ContentUnavailableView {
+            Label("No \(kindFilter.title)", systemImage: "line.3.horizontal.decrease.circle")
+          } description: {
+            Text("Change a set's kind in Edit Details.")
+          } actions: {
+            Button("Show All Sets") { kindFilter = .all }
+              .buttonStyle(.brick)
+          }
+        } else {
+          ContentUnavailableView.search(text: searchText)
+        }
       }
     }
     .searchable(text: $searchText, prompt: "Name, number or theme")
-    .navigationTitle("My Sets")
+    .navigationTitle(kindFilter == .all ? "My Sets" : kindFilter.title)
     .toolbar {
       ToolbarItem {
-        Menu("Sort", systemImage: "arrow.up.arrow.down") {
-          Picker("Sort by", selection: $sortOrder) {
-            ForEach(SetSortOrder.allCases) { order in
-              Text(order.title).tag(order)
+        Menu("Sort and Filter", systemImage: "arrow.up.arrow.down") {
+          Section("Sort by") {
+            Picker("Sort by", selection: $sortOrder) {
+              ForEach(SetSortOrder.allCases) { order in
+                Text(order.title).tag(order)
+              }
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
+          }
+          Section("Show") {
+            Picker("Show", selection: $kindFilter) {
+              ForEach(SetKindFilter.allCases) { filter in
+                Text(filterTitle(filter)).tag(filter)
+              }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
           }
         }
       }
@@ -226,6 +251,11 @@ struct ContentView: View {
     }
   }
 
+  /// "Built Sets (8)", so the menu also shows how the collection splits.
+  private func filterTitle(_ filter: SetKindFilter) -> String {
+    "\(filter.title) (\(SetOrganizer.filter(sets, by: filter).count))"
+  }
+
   private func delete(_ set: LegoSet) {
     pendingSelection?.cancel()
     if editingSet == set { editingSet = nil }
@@ -239,6 +269,8 @@ struct ContentView: View {
 private struct CollectionHeader: View {
   let sets: [LegoSet]
 
+  private var counts: CollectionCounts { CollectionCounts(sets) }
+
   var body: some View {
     HStack(alignment: .bottom, spacing: 16) {
       BrickStackView(count: sets.count, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
@@ -246,9 +278,14 @@ private struct CollectionHeader: View {
         Text(sets.count == 1 ? "1 set" : "\(sets.count) sets")
           .font(.brick(.title2))
           .foregroundStyle(BrickPalette.ink)
-        Text("\(SetOrganizer.count(sets, status: .complete)) rebuilt, \(SetOrganizer.count(sets, status: .inProgress)) in progress")
+        Text(counts.rebuildSummary)
           .font(.brick(.subheadline, weight: .semibold))
           .foregroundStyle(BrickPalette.inkSecondary)
+        if let builtSummary = counts.builtSummary {
+          Text(builtSummary)
+            .font(.brick(.subheadline, weight: .semibold))
+            .foregroundStyle(BrickPalette.inkSecondary)
+        }
       }
       Spacer(minLength: 0)
     }
@@ -305,13 +342,17 @@ private struct SetRow: View {
           .font(.brick(.headline, weight: .bold))
           .foregroundStyle(BrickPalette.ink)
         Spacer()
-        if BuildStatus(progress: set.buildProgress) == .complete {
+        if SetOrganizer.stage(of: set) == .complete {
           Image(systemName: "checkmark.seal.fill")
             .foregroundStyle(BrickColor.green.fill)
             .accessibilityLabel("Rebuilt")
         }
       }
-      BrickProgressBar(progress: set.buildProgress, color: .forTheme(set.theme), slots: SetProgressPanel.slots)
+      if set.kind == .built {
+        BrickTag(SetKind.built.statusTitle, color: .charcoal)
+      } else {
+        BrickProgressBar(progress: set.buildProgress, color: .forTheme(set.theme), slots: SetProgressPanel.slots)
+      }
       Text(set.setNumber.isEmpty ? "Set number unknown" : "#\(set.setNumber)")
         .font(.caption)
         .foregroundStyle(BrickPalette.inkSecondary)

@@ -3,19 +3,24 @@ name: TestFlight upload
 # Archives NextBag for iOS and macOS and uploads both to TestFlight.
 # Runs only by hand (Actions → TestFlight upload → Run workflow, on main),
 # never on merges, to keep Mac runner minutes low.
-# Signing is manual and short-lived: each run makes its own distribution
-# certificates and App Store profiles through the App Store Connect API key,
-# signs with them, then deletes them. Nothing signing-related lives in the
-# repo, and cloud-managed signing (which Apple refuses for some keys) isn't
-# used. The key needs the Admin role to manage certificates and profiles.
+# Signing is manual, through the App Store Connect API key (Admin role, to
+# manage certificates and profiles); cloud-managed signing, which Apple
+# refuses for some keys, isn't used. Nothing signing-related lives in the repo.
+# - Lasting: when the SIGNING_PRIVATE_KEY secret exists (made by the
+#   "Signing certificate" workflow), the run reuses that key's certificates
+#   and the App Store profiles named for them, and revokes nothing.
+# - Per run (fallback, without that secret or when its certificates are
+#   gone): the run makes its own key, certificates and profiles, then deletes
+#   them. Apple emails about each revoked certificate.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Shared with "Signing certificate", so the certificates can't change mid-run.
 concurrency:
-  group: testflight
+  group: apple-signing
   cancel-in-progress: false
 
 jobs:
@@ -53,8 +58,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Create this run's signing certificates and profiles
+      - name: Set up signing certificates and profiles
         if: steps.key.outputs.ready == 'true'
+        env:
+          # Only this step sees the lasting key; it goes into the keychain.
+          SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           key_dir="$HOME/.appstoreconnect/private_keys"
@@ -82,28 +90,69 @@ jobs:
           curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$signing/wwdr.cer" \
             && security import "$signing/wwdr.cer" -k "$keychain" || true
 
-          # One private key for this run; it never leaves the runner.
-          /usr/bin/openssl genrsa -out "$signing/key.pem" 2048
-          /usr/bin/openssl req -new -key "$signing/key.pem" -subj "/CN=NextBag CI/C=US" -out "$signing/request.csr"
+          # Lasting signing when the stored key still has both certificates;
+          # otherwise a private key just for this run. Either way the key file
+          # is deleted once it's in the keychain, and it's never printed.
+          mode=per-run
+          if [[ -n "${SIGNING_PRIVATE_KEY:-}" ]]; then
+            # Rewritten as PKCS#1, the form the keychain import below expects.
+            if (umask 077; printf '%s\n' "$SIGNING_PRIVATE_KEY" > "$signing/stored.pem" \
+              && /usr/bin/openssl rsa -in "$signing/stored.pem" -out "$signing/key.pem" 2> /dev/null); then
+              mode=lasting
+            fi
+            rm -f "$signing/stored.pem"
+            for type in DISTRIBUTION MAC_INSTALLER_DISTRIBUTION; do
+              [[ $mode == lasting ]] || break
+              if line="$(ruby .github/scripts/asc_signing.rb find-cert "$type" "$signing/key.pem" "$signing/$type.cer")"; then
+                read -r id expires <<< "$line"
+                echo "$id" > "$signing/$type.id"
+                if (( $(date -j -f %Y-%m-%d "$expires" +%s) - $(date +%s) < 30 * 86400 )); then
+                  echo "::warning::The $type certificate expires on $expires. Run the Signing certificate workflow with replace on."
+                fi
+              else
+                mode=per-run
+              fi
+            done
+            if [[ $mode == per-run ]]; then
+              echo "::warning::The stored signing key is unreadable or has no usable certificates, so this run makes and revokes its own. Run the Signing certificate workflow with replace on to fix it."
+            fi
+          else
+            echo "::notice::This run makes and revokes its own certificates, and Apple emails about each revoke. Run the Signing certificate workflow once to reuse lasting ones."
+          fi
+          echo "Signing: $mode"
+          if [[ $mode == per-run ]]; then
+            (umask 077; /usr/bin/openssl genrsa -out "$signing/key.pem" 2048)
+            /usr/bin/openssl req -new -key "$signing/key.pem" -subj "/CN=NextBag CI/C=US" -out "$signing/request.csr"
+          fi
           security import "$signing/key.pem" -k "$keychain" \
             -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/productsign
 
           # Each helper returns on its first failure, since set -e is off
           # inside an if condition.
-          # Makes a certificate of TYPE, adds it to the keychain and prints its SHA-1.
+          # Adds the certificate of TYPE to the keychain, making it first when
+          # signing per run, and prints its SHA-1. Its id goes in TYPE.id.
           make_certificate() {
             local type=$1 cer="$signing/$1.cer" id
-            id="$(ruby .github/scripts/asc_signing.rb create-cert "$type" "$signing/request.csr" "$cer")" || return 1
-            echo "certificates $id" >> "$created"
+            if [[ $mode == per-run ]]; then
+              id="$(ruby .github/scripts/asc_signing.rb create-cert "$type" "$signing/request.csr" "$cer")" || return 1
+              echo "certificates $id" >> "$created"
+              echo "$id" > "$signing/$type.id"
+            fi
             security import "$cer" -k "$keychain" >&2 || return 1
             /usr/bin/openssl x509 -inform der -in "$cer" -noout -fingerprint -sha1 | sed 's/.*=//; s/://g'
           }
 
-          # Makes and installs an App Store profile of TYPE for the app; prints its UUID.
+          # Installs an App Store profile of TYPE for the app and prints its
+          # UUID. Lasting signing reuses (or makes once) the profile named for
+          # the certificate and keeps it; per run makes one to delete later.
           make_profile() {
             local type=$1 certificate_id=$2 extension=$3 file="$signing/$1.profile" id uuid dir
-            id="$(ruby .github/scripts/asc_signing.rb create-profile "$type" "$BUNDLE_ID" "$certificate_id" "$file")" || return 1
-            echo "profiles $id" >> "$created"
+            if [[ $mode == lasting ]]; then
+              id="$(ruby .github/scripts/asc_signing.rb ensure-profile "$type" "$BUNDLE_ID" "$certificate_id" "$file")" || return 1
+            else
+              id="$(ruby .github/scripts/asc_signing.rb create-profile "$type" "$BUNDLE_ID" "$certificate_id" "$file")" || return 1
+              echo "profiles $id" >> "$created"
+            fi
             uuid="$(security cms -D -i "$file" | plutil -extract UUID raw -o - -)" || return 1
             for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" \
               "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
@@ -142,7 +191,7 @@ jobs:
 
           # Apple Distribution signs both platforms' apps.
           identity="$(make_certificate DISTRIBUTION)"
-          distribution_id="$(tail -n 1 "$created" | sed 's/^certificates //')"
+          distribution_id="$(cat "$signing/DISTRIBUTION.id")"
 
           platforms=()
           if uuid="$(make_profile IOS_APP_STORE "$distribution_id" mobileprovision)"; then
@@ -250,7 +299,7 @@ jobs:
             exit 1
           fi
 
-      - name: Delete this run's certificates, profiles, key and keychain
+      - name: Delete this run's key and keychain, and any per-run certificates and profiles
         if: always() && steps.key.outputs.ready == 'true'
         run: |
           # Every cleanup step should run even if an earlier one fails (the

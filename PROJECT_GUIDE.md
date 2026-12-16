@@ -29,7 +29,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, duplicate merge on launch |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
-| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme and pieces; cleans them (trims, drops a catalog's "-1" suffix) before saving |
+| `Source/Models/SetKind.swift` | Project Set (rebuilding, tracks progress) or Built Set (still built when added, no progress), and the list's kind filter |
+| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
 | `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
@@ -98,11 +99,17 @@ features. In this repo that means:
   before their first sync; `SeedImporter.mergeSeededDuplicates` keeps the copy with the
   most progress (then photos, then oldest) and moves the rest onto it. Sets
   added by hand have no `seedKey` and are never merged.
-- A set's name, number, theme and pieces are added and edited through `SetEditorView` and
+- A set's name, number, theme, pieces and kind are added and edited through `SetEditorView` and
   `SetDetailsDraft`, never with text fields bound straight to the model, so
   Cancel works and every save is cleaned the same way.
 - Sorting and grouping rules live in `SetOrganizer` and are tested through
   `SetSortable`, never re-implemented in views.
+- A set's kind is stored as `LegoSet.kindRawValue` and read through `kind`;
+  unknown text reads as a project set. Built sets have no rebuild: they skip
+  the progress bar and the rebuild counts, and sort into "Still built" after
+  the rebuild stages. Their `buildProgress` is kept, so switching a set back
+  to a project restores it. Ask `SetOrganizer.stage(of:)` rather than
+  `BuildStatus(progress:)` wherever the kind matters.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
   with their set.
 - A photo's role comes from its caption (`SetPictureRules`): the app writes
@@ -126,6 +133,9 @@ by hand, so the look and motion stay consistent:
 - **Shapes and type:** `.brickBackground(_:)` puts any content on a drawn
   brick; `BrickCard`, `BrickTag` and `.buttonStyle(.brick(_:))` cover cards,
   labels and buttons. `Font.brick(_:weight:)` is the rounded heavy type.
+  Bricks whose width follows their content (tags, cards, buttons) leave
+  `studCount` out, so studs keep one size and spacing and a wider brick gets
+  more of them; pass a count only for bricks drawn at a fixed size.
   Bricks are drawn from scratch: no maker's logo, figures or artwork.
 - **Motion:** take timings from `BrickMotion` and transitions from
   `.brickDrop(reduceMotion:)`. Reusable effects: `BrickProgressBar` (bricks
@@ -154,17 +164,27 @@ by hand, so the look and motion stay consistent:
 ## Build, test, ship
 
 - CI: `.github/workflows/build-test.yml` runs the tests on an iOS simulator and
-  builds for macOS on every PR. Its job name, `NextBag build and tests`,
+  builds for macOS on every PR except fork PRs (public repo; keeps outsiders
+  off the paid Mac runner). Its job name, `NextBag build and tests`,
   is the required check in `.github/repo-governance.json`.
 - TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
   macOS when run by hand from the Actions tab (never on merges, to save Mac
   minutes) and uploads both with an Admin-role App Store
   Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`
-  secrets. Build number = run number and attempt (`12.1`). Signing is manual
-  and per run: `.github/scripts/asc_signing.rb` makes an Apple Distribution
-  certificate, a Mac Installer Distribution certificate and iOS/Mac App Store
-  profiles from a key generated on the runner, and cleanup deletes all of them
-  (uploaded builds stay valid). Cloud-managed signing isn't used, because
+  secrets. Build number = run number and attempt (`12.1`). Signing is manual,
+  through `.github/scripts/asc_signing.rb` (offline tests:
+  `ruby .github/scripts/test_asc_signing.rb`). Lasting signing: the
+  `signing-certificate.yml` workflow (Linux, by hand) makes an Apple
+  Distribution and a Mac Installer Distribution certificate from one key and
+  writes the key into the `SIGNING_PRIVATE_KEY` secret with a one-time
+  `SECRETS_WRITE_TOKEN` (fine-grained PAT, Secrets read/write, deleted by the
+  run). Uploads find the certificates by public key and reuse App Store
+  profiles named `NextBag CI <type> <certificate id>`, revoking nothing.
+  Without that secret, or if its certificates are gone, an upload falls back
+  to per-run signing: its own key, certificates and profiles, deleted at the
+  end (Apple emails about each revoke). Only certificates made from a key
+  these workflows created are ever revoked. The repo is public, so the key
+  must never reach a log, artifact or commit. Cloud-managed signing isn't used, because
   Apple refused it even for an Admin key ("You haven't been given access to
   cloud-managed distribution certificates").
   It archives with `CODE_SIGNING_ALLOWED=NO`, then signs the app ad hoc with

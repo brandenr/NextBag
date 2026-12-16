@@ -45,6 +45,7 @@ struct SetDetailView: View {
             Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
           }
         }
+        LabeledContent("Kind", value: set.kind.title)
         Button("Edit Details", systemImage: "pencil") { isEditingDetails = true }
       } header: {
         Text("Set")

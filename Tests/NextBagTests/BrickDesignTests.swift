@@ -76,4 +76,50 @@ struct BrickGeometryTests {
       #expect(stud.maxX <= 84)
     }
   }
+
+  @Test(arguments: [10.0, 30.0, 57.0, 95.0, 147.0, 260.0, 900.0])
+  func fittedStudsStayInsideTheBrick(width: Double) {
+    let studs = BrickGeometry.studRects(width: width, top: 0, count: nil)
+    #expect(!studs.isEmpty)
+    for stud in studs {
+      #expect(stud.minX >= 0)
+      #expect(stud.maxX <= width)
+    }
+  }
+
+  /// A long theme name gets more studs at the same spacing, not two studs
+  /// pushed to the ends.
+  @Test func fittedStudsKeepOnePitchAndSize() {
+    let narrow = BrickGeometry.studRects(width: 60, top: 0, count: nil)
+    let wide = BrickGeometry.studRects(width: 260, top: 0, count: nil)
+    #expect(wide.count > narrow.count)
+    #expect(wide.count == 9)
+    for row in [narrow, wide] {
+      for (left, right) in zip(row, row.dropFirst()) {
+        #expect(abs((right.midX - left.midX) - BrickMetrics.studPitch) < 0.001)
+      }
+    }
+    #expect(Set((narrow + wide).map(\.width)).count == 1)
+  }
+
+  @Test func fittedStudsAreCentered() {
+    let width: CGFloat = 147
+    let studs = BrickGeometry.studRects(width: width, top: 0, count: nil)
+    let left = studs.first!.minX
+    let right = width - studs.last!.maxX
+    #expect(abs(left - right) < 0.001)
+  }
+
+  @Test func narrowBrickGetsOneMiddleStud() {
+    let studs = BrickGeometry.studRects(width: 20, top: 0, count: nil)
+    #expect(studs.count == 1)
+    #expect(abs(studs[0].midX - 10) < 0.001)
+  }
+
+  @Test func oddWidthsGiveNoStuds() {
+    #expect(BrickGeometry.studRects(width: 0, top: 0, count: nil).isEmpty)
+    #expect(BrickGeometry.studRects(width: .infinity, top: 0, count: nil).isEmpty)
+    #expect(BrickGeometry.fittedStudCount(width: .greatestFiniteMagnitude) == 10_000)
+    #expect(BrickGeometry.fittedStudCount(width: -.greatestFiniteMagnitude) == 1)
+  }
 }

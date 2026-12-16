@@ -5,6 +5,8 @@ DEFINE SCHEMA
         CD_buildProgress DOUBLE,
         CD_dateAdded TIMESTAMP,
         CD_entityName STRING,
+        CD_kindRawValue STRING,
+        CD_kindRawValue_ckAsset ASSET,
         CD_name STRING,
         CD_name_ckAsset ASSET,
         CD_notes STRING,
