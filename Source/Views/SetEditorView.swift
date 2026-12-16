@@ -35,7 +35,7 @@ struct SetEditorView: View {
   @State private var isShowingCamera = false
   @State private var isScanningBox = false
   /// The add form's offer to set up the catalog key, once turned down.
-  @AppStorage("rebrickableKeyTipDismissed") private var keyTipDismissed = false
+  @AppStorage(SettingsKey.rebrickableKeyTipDismissed) private var keyTipDismissed = false
 
   private enum Field: Hashable { case name, setNumber, theme, pieces, storageSpot, bags }
 

@@ -10,8 +10,8 @@ struct SettingsView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
   @Environment(SyncMonitor.self) private var syncMonitor: SyncMonitor?
-  @AppStorage(BrickSpillSettings.enabledKey) private var spillEnabled = true
-  @AppStorage(BrickSpillSettings.shakeKey) private var spillsOnShake = false
+  @AppStorage(SettingsKey.brickSpillEnabled) private var spillEnabled = true
+  @AppStorage(SettingsKey.brickSpillOnShake) private var spillsOnShake = false
 
   var body: some View {
     NavigationStack {

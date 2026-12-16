@@ -131,10 +131,10 @@ struct SyncMonitorTests {
     let id = UUID()
     monitor.record(id: id, operation: .download, finished: false, succeeded: false)
     #expect(monitor.status.isFirstSyncRunning)
-    #expect(!defaults.bool(forKey: SyncMonitor.hasImportedKey))
+    #expect(!defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
 
     monitor.record(id: id, operation: .download, finished: true, succeeded: true)
-    #expect(defaults.bool(forKey: SyncMonitor.hasImportedKey))
+    #expect(defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
 
     let relaunched = SyncMonitor(isEnabled: true, defaults: defaults, observesStore: false)
     relaunched.record(id: UUID(), operation: .download, finished: false, succeeded: false)
@@ -149,7 +149,7 @@ struct SyncMonitorTests {
     monitor.record(id: id, operation: .upload, finished: true, succeeded: false)
     #expect(monitor.status.state == .failed)
     #expect(monitor.status.summary != nil)
-    #expect(!defaults.bool(forKey: SyncMonitor.hasImportedKey))
+    #expect(!defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
   }
 
   @Test func aStoreWithoutICloudStaysOff() {

@@ -104,8 +104,6 @@ final class SyncMonitor {
   @ObservationIgnored private var observer: (any NSObjectProtocol)?
   private let defaults: UserDefaults
 
-  static let hasImportedKey = "hasImportedFromICloud"
-
   /// - Parameters:
   ///   - isEnabled: Whether the store opened with iCloud sync.
   ///   - defaults: Where it remembers that a download finished. Tests pass
@@ -114,7 +112,7 @@ final class SyncMonitor {
   ///     off and call `record` themselves.
   init(isEnabled: Bool, defaults: UserDefaults = .standard, observesStore: Bool = true) {
     self.defaults = defaults
-    let activity = SyncActivity(isEnabled: isEnabled, hasImported: defaults.bool(forKey: Self.hasImportedKey))
+    let activity = SyncActivity(isEnabled: isEnabled, hasImported: defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
     self.activity = activity
     status = activity.status
     guard isEnabled, observesStore else { return }
@@ -147,7 +145,7 @@ final class SyncMonitor {
   func record(id: UUID, operation: SyncActivity.Operation, finished: Bool, succeeded: Bool) {
     let hadImported = activity.hasImported
     activity.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
-    if activity.hasImported, !hadImported { defaults.set(true, forKey: Self.hasImportedKey) }
+    if activity.hasImported, !hadImported { defaults.set(true, forKey: SettingsKey.hasImportedFromICloud) }
     let next = activity.status
     if next != status { status = next }
   }

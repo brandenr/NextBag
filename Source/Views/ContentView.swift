@@ -8,8 +8,8 @@ struct ContentView: View {
   @Environment(SyncMonitor.self) private var syncMonitor: SyncMonitor?
   /// Every set, including any waiting out its Undo window.
   @Query private var allSets: [LegoSet]
-  @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
-  @AppStorage("setKindFilter") private var kindFilter: SetKindFilter = .all
+  @AppStorage(SettingsKey.setSortOrder) private var sortOrder: SetSortOrder = .theme
+  @AppStorage(SettingsKey.setKindFilter) private var kindFilter: SetKindFilter = .all
   @State private var selection: LegoSet?
   /// The set the one-set postures (tented, tabletop) show. Kept apart from
   /// `selection` so a posture change never opens a set in the list, and
