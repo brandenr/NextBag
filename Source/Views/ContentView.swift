@@ -7,6 +7,9 @@ struct ContentView: View {
   @Query private var sets: [LegoSet]
   @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
   @State private var selection: LegoSet?
+  /// The set the one-set postures (tented, tabletop) show. Kept apart from
+  /// `selection` so a posture change never opens a set in the list.
+  @State private var oneSetFocus: LegoSet?
   @State private var searchText = ""
   @State private var isAddingSet = false
   /// Opens a just-added set after its brick lands; cancelled if the user
@@ -25,10 +28,10 @@ struct ContentView: View {
     SetOrganizer.sections(for: sets, order: .progress).flatMap(\.items)
   }
 
-  /// What the one-set postures (tented, tabletop) show: the selected set,
-  /// or else the first rebuild under way.
+  /// What the one-set postures (tented, tabletop) show: the set they
+  /// pinned, else the selected set, else the first rebuild under way.
   private var focusedSet: LegoSet? {
-    selection ?? setsByProgress.first
+    SetOrganizer.focus(preferring: oneSetFocus, selection, in: setsByProgress)
   }
 
   var body: some View {
@@ -40,7 +43,7 @@ struct ContentView: View {
           .onAppear(perform: pinFocusedSet)
       case .tabletop:
         if let focusedSet, context.panes.secondary != nil {
-          TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $selection)
+          TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $oneSetFocus)
             .onAppear(perform: pinFocusedSet)
         } else {
           clearOfHinge(context)
@@ -65,11 +68,15 @@ struct ContentView: View {
     }
   }
 
-  /// Selects the set a one-set posture opened on. Otherwise placing its
-  /// last brick moves it down the progress order and the screen would
-  /// switch to a different set mid-tap.
+  /// Pins the set a one-set posture opened on, starting from the list's
+  /// selection. Otherwise placing its last brick moves it down the progress
+  /// order and the screen would switch to a different set mid-tap.
+  ///
+  /// Pins to `oneSetFocus`, never `selection`: on iPhone a selection pushes
+  /// the set's page, so pinning there opened a set the user never picked
+  /// once the phone left the posture.
   private func pinFocusedSet() {
-    if selection == nil { selection = setsByProgress.first }
+    oneSetFocus = SetOrganizer.focus(preferring: selection, oneSetFocus, in: setsByProgress)
   }
 
   /// The usual layout, kept to one side of a hinge too close to an edge
