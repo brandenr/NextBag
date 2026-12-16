@@ -14,6 +14,8 @@ struct SetDetailView: View {
   @State private var photoSaves = 0
   @State private var isEditingDetails = false
   @State private var viewingPhoto: SetPhoto?
+  @State private var isLoggingSession = false
+  @State private var openBooklet: InstructionBooklet?
   /// Wide enough for the photos to get their own column, as on an iPad or Mac.
   @State private var isWide = false
 
@@ -34,9 +36,12 @@ struct SetDetailView: View {
             progressSection
             detailsSection
             notesSection
+            buildLogSection
           }
           form {
             photosSection
+            instructionsSection
+            SetPartsSection(set: set)
           }
         }
       } else {
@@ -44,7 +49,10 @@ struct SetDetailView: View {
           progressSection
           detailsSection
           notesSection
+          buildLogSection
           photosSection
+          instructionsSection
+          SetPartsSection(set: set)
         }
       }
     }
@@ -64,6 +72,10 @@ struct SetDetailView: View {
     .sheet(isPresented: $isEditingDetails) {
       SetEditorView(mode: .edit(set))
     }
+    .sheet(isPresented: $isLoggingSession) {
+      BuildLogComposer(set: set)
+    }
+    .instructionsViewer(booklet: $openBooklet)
     .photoViewer(item: $viewingPhoto) { photo in
       PhotoViewer(photo: photo, isCover: set.isChosenCover(photo), onToggleCover: { toggleCover(photo) }) {
         viewingPhoto = nil
@@ -112,6 +124,18 @@ struct SetDetailView: View {
         }
       }
       LabeledContent("Kind", value: set.kind.title)
+      if set.kind.tracksBags {
+        LabeledContent("Bags") {
+          if set.bagCount > 0 {
+            Text("\(set.bagsDone) of \(set.bagCount) done").monospacedDigit()
+          } else {
+            Text("Not counted").foregroundStyle(BrickPalette.inkSecondary)
+          }
+        }
+      }
+      if !set.storageSpot.isEmpty {
+        LabeledContent("Stored in", value: set.storageSpot)
+      }
     } header: {
       Text("Set")
     }
@@ -119,8 +143,42 @@ struct SetDetailView: View {
 
   private var notesSection: some View {
     Section("Notes") {
-      TextField("Missing pieces, bags done, where it's stored…", text: $set.notes, axis: .vertical)
+      TextField("Anything else about this set…", text: $set.notes, axis: .vertical)
         .lineLimit(3...8)
+    }
+  }
+
+  private var buildLogSection: some View {
+    BuildLogSection(set: set) { isLoggingSession = true }
+  }
+
+  private var instructionsSection: some View {
+    InstructionsSection(
+      setNumber: set.setNumber,
+      saved: set.savedBooklets,
+      onFound: { saveBooklets($0, forSetNumber: $1) },
+      onOpen: { openBooklet = $0 }
+    )
+  }
+
+  /// Keeps booklets a lookup found, so they show next time without one.
+  private func saveBooklets(_ booklets: [InstructionBooklet], forSetNumber number: String) {
+    guard isSetStillHere, !booklets.isEmpty else { return }
+    // The number was changed while the lookup ran: these are another set's.
+    guard OwnedSetMatcher.normalized(number) == OwnedSetMatcher.normalized(set.setNumber) else { return }
+    let rawBefore = set.instructionsRaw
+    let checkedBefore = set.instructionsCheckedAt
+    set.savedBooklets = booklets
+    set.instructionsCheckedAt = .now
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving instructions failed: \(error.localizedDescription, privacy: .public)")
+      // Put back only these fields: a rollback would also throw away notes
+      // typed on this page that aren't saved yet.
+      set.instructionsRaw = rawBefore
+      set.instructionsCheckedAt = checkedBefore
     }
   }
 
@@ -226,20 +284,12 @@ struct SetDetailView: View {
         // every device would download through iCloud.
         if let data = try await item.loadTransferable(type: Data.self),
            let stored = await Self.preparedForStorage(data) {
-          // Deleted (here, or on another device) while photos loaded.
-          guard isSetStillHere else { break }
-          let photo = SetPhoto(imageData: stored)
-          modelContext.insert(photo)
-          photo.legoSet = set
           // Saved before the next photo loads, so it has its lasting ID
-          // while it's on screen: Undo deletes hide photos by ID.
+          // while it's on screen. Nil when the set was deleted meanwhile.
           do {
-            try modelContext.save()
+            guard try set.addPhoto(stored) != nil else { break }
             saved += 1
           } catch {
-            Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
-              .error("Saving a photo failed: \(error.localizedDescription, privacy: .public)")
-            modelContext.delete(photo)
             saveFailed = true
             break
           }

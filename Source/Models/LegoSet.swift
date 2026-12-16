@@ -23,9 +23,30 @@ final class LegoSet {
   /// Set only on rows created from the owned-set list, so copies that two
   /// devices seeded before they synced can be merged. Nil for sets added by hand.
   var seedKey: String?
+  /// How many numbered bags the set's instructions use; 0 when the set
+  /// isn't tracked bag by bag. Added in schema version 2.
+  var bagCount: Int = 0
+  /// How many of those bags are built. Read and write it through `setBagsDone`.
+  var bagsDone: Int = 0
+  /// Where the set's pieces are kept, such as "Blue bin 3".
+  var storageSpot: String = ""
+  /// When the rebuild last moved forward or the build log changed. Nil
+  /// until then; the "Recently worked on" order falls back to `dateAdded`.
+  var lastWorkedOn: Date?
+  /// `MissingParts` as text. Read and write it through `missingParts`.
+  var missingPartsRaw: String = ""
+  /// Instruction booklets found for the set, one "title<TAB>link" a line.
+  /// Read and write through `savedBooklets`.
+  var instructionsRaw: String = ""
+  /// When instructions were last looked up, so a fill doesn't ask again
+  /// for a set that has none. Nil means never.
+  var instructionsCheckedAt: Date?
 
   @Relationship(deleteRule: .cascade, inverse: \SetPhoto.legoSet)
   var photos: [SetPhoto]? = []
+
+  @Relationship(deleteRule: .cascade, inverse: \BuildLogEntry.legoSet)
+  var logEntries: [BuildLogEntry]? = []
 
   init(
     setNumber: String,
@@ -53,6 +74,86 @@ final class LegoSet {
   var kind: SetKind {
     get { SetKind(storedValue: kindRawValue) }
     set { kindRawValue = newValue.rawValue }
+  }
+
+  /// The pieces the set is missing.
+  var missingParts: MissingParts {
+    get { MissingParts(encoded: missingPartsRaw) }
+    set {
+      let encoded = newValue.encoded
+      if encoded != missingPartsRaw { missingPartsRaw = encoded }
+    }
+  }
+
+  /// Whether progress moves bag by bag: a new build with its bags counted.
+  var tracksBags: Bool { kind.tracksBags && bagCount > 0 }
+
+  /// Marks how many bags are built and moves the progress bar to match.
+  func setBagsDone(_ done: Int, now: Date = .now) {
+    guard bagCount > 0 else { return }
+    let clamped = min(max(done, 0), bagCount)
+    bagsDone = clamped
+    buildProgress = Double(clamped) / Double(bagCount)
+    lastWorkedOn = now
+  }
+
+  /// Sets how many bags the set has (0 for not counted). A new count keeps the progress the set
+  /// already had, rounded down to whole bags. Changing the count isn't
+  /// building, so it leaves `lastWorkedOn` alone.
+  /// Also called with the same count to bring bags done back in step with
+  /// progress changed while the set was another kind.
+  func setBagCount(_ count: Int) {
+    let count = max(count, 0)
+    if count != bagCount { bagCount = count }
+    guard count > 0 else {
+      bagsDone = 0
+      return
+    }
+    // A little slack so 0.3 of 10 bags (stored as 0.29999…) reads as 3.
+    let whole = Int((buildProgress * Double(count) + 0.000_1).rounded(.down))
+    bagsDone = min(max(whole, 0), count)
+    buildProgress = Double(bagsDone) / Double(count)
+  }
+
+  /// Notes that the rebuild moved, for the "Recently worked on" order.
+  func markWorkedOn(_ now: Date = .now) {
+    lastWorkedOn = now
+  }
+
+  /// Fills in what this copy of a set lacks from another copy that's about
+  /// to be removed, so nothing typed on either is lost: where the pieces
+  /// are kept, missing pieces, saved instructions, bag count and when it
+  /// was last worked on.
+  func takeDetailsMissing(from other: LegoSet) {
+    if storageSpot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { storageSpot = other.storageSpot }
+    let missing = missingParts.merged(with: other.missingParts)
+    if missing != missingParts { missingParts = missing }
+    if instructionsRaw.isEmpty, !other.instructionsRaw.isEmpty {
+      instructionsRaw = other.instructionsRaw
+      instructionsCheckedAt = other.instructionsCheckedAt
+    } else if instructionsCheckedAt == nil {
+      instructionsCheckedAt = other.instructionsCheckedAt
+    }
+    if kind.tracksBags, bagCount == 0, other.bagCount > 0 { setBagCount(other.bagCount) }
+    if let theirs = other.lastWorkedOn, theirs > (lastWorkedOn ?? .distantPast) { lastWorkedOn = theirs }
+  }
+
+  /// Forgets booklets found for an earlier set number, so the right ones
+  /// can be looked up for the new number.
+  func clearSavedInstructions() {
+    if !instructionsRaw.isEmpty { instructionsRaw = "" }
+    if instructionsCheckedAt != nil { instructionsCheckedAt = nil }
+  }
+
+  /// The instruction booklets saved with the set.
+  var savedBooklets: [InstructionBooklet] {
+    get { InstructionBooklet.decodeList(instructionsRaw) }
+    set { instructionsRaw = InstructionBooklet.encodeList(newValue) }
+  }
+
+  /// Build log entries newest first.
+  var sortedLogEntries: [BuildLogEntry] {
+    (logEntries ?? []).sorted { $0.loggedAt > $1.loggedAt }
   }
 
   /// Photos newest first. Use this rather than `photos`, which CloudKit requires to be optional.

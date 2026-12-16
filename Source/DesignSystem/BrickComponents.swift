@@ -177,9 +177,13 @@ struct BrickProgressBar: View {
             RoundedRectangle(cornerRadius: 4)
               .fill(BrickPalette.socket)
               .padding(.top, BrickMetrics.studHeight)
+              .zIndex(0)
             if index < placed {
+              // Above the socket the whole time, also while a removed brick
+              // lifts out; without it the lifting brick slips behind.
               BrickSurface(color: color, studCount: 1, cornerRadius: 4)
                 .transition(.brickDrop(reduceMotion: reduceMotion))
+                .zIndex(1)
             }
           }
           .frame(height: 28)
@@ -187,12 +191,20 @@ struct BrickProgressBar: View {
         }
       }
       if showsPercent {
-        Text("\(BrickProgressMath.percent(progress))%")
+        // Sized for "100%" so a changing number never moves the sockets.
+        Text(verbatim: "100%")
           .font(.brick(.subheadline))
           .monospacedDigit()
-          .foregroundStyle(BrickPalette.ink)
-          .contentTransition(.numericText(value: progress))
-          .animation(BrickMotion.fade, value: progress)
+          .hidden()
+          .overlay(alignment: .trailing) {
+            Text("\(BrickProgressMath.percent(progress))%")
+              .font(.brick(.subheadline))
+              .monospacedDigit()
+              .foregroundStyle(BrickPalette.ink)
+              .contentTransition(.numericText(value: progress))
+              .animation(BrickMotion.fade, value: progress)
+              .fixedSize()
+          }
       }
     }
     .sensoryFeedback(.increase, trigger: placed) { old, new in new > old }

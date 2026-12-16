@@ -1,12 +1,31 @@
 DEFINE SCHEMA
 
+    RECORD TYPE CD_BuildLogEntry (
+        "___recordID" REFERENCE QUERYABLE,
+        CD_entityName STRING,
+        CD_imageData BYTES,
+        CD_imageData_ckAsset ASSET,
+        CD_legoSet STRING,
+        CD_loggedAt TIMESTAMP,
+        CD_note STRING,
+        CD_note_ckAsset ASSET
+    );
+
     RECORD TYPE CD_LegoSet (
         "___recordID" REFERENCE QUERYABLE,
+        CD_bagCount INT64,
+        CD_bagsDone INT64,
         CD_buildProgress DOUBLE,
         CD_dateAdded TIMESTAMP,
         CD_entityName STRING,
+        CD_instructionsCheckedAt TIMESTAMP,
+        CD_instructionsRaw STRING,
+        CD_instructionsRaw_ckAsset ASSET,
         CD_kindRawValue STRING,
         CD_kindRawValue_ckAsset ASSET,
+        CD_lastWorkedOn TIMESTAMP,
+        CD_missingPartsRaw STRING,
+        CD_missingPartsRaw_ckAsset ASSET,
         CD_name STRING,
         CD_name_ckAsset ASSET,
         CD_notes STRING,
@@ -16,6 +35,8 @@ DEFINE SCHEMA
         CD_seedKey_ckAsset ASSET,
         CD_setNumber STRING,
         CD_setNumber_ckAsset ASSET,
+        CD_storageSpot STRING,
+        CD_storageSpot_ckAsset ASSET,
         CD_theme STRING,
         CD_theme_ckAsset ASSET
     );

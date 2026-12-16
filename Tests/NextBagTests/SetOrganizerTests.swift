@@ -8,6 +8,9 @@ private struct Item: SetSortable, Equatable {
   var theme: String
   var buildProgress: Double = 0
   var kind: SetKind = .project
+  var dateAdded: Date = .distantPast
+  var lastWorkedOn: Date?
+  var storageSpot: String = ""
 }
 
 struct SetOrganizerTests {
@@ -134,6 +137,21 @@ struct SetOrganizerTests {
     #expect(counts.rebuildSummary == "12 rebuilt, 3 in progress")
     #expect(counts.builtSummary == "8 still built")
     #expect(CollectionCounts(rebuilt: 1).builtSummary == nil)
+    #expect(CollectionCounts(newBuilds: 2).newBuildSummary == "2 new builds")
+    #expect(CollectionCounts(rebuilt: 1).newBuildSummary == nil)
+  }
+
+  @Test func newBuildsAreCountedOnTheirOwnLine() {
+    let items = [
+      Item(setNumber: "1", name: "Rebuilding", theme: "A", buildProgress: 0.5),
+      Item(setNumber: "2", name: "Fresh box", theme: "A", buildProgress: 0.5, kind: .newBuild),
+    ]
+    let counts = CollectionCounts(items)
+
+    #expect(counts == CollectionCounts(inProgress: 1, newBuilds: 1))
+    // The rebuild line opens the Project Sets filter, so it must count only those.
+    #expect(counts.projects == SetOrganizer.filter(items, by: .project).count)
+    #expect(counts.newBuilds == SetOrganizer.filter(items, by: .newBuild).count)
   }
 
   @Test func filterKeepsOneKindOrAll() {
@@ -172,5 +190,21 @@ struct SeedMergeTests {
     let newer = Date(timeIntervalSince1970: 100)
     #expect(SeedImporter.preferredCopy(in: [Copy(id: 1), Copy(id: 2, photoCount: 1)])?.id == 2)
     #expect(SeedImporter.preferredCopy(in: [Copy(id: 1, dateAdded: newer), Copy(id: 2, dateAdded: older)])?.id == 2)
+  }
+
+  @Test func recentlyWorkedOnPutsTheLatestFirst() {
+    let items = [
+      Item(setNumber: "1", name: "Untouched", theme: "City", dateAdded: Date(timeIntervalSince1970: 50)),
+      Item(setNumber: "2", name: "Yesterday", theme: "City", lastWorkedOn: Date(timeIntervalSince1970: 200)),
+      Item(setNumber: "3", name: "Today", theme: "City", lastWorkedOn: Date(timeIntervalSince1970: 300)),
+    ]
+    let sections = SetOrganizer.sections(for: items, order: .recentlyWorkedOn)
+    #expect(sections.count == 1)
+    #expect(sections.first?.items.map(\.name) == ["Today", "Yesterday", "Untouched"])
+  }
+
+  @Test func searchFindsTheStorageSpot() {
+    let item = Item(setNumber: "6038", name: "Wolfpack Renegades", theme: "Castle", storageSpot: "Blue bin 3")
+    #expect(SetOrganizer.matches(item, query: "blue bin"))
   }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import OSLog
 import SwiftData
 import SwiftUI
@@ -32,10 +33,11 @@ struct SetEditorView: View {
   @State private var catalogMessage: String?
   @State private var catalogNeedsKey = false
   @State private var isShowingCamera = false
+  @State private var isScanningBox = false
   /// The add form's offer to set up the catalog key, once turned down.
   @AppStorage("rebrickableKeyTipDismissed") private var keyTipDismissed = false
 
-  private enum Field: Hashable { case name, setNumber, theme, pieces }
+  private enum Field: Hashable { case name, setNumber, theme, pieces, storageSpot, bags }
 
   init(mode: Mode, onAdd: @escaping (LegoSet) -> Void = { _ in }) {
     self.mode = mode
@@ -104,6 +106,12 @@ struct SetEditorView: View {
               .buttonStyle(.borderless)
               .disabled(draft.cleaned.setNumber.isEmpty || isFillingFromCatalog)
               .help("Fill in the name, theme and pieces from the catalog")
+            if BoxNumberScanner.isAvailable {
+              Button("Scan Box", systemImage: "camera.viewfinder") { isScanningBox = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Read the set number from the box with the camera")
+            }
           }
           LabeledContent("Name") {
             TextField("Name", text: $draft.name, prompt: Text("Required"))
@@ -174,6 +182,21 @@ struct SetEditorView: View {
           }
           .pickerStyle(.segmented)
           .labelsHidden()
+          if draft.kind.tracksBags {
+            LabeledContent("Bags") {
+              TextField("Bags", value: $draft.bagCount, format: .number, prompt: Text("e.g. 8"))
+                .labelsHidden()
+                .focused($focusedField, equals: .bags)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+            }
+          }
+          LabeledContent("Stored in") {
+            TextField("Stored in", text: $draft.storageSpot, prompt: Text("e.g. Blue bin 3"))
+              .labelsHidden()
+              .focused($focusedField, equals: .storageSpot)
+          }
         } header: {
           Text("Collection")
         } footer: {
@@ -209,6 +232,15 @@ struct SetEditorView: View {
     .fullScreenCover(isPresented: $isShowingCamera) {
       CameraPicker(onCapture: lookUp(photo:)) { isShowingCamera = false }
         .ignoresSafeArea()
+    }
+    .fullScreenCover(isPresented: $isScanningBox) {
+      BoxNumberScanner { number in
+        isScanningBox = false
+        guard let number else { return }
+        draft.setNumber = number
+        setNumberSubmitted()
+      }
+      .ignoresSafeArea()
     }
     #endif
     .onDisappear { lookupTask?.cancel() }
@@ -259,7 +291,7 @@ struct SetEditorView: View {
   private func save() {
     saveFailed = false
     var added: LegoSet?
-    var edited: (set: LegoSet, before: SetDetailsDraft, storedKind: String)?
+    var edited: SavedSetState?
     switch mode {
     case .add:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
@@ -278,7 +310,7 @@ struct SetEditorView: View {
         dismiss()
         return
       }
-      edited = (set, SetDetailsDraft(set), set.kindRawValue)
+      edited = SavedSetState(set)
       draft.apply(to: set, changedFrom: original)
     }
     do {
@@ -290,11 +322,7 @@ struct SetEditorView: View {
       // Roll back what this save changed, so Cancel leaves the set as it
       // was and a later save elsewhere doesn't write it.
       if let added { modelContext.delete(added) }
-      if let edited {
-        edited.before.restore(edited.set)
-        // The stored text, so a kind this build doesn't know survives too.
-        edited.set.kindRawValue = edited.storedKind
-      }
+      edited?.restore()
       saveFailed = true
       return
     }
@@ -311,7 +339,11 @@ struct SetEditorView: View {
   }
 
   private func pick(_ candidate: SetCandidate) {
-    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices, kind: draft.kind)
+    var picked = SetDetailsDraft(candidate.set, existingThemes: themeChoices, kind: draft.kind)
+    // A photo match knows the set, not where you keep it or its bags.
+    picked.storageSpot = draft.storageSpot
+    picked.bagCount = draft.bagCount
+    draft = picked
     catalogMessage = nil
   }
 
@@ -347,6 +379,44 @@ struct SetEditorView: View {
         catalogMessage = PhotoSetLookup.describe(error)
       }
     }
+  }
+}
+
+/// What saving the editor can change on a set, kept so a failed save can
+/// put it back exactly.
+private struct SavedSetState {
+  let set: LegoSet
+  let details: SetDetailsDraft
+  let storedKind: String
+  let bagCount: Int
+  let bagsDone: Int
+  let progress: Double
+  let instructionsRaw: String
+  let instructionsCheckedAt: Date?
+
+  init(_ set: LegoSet) {
+    self.set = set
+    details = SetDetailsDraft(set)
+    storedKind = set.kindRawValue
+    bagCount = set.bagCount
+    bagsDone = set.bagsDone
+    progress = set.buildProgress
+    instructionsRaw = set.instructionsRaw
+    instructionsCheckedAt = set.instructionsCheckedAt
+  }
+
+  func restore() {
+    details.restore(set)
+    // The stored text, so a kind this build doesn't know survives too.
+    set.kindRawValue = storedKind
+    // Exactly as they were: putting the old bag count back through
+    // `setBagCount` would round the progress to whole bags.
+    set.bagCount = bagCount
+    set.bagsDone = bagsDone
+    set.buildProgress = progress
+    // A changed set number clears saved instructions; put them back too.
+    set.instructionsRaw = instructionsRaw
+    set.instructionsCheckedAt = instructionsCheckedAt
   }
 }
 

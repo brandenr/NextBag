@@ -20,6 +20,8 @@ struct ContentView: View {
   /// The set whose details sheet is open from the list.
   @State private var editingSet: LegoSet?
   @State private var isShowingSettings = false
+  @State private var isImportingSets = false
+  @State private var isFindingPiece = false
   /// Opens a just-added set after its brick lands; cancelled if the user
   /// picks or deletes something first.
   @State private var pendingSelection: Task<Void, Never>?
@@ -92,6 +94,12 @@ struct ContentView: View {
     }
     .sheet(item: $editingSet) { set in
       SetEditorView(mode: .edit(set))
+    }
+    .sheet(isPresented: $isImportingSets) {
+      ImportSetsView()
+    }
+    .sheet(isPresented: $isFindingPiece) {
+      PieceFinderView { set in selection = set }
     }
     #if !os(macOS)
     .sheet(isPresented: $isShowingSettings) {
@@ -245,7 +253,7 @@ struct ContentView: View {
       if let selection { confirmDeleting([selection]) }
     }
     #endif
-    .searchable(text: $searchText, prompt: "Name, number or theme")
+    .searchable(text: $searchText, prompt: "Name, number, theme or bin")
     .navigationTitle(kindFilter == .all ? "My Sets" : kindFilter.title)
     .toolbar {
       ToolbarItem {
@@ -272,6 +280,12 @@ struct ContentView: View {
       }
       ToolbarItem(placement: .primaryAction) {
         Button("Add Set", systemImage: "plus") { isAddingSet = true }
+      }
+      ToolbarItem {
+        Menu("More", systemImage: "ellipsis.circle") {
+          Button("Find a Piece's Set", systemImage: "puzzlepiece") { isFindingPiece = true }
+          Button("Import Sets…", systemImage: "square.and.arrow.down") { isImportingSets = true }
+        }
       }
       ToolbarItem {
         #if os(macOS)
@@ -389,6 +403,13 @@ private struct CollectionHeader: View {
             .font(.brick(.subheadline, weight: .semibold))
             .foregroundStyle(BrickPalette.inkSecondary)
         }
+        if let newBuildSummary = counts.newBuildSummary {
+          filterButton(.newBuild, hint: "Shows only New Builds") {
+            Text(newBuildSummary)
+              .font(.brick(.subheadline, weight: .semibold))
+              .foregroundStyle(BrickPalette.inkSecondary)
+          }
+        }
         if let builtSummary = counts.builtSummary {
           filterButton(.built, hint: "Shows only Built Sets") {
             Text(builtSummary)
@@ -472,8 +493,8 @@ private struct SetRow: View {
             .accessibilityLabel("Rebuilt")
         }
       }
-      if set.kind == .built {
-        BrickTag(SetKind.built.statusTitle, color: .charcoal)
+      if !set.kind.tracksProgress {
+        BrickTag(set.kind.statusTitle, color: .charcoal)
       } else {
         BrickProgressBar(progress: set.buildProgress, color: .forTheme(set.theme), slots: SetProgressPanel.slots)
       }

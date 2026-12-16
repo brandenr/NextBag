@@ -1,8 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// App settings: the Rebrickable key that set lookups need, filling in set
-/// pictures from the catalog, iCloud sync, and the brick spill toy.
+/// App settings: the Rebrickable and Brickset keys that set lookups and
+/// instructions need, filling in set pictures from the catalog, iCloud
+/// sync, and the brick spill toy.
 struct SettingsView: View {
   /// False in the Mac's Settings window, which closes like any window.
   var showsDoneButton = true
@@ -15,12 +16,21 @@ struct SettingsView: View {
   var body: some View {
     NavigationStack {
       Form {
-        Section("Catalog") {
+        Section {
           NavigationLink {
             RebrickableKeyForm()
           } label: {
             LabeledContent("Rebrickable Key", value: settings?.hasRebrickableKey == true ? "Saved" : "Not Set")
           }
+          NavigationLink {
+            BricksetKeyForm()
+          } label: {
+            LabeledContent("Brickset Key", value: settings?.hasBricksetKey == true ? "Saved" : "Not Set")
+          }
+        } header: {
+          Text("Catalog")
+        } footer: {
+          Text("Building instructions come from Brickset, which needs a free API key from brickset.com. Keys are kept in the Keychain on this device and sync through iCloud Keychain.")
         }
 
         CatalogPictureSection()
@@ -152,6 +162,64 @@ struct RebrickableKeyForm: View {
   private func save() {
     guard let settings else { return }
     let saved = settings.setRebrickableKey(trimmedKey)
+    status = saved ? "Key saved." : "Key in use, but it couldn't be saved to the Keychain, so you'll need to enter it again next launch."
+  }
+}
+
+/// Where the Brickset API key is entered, for instruction booklets. Shown
+/// from Settings and from a set's instructions section.
+struct BricksetKeyForm: View {
+  @Environment(ServiceSettings.self) private var settings: ServiceSettings?
+  @State private var key = ""
+  @State private var status: String?
+
+  private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  var body: some View {
+    Form {
+      Section {
+        SecureField("API key", text: $key, prompt: Text("Paste your key"))
+          .autocorrectionDisabled()
+          #if os(iOS)
+          .textInputAutocapitalization(.never)
+          #endif
+        Button("Save Key", action: save)
+          .disabled(trimmedKey.isEmpty || trimmedKey == settings?.bricksetKey)
+        if settings?.hasBricksetKey == true {
+          Button("Remove Key", role: .destructive) {
+            if settings?.setBricksetKey("") == true {
+              key = ""
+              status = "Key removed."
+            } else {
+              status = "The key couldn't be removed from the Keychain. Try again."
+            }
+          }
+        }
+        if let status {
+          Text(status)
+            .font(.footnote)
+            .foregroundStyle(BrickPalette.inkSecondary)
+        }
+      } header: {
+        Text("Brickset")
+      } footer: {
+        Text("Instruction booklets come from Brickset, which needs a free API key. Sign in at brickset.com and request a key; the API page below explains how. The key is kept in the Keychain on this device and syncs to your other devices through iCloud Keychain.")
+      }
+
+      Section {
+        Link("Open Brickset", destination: URL(string: "https://brickset.com/article/52664/api-version-3-documentation")!)
+      }
+    }
+    .formStyle(.grouped)
+    .scrollContentBackground(.hidden)
+    .background(BrickPalette.baseplate)
+    .navigationTitle("Instructions Key")
+    .onAppear { key = settings?.bricksetKey ?? "" }
+  }
+
+  private func save() {
+    guard let settings else { return }
+    let saved = settings.setBricksetKey(trimmedKey)
     status = saved ? "Key saved." : "Key in use, but it couldn't be saved to the Keychain, so you'll need to enter it again next launch."
   }
 }

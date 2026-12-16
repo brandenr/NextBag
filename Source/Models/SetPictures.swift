@@ -123,22 +123,101 @@ extension LegoSet {
 }
 
 extension LegoSet: CatalogPictureTarget {
-  func attachCatalogPicture(_ jpeg: Data) throws -> Bool {
-    // Deleted here or on another device while the picture downloaded.
+  /// Pictures for sets without one, details where the piece count, name or
+  /// theme is empty, and instructions not yet looked up.
+  var catalogNeeds: CatalogNeeds {
+    guard SetPictureRules.hasCatalogNumber(setNumber) else { return [] }
+    var needs: CatalogNeeds = []
+    if needsCatalogPicture { needs.insert(.picture) }
+    if (pieceCount ?? 0) <= 0 || needsCatalogName || theme.trimmingCharacters(in: .whitespaces).isEmpty {
+      needs.insert(.details)
+    }
+    if instructionsCheckedAt == nil { needs.insert(.instructions) }
+    return needs
+  }
+
+  /// An empty name, or the "Set 21335" stand-in an import gives a set
+  /// it couldn't look up, so a later fill puts the real name in.
+  private var needsCatalogName: Bool {
+    let trimmed = name.trimmingCharacters(in: .whitespaces)
+    return trimmed.isEmpty || trimmed == SetDetailsDraft.placeholderName(forSetNumber: setNumber)
+  }
+
+  /// Fills only what's still empty, so your own edits stay as they are.
+  func applyCatalogFill(_ fill: CatalogFill) throws -> Bool {
     guard !isDeleted, let modelContext else { return false }
-    let photo = SetPhoto(imageData: jpeg, caption: SetPictureRules.catalogCaption)
+    // Kept to put back on a failed save. A rollback would also throw away
+    // edits made elsewhere in the app that aren't saved yet.
+    let before = (pieceCount, name, theme, instructionsRaw, instructionsCheckedAt)
+    func restore() {
+      (pieceCount, name, theme, instructionsRaw, instructionsCheckedAt) = before
+    }
+    var changed = false
+    if let details = fill.details {
+      if (pieceCount ?? 0) <= 0, let pieces = details.pieceCount, pieces > 0 {
+        pieceCount = pieces
+        changed = true
+      }
+      if needsCatalogName, !details.name.isEmpty {
+        name = details.name
+        changed = true
+      }
+      if theme.trimmingCharacters(in: .whitespaces).isEmpty, !details.theme.isEmpty {
+        theme = details.theme
+        changed = true
+      }
+    }
+    if let booklets = fill.booklets {
+      if instructionsRaw.isEmpty, !booklets.isEmpty {
+        savedBooklets = booklets
+        changed = true
+      }
+      instructionsCheckedAt = .now
+    }
+    if let picture = fill.picture, needsCatalogPicture {
+      // Saves the details too.
+      do {
+        return try attachCatalogPicture(picture) || changed
+      } catch {
+        restore()
+        throw error
+      }
+    }
+    guard modelContext.hasChanges else { return changed }
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving catalog details failed: \(error.localizedDescription, privacy: .public)")
+      restore()
+      throw error
+    }
+    return changed
+  }
+
+  func attachCatalogPicture(_ jpeg: Data) throws -> Bool {
+    try addPhoto(jpeg, caption: SetPictureRules.catalogCaption) != nil
+  }
+
+  /// Saves a photo (already downscaled) with the set, so it has its lasting
+  /// ID at once: Undo deletes hide photos by ID. Nil when the set was
+  /// deleted, here or on another device, while the photo loaded. Throws when
+  /// the save fails, after taking the unsaved photo back out, so a later
+  /// save elsewhere doesn't write it.
+  @discardableResult
+  func addPhoto(_ jpeg: Data, caption: String = "") throws -> SetPhoto? {
+    guard !isDeleted, let modelContext else { return nil }
+    let photo = SetPhoto(imageData: jpeg, caption: caption)
     modelContext.insert(photo)
     photo.legoSet = self
     do {
       try modelContext.save()
     } catch {
       Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
-        .error("Saving a catalog picture failed: \(error.localizedDescription, privacy: .public)")
-      // Take the unsaved picture back out, so a later save elsewhere
-      // doesn't write it and the next fill tries this set again.
+        .error("Saving a photo failed: \(error.localizedDescription, privacy: .public)")
       modelContext.delete(photo)
       throw error
     }
-    return true
+    return photo
   }
 }

@@ -33,11 +33,16 @@ enum SeedImporter {
           for photo in duplicate.photos ?? [] {
             photo.legoSet = keeper
           }
+          // Build log entries would cascade-delete with the copy.
+          for entry in duplicate.logEntries ?? [] {
+            entry.legoSet = keeper
+          }
           let extraNotes = duplicate.notes.trimmingCharacters(in: .whitespacesAndNewlines)
           if !extraNotes.isEmpty, !keeper.notes.contains(extraNotes) {
             keeper.notes = keeper.notes.isEmpty ? extraNotes : keeper.notes + "\n\n" + extraNotes
           }
           keeper.pieceCount = keeper.pieceCount ?? duplicate.pieceCount
+          keeper.takeDetailsMissing(from: duplicate)
           context.delete(duplicate)
         }
       }

@@ -1,16 +1,27 @@
 import SwiftData
 import SwiftUI
 
-/// The Settings section that fills in set pictures from the catalog, with
-/// progress while it runs and a summary when it's done.
+/// The Settings section that fills in what sets are missing from the
+/// catalogs (pictures, piece counts and other empty details from
+/// Rebrickable, and instruction links from Brickset), with progress while it
+/// runs and a summary when it's done.
 struct CatalogPictureSection: View {
   @Environment(CatalogPictureBackfill.self) private var backfill: CatalogPictureBackfill?
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
   @Environment(\.services) private var services
   @Query private var sets: [LegoSet]
 
-  private var missingCount: Int { CatalogPictureBackfill.missingCount(in: sets) }
   private var hasKey: Bool { settings?.hasRebrickableKey ?? true }
+  private var hasBricksetKey: Bool { settings?.hasBricksetKey ?? false }
+  /// What the saved keys let a fill look up.
+  private var available: CatalogNeeds {
+    var needs: CatalogNeeds = []
+    if hasKey { needs.formUnion([.picture, .details]) }
+    if hasBricksetKey { needs.insert(.instructions) }
+    return needs
+  }
+  private var missingCount: Int { CatalogPictureBackfill.missingCount(in: sets, available: available) }
+  private var currentServices: AppServices { settings?.services ?? services }
 
   var body: some View {
     Section {
@@ -19,7 +30,7 @@ struct CatalogPictureSection: View {
           HStack(spacing: 14) {
             BrickBuildingIndicator()
             ProgressView(value: Double(done), total: Double(max(total, 1))) {
-              Text("Fetching pictures")
+              Text("Filling in sets")
                 .font(.brick(.subheadline, weight: .bold))
             } currentValueLabel: {
               Text("\(done) of \(total)")
@@ -30,13 +41,18 @@ struct CatalogPictureSection: View {
           .accessibilityElement(children: .combine)
           Button("Stop", systemImage: "stop.fill", role: .cancel) { backfill.cancel() }
         } else {
-          Button("Fill Missing Pictures", systemImage: "photo.stack") {
-            backfill.start(sets, source: CatalogPictureFetcher(catalog: services.catalog))
+          Button("Fill Missing Details", systemImage: "photo.stack") {
+            let source = CatalogPictureFetcher(
+              catalog: currentServices.catalog,
+              instructions: hasBricksetKey ? currentServices.instructions : nil
+            )
+            backfill.start(sets, source: source, available: available)
           }
           .buttonStyle(.brick(.blue))
-          .disabled(missingCount == 0 || !hasKey)
+          // A Brickset key alone still fills in instructions.
+          .disabled(missingCount == 0 || available.isEmpty)
           .padding(.vertical, 4)
-          if let message = CatalogPictureBackfill.message(for: backfill.phase) {
+          if let message = CatalogPictureBackfill.message(for: backfill.phase, service: backfill.stoppedBy) {
             Text(message)
               .font(.footnote)
               .foregroundStyle(BrickPalette.inkSecondary)
@@ -44,17 +60,23 @@ struct CatalogPictureSection: View {
         }
       }
     } header: {
-      Text("Set Pictures")
+      Text("Fill In Sets")
     } footer: {
       Text(footer)
     }
   }
 
   private var footer: String {
-    guard hasKey else { return "Add your Rebrickable key above to fetch pictures of your sets." }
+    guard hasKey else {
+      let noKey = "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets."
+      return hasBricksetKey ? noKey + " With your Brickset key, instruction links can be filled in now." : noKey
+    }
     let count = missingCount == 0
-      ? "Every set with a number has a picture."
-      : missingCount == 1 ? "1 set has no picture yet." : "\(missingCount) sets have no picture yet."
-    return count + " Each picture comes from Rebrickable, about one set a second, and is saved with the set's photos, where you can delete it. Your own photos always show first."
+      ? "Every set with a number is filled in."
+      : missingCount == 1 ? "1 set has something missing." : "\(missingCount) sets have something missing."
+    let instructions = hasBricksetKey
+      ? " Instruction links come from Brickset."
+      : " Add a Brickset key to fill in instructions too."
+    return count + " Pictures, piece counts and empty names or themes come from Rebrickable, about one set a second. Only empty details are filled, so your own edits stay." + instructions + " Pictures are saved with the set's photos, where you can delete them, and your own photos always show first."
   }
 }
