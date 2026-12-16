@@ -92,6 +92,15 @@ struct BrickTag: View {
 
 /// How many bricks of a progress bar are placed.
 enum BrickProgressMath {
+  /// The longest label the bar shows. Its space is kept whatever the
+  /// percent, so a changing number never pushes the sockets sideways.
+  static let widestPercentLabel = "100%"
+
+  /// The bar's percent label for a progress value.
+  nonisolated static func percentLabel(progress: Double) -> String {
+    "\(percent(progress))%"
+  }
+
   /// Rounds down so a bar shows full only once the set counts as rebuilt,
   /// but shows at least one brick once it counts as started. Uses the same
   /// thresholds as `BuildStatus`, so the bar and the status always agree.
@@ -100,7 +109,9 @@ enum BrickProgressMath {
     switch BuildStatus(progress: progress) {
     case .notStarted: return 0
     case .complete: return slots
-    case .inProgress: return max(1, min(slots, Int((progress * Double(slots)).rounded(.down))))
+    // The small nudge keeps 5 of 7 bricks, stored as 0.71428…2, from
+    // showing as 4, the same way `addingBrick` counts them.
+    case .inProgress: return max(1, min(slots, Int((progress * Double(slots) + 0.0001).rounded(.down))))
     }
   }
 
@@ -189,13 +200,13 @@ struct BrickProgressBar: View {
         }
       }
       if showsPercent {
-        // Sized for "100%" so a changing number never moves the sockets.
-        Text(verbatim: "100%")
+        // Sized for the widest label so a changing number never moves the sockets.
+        Text(verbatim: BrickProgressMath.widestPercentLabel)
           .font(.brick(.subheadline))
           .monospacedDigit()
           .hidden()
           .overlay(alignment: .trailing) {
-            Text("\(BrickProgressMath.percent(progress))%")
+            Text(verbatim: BrickProgressMath.percentLabel(progress: progress))
               .font(.brick(.subheadline))
               .monospacedDigit()
               .foregroundStyle(BrickPalette.ink)
@@ -219,10 +230,31 @@ private struct BrickSlotEffect: ViewModifier {
   var reduceMotion: Bool
 
   func body(content: Content) -> some View {
+    let pose = BrickSlotPose(isPlaced: isPlaced, reduceMotion: reduceMotion)
     content
-      .offset(y: isPlaced || reduceMotion ? 0 : -28)
-      .opacity(isPlaced ? 1 : 0)
+      .offset(y: pose.lift)
+      .opacity(pose.opacity)
       .accessibilityHidden(true)
+  }
+}
+
+/// Where a progress-bar brick sits. Every slot keeps its brick mounted and
+/// only these two values change, so every brick added in one tap animates
+/// the same way: inserting and removing bricks made some pop in while
+/// others dropped. The brick is drawn over its socket the whole time, so
+/// lifting it never hides it behind the gray square.
+struct BrickSlotPose: Equatable, Sendable {
+  /// Points above the socket; negative is up.
+  var lift: CGFloat
+  var opacity: Double
+
+  /// How far an unplaced brick floats above its socket.
+  static let liftHeight: CGFloat = 28
+
+  init(isPlaced: Bool, reduceMotion: Bool) {
+    // With Reduce Motion on, bricks fade in place instead of dropping.
+    lift = isPlaced || reduceMotion ? 0 : -Self.liftHeight
+    opacity = isPlaced ? 1 : 0
   }
 }
 

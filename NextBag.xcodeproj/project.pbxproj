@@ -14,6 +14,13 @@
 			remoteGlobalIDString = A10000000000000000000005;
 			remoteInfo = NextBag;
 		};
+		C10000000000000000000C0B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000005;
+			remoteInfo = NextBag;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +29,7 @@
 		A10000000000000000000011 /* NextBag-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "NextBag-iOS.entitlements"; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000012 /* NextBag-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "NextBag-macOS.entitlements"; sourceTree = SOURCE_ROOT; };
 		B10000000000000000000B02 /* NextBagTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NextBagTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000000000000000000C02 /* NextBagUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NextBagUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +41,11 @@
 		B10000000000000000000B06 /* Tests/NextBagTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Tests/NextBagTests;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000C06 /* Tests/NextBagUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests/NextBagUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -48,6 +61,11 @@
 			files = (
 			);
 		};
+		C10000000000000000000C04 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -56,6 +74,7 @@
 			children = (
 				A10000000000000000000020 /* Source */,
 				B10000000000000000000B06 /* Tests/NextBagTests */,
+				C10000000000000000000C06 /* Tests/NextBagUITests */,
 				A10000000000000000000010 /* NextBag-Info.plist */,
 				A10000000000000000000011 /* NextBag-iOS.entitlements */,
 				A10000000000000000000012 /* NextBag-macOS.entitlements */,
@@ -70,6 +89,7 @@
 			children = (
 				A10000000000000000000006 /* NextBag.app */,
 				B10000000000000000000B02 /* NextBagTests.xctest */,
+				C10000000000000000000C02 /* NextBagUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -118,6 +138,27 @@
 			productReference = B10000000000000000000B02 /* NextBagTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		C10000000000000000000C01 /* NextBagUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C10000000000000000000C09 /* Build configuration list for PBXNativeTarget "NextBagUITests" */;
+			buildPhases = (
+				C10000000000000000000C03 /* Sources */,
+				C10000000000000000000C04 /* Frameworks */,
+				C10000000000000000000C05 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C10000000000000000000C0A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C10000000000000000000C06 /* Tests/NextBagUITests */,
+			);
+			name = NextBagUITests;
+			productName = NextBagUITests;
+			productReference = C10000000000000000000C02 /* NextBagUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -152,6 +193,7 @@
 			targets = (
 				A10000000000000000000005 /* NextBag */,
 				B10000000000000000000B01 /* NextBagTests */,
+				C10000000000000000000C01 /* NextBagUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -163,6 +205,11 @@
 			);
 		};
 		B10000000000000000000B05 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		C10000000000000000000C05 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -180,6 +227,11 @@
 			files = (
 			);
 		};
+		C10000000000000000000C03 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -187,6 +239,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000000005 /* NextBag */;
 			targetProxy = B10000000000000000000B0B /* PBXContainerItemProxy */;
+		};
+		C10000000000000000000C0A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000005 /* NextBag */;
+			targetProxy = C10000000000000000000C0B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -446,6 +503,36 @@
 			};
 			name = Release;
 		};
+		C10000000000000000000C07 /* Debug configuration for PBXNativeTarget "NextBagUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.goplaysoftware.nextbag.app-debug.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = NextBag;
+			};
+			name = Debug;
+		};
+		C10000000000000000000C08 /* Release configuration for PBXNativeTarget "NextBagUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.goplaysoftware.nextbag.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = NextBag;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -470,6 +557,14 @@
 			buildConfigurations = (
 				B10000000000000000000B07 /* Debug configuration for PBXNativeTarget "NextBagTests" */,
 				B10000000000000000000B08 /* Release configuration for PBXNativeTarget "NextBagTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		C10000000000000000000C09 /* Build configuration list for PBXNativeTarget "NextBagUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10000000000000000000C07 /* Debug configuration for PBXNativeTarget "NextBagUITests" */,
+				C10000000000000000000C08 /* Release configuration for PBXNativeTarget "NextBagUITests" */,
 			);
 			defaultConfigurationName = Release;
 		};

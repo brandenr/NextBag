@@ -20,7 +20,11 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
   (Release), `com.goplaysoftware.nextbag.app-debug` (Debug).
 - Version: `MARKETING_VERSION` in the project; the TestFlight workflow
   passes the build number, so leave `CURRENT_PROJECT_VERSION` at 1.
-- Tests: Swift Testing in `Tests/NextBagTests`, hosted in the app.
+- Tests: Swift Testing in `Tests/NextBagTests`, hosted in the app. UI tests
+  in `Tests/NextBagUITests` (XCTest) launch the app with `-UITesting`, which
+  opens an in-memory store with three made-up sets (`UITestingLaunch`, Debug
+  builds only). Each UI test names the bug it guards; find rows by their
+  `SetRow-<name>` identifier.
 
 ## File map
 
@@ -28,7 +32,7 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 |---|---|
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container opened through the migration plan, duplicate merge and Keychain reload on activation, Mac Settings window, menu commands |
 | `Source/Models/NextBagSchema.swift` | `NextBagSchemaV1` (frozen), `NextBagSchemaV2` (current: bags, storage spot, missing parts, build log, saved instructions), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
-| `Source/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events |
+| `Source/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events and publishes `status` only when what's shown changes |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models; bag counting (`setBagCount`, `setBagsDone`), `missingParts`, `savedBooklets`, `lastWorkedOn` |
 | `Source/Models/BuildLogEntry.swift`, `MissingParts.swift` | Build log entries (dated note and optional photo) and the missing-pieces list stored as text on the set |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number, recently worked on) and search (also the storage spot) |
@@ -113,7 +117,15 @@ features. In this repo that means:
   `SetDetailsDraft`, never with text fields bound straight to the model, so
   Cancel works and every save is cleaned the same way.
 - Sorting and grouping rules live in `SetOrganizer` and are tested through
-  `SetSortable`, never re-implemented in views.
+  `SetSortable`, never re-implemented in views. The list works from one
+  `CollectionSnapshot` per redraw (filtered, searched, sorted and counted
+  once); pass it down rather than filtering or counting `sets` again.
+- Performance rules: show stored photos only through `SetPhotoImage` or
+  `StoredImage`, which decode off the main actor and cache thumbnails; never
+  decode image bytes in a view body. Work out anything that walks every set
+  once per body (`let` it at the top) instead of in a computed property read
+  several times. Quick edits that save after an animation go through
+  `CoalescedEdits`.
 - A set's kind is stored as `LegoSet.kindRawValue` and read through `kind`;
   unknown text reads as a project set. Built sets have no rebuild: they skip
   the progress bar and the rebuild counts, and sort into "Still built" after

@@ -72,12 +72,11 @@ private struct BuildLogRow: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
-      if let data = entry.imageData, let image = Image(data: data) {
-        image
-          .resizable()
-          .scaledToFill()
+      if entry.imageData != nil {
+        // Decoded small and off the main actor, like set photos: decoding
+        // each full-size photo here stalled the set page as it opened.
+        StoredImage(id: entry.persistentModelID, thumbnailEdge: 56, cornerRadius: 8) { entry.imageData }
           .frame(width: 56, height: 56)
-          .clipShape(.rect(cornerRadius: 8))
           .accessibilityHidden(true)
       }
       VStack(alignment: .leading, spacing: 4) {
@@ -104,9 +103,13 @@ struct BuildLogComposer: View {
   let set: LegoSet
   @Environment(\.modelContext) private var modelContext
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.displayScale) private var displayScale
   @State private var note = ""
   @State private var pickedPhoto: PhotosPickerItem?
   @State private var photoData: Data?
+  /// The picked photo decoded once for the preview. Decoding `photoData`
+  /// in the body redid it on every keystroke in the note.
+  @State private var preview: Image?
   @State private var isLoadingPhoto = false
   @State private var errorMessage: String?
 
@@ -122,8 +125,8 @@ struct BuildLogComposer: View {
             .lineLimit(3...10)
         }
         Section {
-          if let photoData, let image = Image(data: photoData) {
-            image
+          if photoData != nil, let preview {
+            preview
               .resizable()
               .scaledToFit()
               .frame(maxHeight: 220)
@@ -138,7 +141,10 @@ struct BuildLogComposer: View {
             // would be undone when the load finishes.
             .disabled(isLoadingPhoto)
             if photoData != nil {
-              Button("Remove", systemImage: "xmark", role: .destructive) { photoData = nil }
+              Button("Remove", systemImage: "xmark", role: .destructive) {
+                photoData = nil
+                preview = nil
+              }
                 .buttonStyle(.borderless)
                 .disabled(isLoadingPhoto)
             }
@@ -183,17 +189,30 @@ struct BuildLogComposer: View {
     }
     errorMessage = nil
     if let data = try? await item.loadTransferable(type: Data.self),
-       let stored = await Self.preparedForStorage(data) {
-      photoData = stored
+       let prepared = await Self.preparedForStorage(data) {
+      photoData = prepared.jpeg
+      preview = Image(decorative: prepared.preview.cgImage, scale: displayScale)
     } else {
       errorMessage = "That photo couldn't be loaded."
     }
   }
 
-  @concurrent
-  nonisolated private static func preparedForStorage(_ data: Data) async -> Data? {
-    ImageDownscaler.jpeg(from: data, maxEdge: ImageDownscaler.storageEdge)
+  private struct PreparedPhoto: Sendable {
+    var jpeg: Data
+    var preview: DecodedImage
   }
+
+  /// The photo shrunk for storage, and a small copy for the preview, both
+  /// made off the main actor.
+  @concurrent
+  nonisolated private static func preparedForStorage(_ data: Data) async -> PreparedPhoto? {
+    guard let jpeg = ImageDownscaler.jpeg(from: data, maxEdge: ImageDownscaler.storageEdge),
+          let preview = ImageDownscaler.image(from: jpeg, maxEdge: previewEdge) else { return nil }
+    return PreparedPhoto(jpeg: jpeg, preview: DecodedImage(preview))
+  }
+
+  /// Pixels along the preview's longest edge: 220 points tall at up to 3x.
+  private nonisolated static let previewEdge = 660
 
   private func save() {
     guard !set.isDeleted, set.modelContext != nil else {

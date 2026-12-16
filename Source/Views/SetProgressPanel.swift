@@ -20,10 +20,7 @@ struct SetProgressPanel: View {
   /// before the first of them, so only the last one saves and a failure
   /// undoes them all. Kept per set, since the panel stays on screen when
   /// another set is picked on iPad and Mac.
-  @State private var unsaved: [PersistentIdentifier: PendingEdits] = [:]
-  /// Numbers every edit, so an earlier tap's finished animation leaves the
-  /// save to the latest edit on that set.
-  @State private var editNumber = 0
+  @State private var unsaved = CoalescedEdits<PersistentIdentifier, Snapshot>()
   @Environment(\.modelContext) private var modelContext
 
   /// One brick per 10%, matching the bar and the buttons.
@@ -191,7 +188,7 @@ struct SetProgressPanel: View {
     withAnimation(reduceMotion ? BrickMotion.fade : BrickMotion.snap) {
       change()
     } completion: {
-      guard unsaved[target.persistentModelID]?.latest == number else { return }
+      guard unsaved.isLatest(number, for: target.persistentModelID) else { return }
       if marksWorkedOn { target.markWorkedOn() }
       saveIfLatest(number, for: target)
     }
@@ -201,21 +198,16 @@ struct SetProgressPanel: View {
   /// numbers this edit.
   @discardableResult
   private func beginEdit() -> Int {
-    editNumber += 1
-    let id = set.persistentModelID
-    let start = unsaved[id]?.start ?? Snapshot(set)
-    unsaved[id] = PendingEdits(start: start, latest: editNumber)
-    return editNumber
+    let shown = set
+    return unsaved.begin(shown.persistentModelID) { Snapshot(shown) }
   }
 
   /// Saves when no later edit on the set is waiting to save, putting the
   /// set back as it was before all its unsaved edits if the save fails.
   private func saveIfLatest(_ number: Int, for target: LegoSet? = nil) {
     let target = target ?? set
-    let id = target.persistentModelID
-    guard let pending = unsaved[id], pending.latest == number else { return }
-    unsaved[id] = nil
-    save(restoring: pending.start)
+    guard let start = unsaved.finish(number, for: target.persistentModelID) else { return }
+    save(restoring: start)
   }
 
   /// Saves the change; on failure puts back what it changed (when known),
@@ -227,12 +219,6 @@ struct SetProgressPanel: View {
       Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store").error("Couldn't save progress: \(error.localizedDescription, privacy: .public)")
       before?.restore()
     }
-  }
-
-  /// A set's unsaved edits: how it was before them, and the latest one.
-  private struct PendingEdits {
-    let start: Snapshot
-    let latest: Int
   }
 
   /// The progress fields a tap changes on one set, to put back when saving

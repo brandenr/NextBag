@@ -64,6 +64,19 @@ struct SyncActivity: Equatable, Sendable {
     return hasImported ? .upToDate : .waiting
   }
 
+  /// What the screens show about sync. Sync events come in bursts, often
+  /// changing only which operations are running, so views watch this
+  /// instead of every event.
+  struct Status: Equatable, Sendable {
+    var state: State
+    var isFirstSyncRunning: Bool
+    var summary: String?
+  }
+
+  var status: Status {
+    Status(state: state, isFirstSyncRunning: isFirstSyncRunning, summary: summary)
+  }
+
   /// True while the first download from iCloud is under way, when an empty
   /// store may only mean the sets haven't arrived yet.
   var isFirstSyncRunning: Bool { isEnabled && !hasImported && !running.isEmpty }
@@ -84,15 +97,27 @@ struct SyncActivity: Equatable, Sendable {
 @MainActor
 @Observable
 final class SyncMonitor {
-  private(set) var activity: SyncActivity
+  /// Every event lands here; views watch `status`, which changes only when
+  /// what they show does, so a burst of sync events doesn't redraw the list.
+  @ObservationIgnored private var activity: SyncActivity
+  private(set) var status: SyncActivity.Status
   @ObservationIgnored private var observer: (any NSObjectProtocol)?
+  private let defaults: UserDefaults
 
-  /// - Parameter isEnabled: Whether the store opened with iCloud sync.
-  private static let hasImportedKey = "hasImportedFromICloud"
+  static let hasImportedKey = "hasImportedFromICloud"
 
-  init(isEnabled: Bool) {
-    activity = SyncActivity(isEnabled: isEnabled, hasImported: UserDefaults.standard.bool(forKey: Self.hasImportedKey))
-    guard isEnabled else { return }
+  /// - Parameters:
+  ///   - isEnabled: Whether the store opened with iCloud sync.
+  ///   - defaults: Where it remembers that a download finished. Tests pass
+  ///     their own, so they leave the app's alone.
+  ///   - observesStore: Listens for the store's sync events. Tests turn it
+  ///     off and call `record` themselves.
+  init(isEnabled: Bool, defaults: UserDefaults = .standard, observesStore: Bool = true) {
+    self.defaults = defaults
+    let activity = SyncActivity(isEnabled: isEnabled, hasImported: defaults.bool(forKey: Self.hasImportedKey))
+    self.activity = activity
+    status = activity.status
+    guard isEnabled, observesStore else { return }
     // SwiftData syncs through NSPersistentCloudKitContainer, which posts
     // an event when each setup, download or upload starts and ends.
     observer = NotificationCenter.default.addObserver(
@@ -112,10 +137,18 @@ final class SyncMonitor {
       let succeeded = event.succeeded
       // Delivered on the main queue, as asked for above.
       MainActor.assumeIsolated {
-        guard let self else { return }
-        self.activity.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
-        if self.activity.hasImported { UserDefaults.standard.set(true, forKey: Self.hasImportedKey) }
+        self?.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
       }
     }
+  }
+
+  /// Folds in one sync event. Saves that a download finished only the first
+  /// time, and publishes a new status only when it differs.
+  func record(id: UUID, operation: SyncActivity.Operation, finished: Bool, succeeded: Bool) {
+    let hadImported = activity.hasImported
+    activity.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
+    if activity.hasImported, !hadImported { defaults.set(true, forKey: Self.hasImportedKey) }
+    let next = activity.status
+    if next != status { status = next }
   }
 }

@@ -24,7 +24,10 @@ struct CatalogPictureSection: View {
   private var currentServices: AppServices { settings?.services ?? services }
 
   var body: some View {
-    Section {
+    // Walks every set's photos and details, so it's worked out once per
+    // redraw; while a run is going the section redraws after every set.
+    let missing = missingCount
+    return Section {
       if let backfill {
         if case .running(let done, let total) = backfill.phase {
           HStack(spacing: 14) {
@@ -50,7 +53,7 @@ struct CatalogPictureSection: View {
           }
           .buttonStyle(.brick(.blue))
           // A Brickset key alone still fills in instructions.
-          .disabled(missingCount == 0 || available.isEmpty)
+          .disabled(missing == 0 || available.isEmpty)
           .padding(.vertical, 4)
           if let message = CatalogPictureBackfill.message(for: backfill.phase, service: backfill.stoppedBy) {
             Text(message)
@@ -62,11 +65,11 @@ struct CatalogPictureSection: View {
     } header: {
       Text("Fill In Sets")
     } footer: {
-      Text(footer)
+      Text(footer(missing: missing))
     }
   }
 
-  private var footer: String {
+  private func footer(missing missingCount: Int) -> String {
     guard hasKey else {
       let noKey = "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets."
       return hasBricksetKey ? noKey + " With your Brickset key, instruction links can be filled in now." : noKey

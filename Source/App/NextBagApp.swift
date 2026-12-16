@@ -62,6 +62,15 @@ struct NextBagApp: App {
   /// entitlement (CI, unsigned test runs) fall back to local-only storage,
   /// and the sync status says so.
   private static func openStore() -> Store {
+    if UITestingLaunch.isActive {
+      // Never falls back to the real store: a UI test must not touch the
+      // person's sets or iCloud.
+      do {
+        return Store(container: try UITestingLaunch.makeContainer(), syncsWithICloud: false)
+      } catch {
+        fatalError("Could not open the UI test store: \(error.localizedDescription)")
+      }
+    }
     if let container = openContainer(cloudKitDatabase: .automatic) {
       return Store(container: container, syncsWithICloud: true)
     }

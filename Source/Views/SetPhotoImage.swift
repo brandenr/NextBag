@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import SwiftData
 import SwiftUI
 
@@ -9,11 +10,34 @@ struct SetPhotoImage: View {
   let photo: SetPhoto
   /// `.fill` crops to the frame; `.fit` shows the whole photo.
   var contentMode: ContentMode = .fill
-  /// For small, repeated views such as list thumbnails: decode only this
-  /// many points along the longest edge, off the main actor, and keep the
-  /// result in a shared cache so scrolling back doesn't decode it again.
-  /// Nil decodes the whole photo, still off the main actor.
+  /// See `StoredImage.thumbnailEdge`.
   var thumbnailEdge: CGFloat?
+
+  var body: some View {
+    StoredImage(id: photo.persistentModelID, contentMode: contentMode, thumbnailEdge: thumbnailEdge) {
+      photo.imageData
+    }
+    .accessibilityLabel(photo.caption.isEmpty ? "Set photo" : photo.caption)
+  }
+}
+
+/// Image bytes kept in the store (a set photo, a build log photo), decoded
+/// off the main actor so a large photo doesn't stall the screen, and never
+/// on a redraw. Thumbnails go in a shared cache keyed by the record and size.
+struct StoredImage: View {
+  /// The record the bytes belong to. Stored bytes never change after they're
+  /// saved, so this and the size are enough to find a decoded copy again.
+  let id: PersistentIdentifier
+  var contentMode: ContentMode = .fill
+  /// For small, repeated views such as list thumbnails: decode only this
+  /// many points along the longest edge, and keep the result in the shared
+  /// cache so scrolling back doesn't decode it again. Nil decodes the whole
+  /// image, still off the main actor.
+  var thumbnailEdge: CGFloat?
+  var cornerRadius: CGFloat = BrickMetrics.cornerRadius
+  /// Reads the bytes. Called only when nothing is cached, because reading
+  /// bytes kept outside the database file means a trip to disk.
+  let data: () -> Data?
   @Environment(\.displayScale) private var displayScale
   @State private var image: Image?
   @State private var failed = false
@@ -33,22 +57,16 @@ struct SetPhotoImage: View {
             .foregroundStyle(BrickPalette.inkSecondary)
         }
       }
-      .clipShape(.rect(cornerRadius: BrickMetrics.cornerRadius))
-    .accessibilityLabel(photo.caption.isEmpty ? "Set photo" : photo.caption)
-    // Keyed by the pixel size too, so a new text size or a display with
-    // another scale decodes again instead of stretching the old bitmap.
-    .task(id: LoadKey(photo: photo.persistentModelID, edge: pixelEdge)) {
-      let loaded: Image?
-      if let pixelEdge {
-        loaded = await thumbnail(edge: pixelEdge)
-      } else {
-        loaded = await fullSize()
+      .clipShape(.rect(cornerRadius: cornerRadius))
+      // Keyed by the pixel size too, so a new text size or a display with
+      // another scale decodes again instead of stretching the old bitmap.
+      .task(id: LoadKey(id: id, edge: pixelEdge)) {
+        let loaded = await load()
+        // A newer photo or size replaced this task while it decoded.
+        guard !Task.isCancelled else { return }
+        image = loaded
+        failed = loaded == nil
       }
-      // A newer photo or size replaced this task while it decoded.
-      guard !Task.isCancelled else { return }
-      image = loaded
-      failed = loaded == nil
-    }
   }
 
   private var pixelEdge: Int? {
@@ -56,28 +74,24 @@ struct SetPhotoImage: View {
   }
 
   private struct LoadKey: Hashable {
-    var photo: PersistentIdentifier
+    var id: PersistentIdentifier
     var edge: Int?
   }
 
-  private func thumbnail(edge: Int) async -> Image? {
-    let key = PhotoThumbnailCache.Key(photo: photo.persistentModelID, edge: edge)
+  private func load() async -> Image? {
+    // Photos are stored at most `storageEdge` across, so that edge decodes
+    // a full-size photo in full.
+    let edge = pixelEdge ?? ImageDownscaler.storageEdge
+    let key = PhotoThumbnailCache.Key(photo: id, edge: edge)
+    let cache = pixelEdge == nil ? nil : PhotoThumbnailCache.shared
     let decoded: DecodedImage
-    if let cached = PhotoThumbnailCache.shared[key] {
+    if let cached = cache?[key] {
       decoded = cached
     } else {
-      guard let fresh = await Self.decode(photo.imageData, edge: edge) else { return nil }
-      PhotoThumbnailCache.shared[key] = fresh
+      guard let bytes = data(), let fresh = await Self.decode(bytes, edge: edge) else { return nil }
+      cache?[key] = fresh
       decoded = fresh
     }
-    return Image(decorative: decoded.cgImage, scale: displayScale)
-  }
-
-  /// The whole photo, decoded off the main actor: a large photo took long
-  /// enough to decode that the screen stalled as it opened. Photos are
-  /// stored at most `storageEdge` across, so this decodes them in full.
-  private func fullSize() async -> Image? {
-    guard let decoded = await Self.decode(photo.imageData, edge: ImageDownscaler.storageEdge) else { return nil }
     return Image(decorative: decoded.cgImage, scale: displayScale)
   }
 
@@ -95,28 +109,46 @@ final class DecodedImage: @unchecked Sendable {
   init(_ cgImage: CGImage) {
     self.cgImage = cgImage
   }
+
+  /// About how much memory the bitmap takes.
+  var byteCount: Int { cgImage.bytesPerRow * cgImage.height }
 }
 
-/// Small decoded photos for list rows. A photo's bytes never change after
-/// it's saved, so its ID and size are enough to find it again.
+/// Small decoded photos for list rows and photo grids. Counts the bytes
+/// each bitmap takes and lets the system drop the oldest under memory
+/// pressure, rather than throwing every thumbnail away when it fills up and
+/// decoding the whole screen again.
 @MainActor
 final class PhotoThumbnailCache {
-  struct Key: Hashable {
+  struct Key: Hashable, Sendable {
     var photo: PersistentIdentifier
     var edge: Int
   }
 
   static let shared = PhotoThumbnailCache()
 
-  /// A few hundred thumbnails about 200 px across stay within a few tens of MB.
-  private let limit = 300
-  private var images: [Key: DecodedImage] = [:]
+  private final class Box: NSObject {
+    let key: Key
+    init(_ key: Key) { self.key = key }
+    override var hash: Int { key.hashValue }
+    override func isEqual(_ object: Any?) -> Bool { (object as? Box)?.key == key }
+  }
+
+  private let images = NSCache<Box, DecodedImage>()
+
+  /// - Parameter byteLimit: About 300 thumbnails 200 px across.
+  init(byteLimit: Int = 48 * 1024 * 1024) {
+    images.totalCostLimit = byteLimit
+  }
 
   subscript(key: Key) -> DecodedImage? {
-    get { images[key] }
+    get { images.object(forKey: Box(key)) }
     set {
-      if images[key] == nil, images.count >= limit { images.removeAll(keepingCapacity: true) }
-      images[key] = newValue
+      if let newValue {
+        images.setObject(newValue, forKey: Box(key), cost: newValue.byteCount)
+      } else {
+        images.removeObject(forKey: Box(key))
+      }
     }
   }
 }

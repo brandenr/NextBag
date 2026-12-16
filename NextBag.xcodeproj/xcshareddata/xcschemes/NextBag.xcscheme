@@ -35,6 +35,20 @@
                ReferencedContainer = "container:NextBag.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C10000000000000000000C01"
+               BuildableName = "NextBagUITests.xctest"
+               BlueprintName = "NextBagUITests"
+               ReferencedContainer = "container:NextBag.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -51,6 +65,16 @@
                BlueprintIdentifier = "B10000000000000000000B01"
                BuildableName = "NextBagTests.xctest"
                BlueprintName = "NextBagTests"
+               ReferencedContainer = "container:NextBag.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C10000000000000000000C01"
+               BuildableName = "NextBagUITests.xctest"
+               BlueprintName = "NextBagUITests"
                ReferencedContainer = "container:NextBag.xcodeproj">
             </BuildableReference>
          </TestableReference>

@@ -37,13 +37,11 @@ struct ContentView: View {
     allSets.filter { !pendingDeletes.isHidden($0.persistentModelID) }
   }
 
-  private var syncActivity: SyncActivity? { syncMonitor?.activity }
+  private var syncStatus: SyncActivity.Status? { syncMonitor?.status }
 
-  private var sections: [SetSection<LegoSet>] {
-    SetOrganizer.sections(
-      for: SetOrganizer.filter(sets, by: kindFilter).filter { SetOrganizer.matches($0, query: searchText) },
-      order: sortOrder
-    )
+  /// The list's sets filtered, searched, sorted and counted once per redraw.
+  private var collection: CollectionSnapshot<LegoSet> {
+    CollectionSnapshot(sets, filter: kindFilter, query: searchText, order: sortOrder)
   }
 
   /// Sets in progress order, rebuilds under way first.
@@ -58,7 +56,8 @@ struct ContentView: View {
   }
 
   var body: some View {
-    DuoPostureReader { context in
+    let collection = collection
+    return DuoPostureReader { context in
       switch context.posture {
       case .tented:
         // Standing on the table: a hands-free view of one rebuild.
@@ -72,21 +71,21 @@ struct ContentView: View {
             .onAppear(perform: pinFocusedSet)
             .onChange(of: focusedSet, pinFocusedSet)
         } else {
-          clearOfHinge(context)
+          clearOfHinge(context, collection)
         }
       case .book:
         if context.panes.secondary != nil {
           // One page each side of the fold: the list left, the set right.
           DuoSplitView(context: context) {
-            NavigationStack { setList(selectsOnTap: true) }
+            NavigationStack { setList(collection, selectsOnTap: true) }
           } secondary: {
-            NavigationStack { detail }
+            NavigationStack { detail(collection) }
           }
         } else {
-          clearOfHinge(context)
+          clearOfHinge(context, collection)
         }
       case .standard, .cover, .flat:
-        splitView
+        splitView(collection)
       }
     }
     .sheet(isPresented: $isAddingSet) {
@@ -142,40 +141,38 @@ struct ContentView: View {
 
   /// The usual layout, kept to one side of a hinge too close to an edge
   /// for two panes.
-  private func clearOfHinge(_ context: DuoLayoutContext) -> some View {
+  private func clearOfHinge(_ context: DuoLayoutContext, _ collection: CollectionSnapshot<LegoSet>) -> some View {
     DuoSplitView(context: context) {
-      splitView
+      splitView(collection)
     } secondary: {
       EmptyView()
     }
   }
 
-  private var splitView: some View {
+  private func splitView(_ collection: CollectionSnapshot<LegoSet>) -> some View {
     NavigationSplitView {
-      setList
+      setList(collection, selectsOnTap: false)
         #if os(macOS)
         .navigationSplitViewColumnWidth(min: 260, ideal: 320)
         #endif
     } detail: {
-      detail
+      detail(collection)
     }
   }
 
-  private var setList: some View { setList(selectsOnTap: false) }
-
   /// - Parameter selectsOnTap: Outside a split view's sidebar, iPhone lists
   ///   don't select rows on tap, so the book layout's rows are buttons.
-  private func setList(selectsOnTap: Bool) -> some View {
+  private func setList(_ collection: CollectionSnapshot<LegoSet>, selectsOnTap: Bool) -> some View {
     List(selection: $selection) {
       // Mounted even when empty, so the first set added still drops in.
       if searchText.isEmpty {
         Section {
-          CollectionHeader(sets: sets, syncSummary: syncActivity?.summary) { kindFilter = $0 }
+          CollectionHeader(setCount: collection.all.count, counts: collection.counts, syncSummary: syncStatus?.summary) { kindFilter = $0 }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
       }
-      ForEach(sections) { section in
+      ForEach(collection.sections) { section in
         Section {
           ForEach(section.items) { set in
             // No tap gesture on a selectable row: even a simultaneous one
@@ -215,7 +212,7 @@ struct ContentView: View {
     .scrollContentBackground(.hidden)
     .background(BrickPalette.baseplate)
     .overlay {
-      if sets.isEmpty, syncActivity?.isFirstSyncRunning == true {
+      if collection.isEmpty, syncStatus?.isFirstSyncRunning == true {
         // A new device: the sets are on their way from iCloud.
         ContentUnavailableView {
           Label("Syncing Your Sets", systemImage: "icloud.and.arrow.down")
@@ -224,7 +221,7 @@ struct ContentView: View {
         } actions: {
           BrickBuildingIndicator()
         }
-      } else if sets.isEmpty {
+      } else if collection.isEmpty {
         ContentUnavailableView {
           Label("No Sets Yet", systemImage: "square.stack.3d.up")
         } description: {
@@ -233,7 +230,7 @@ struct ContentView: View {
           Button("Add Set", systemImage: "plus") { isAddingSet = true }
             .buttonStyle(.brick)
         }
-      } else if sections.isEmpty {
+      } else if collection.sections.isEmpty {
         if searchText.isEmpty {
           ContentUnavailableView {
             Label("No \(kindFilter.title)", systemImage: "line.3.horizontal.decrease.circle")
@@ -270,7 +267,7 @@ struct ContentView: View {
           Section("Show") {
             Picker("Show", selection: $kindFilter) {
               ForEach(SetKindFilter.allCases) { filter in
-                Text(filterTitle(filter)).tag(filter)
+                Text("\(filter.title) (\(collection.count(for: filter)))").tag(filter)
               }
             }
             .pickerStyle(.inline)
@@ -300,13 +297,13 @@ struct ContentView: View {
   }
 
   @ViewBuilder
-  private var detail: some View {
+  private func detail(_ collection: CollectionSnapshot<LegoSet>) -> some View {
     if let selection {
       SetDetailView(set: selection)
-    } else if !sections.isEmpty {
+    } else if !collection.sections.isEmpty {
       // With room beside the list (iPad, Mac, Duo book), the collection as
       // cards with pictures, in the list's order, until a set is picked.
-      SetGridView(sets: sections.flatMap(\.items)) { selection = $0 }
+      SetGridView(sets: collection.orderedItems) { selection = $0 }
     } else {
       ContentUnavailableView("Select a Set", systemImage: "shippingbox", description: Text("Pick a set to update its rebuild progress and photos."))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -325,11 +322,6 @@ struct ContentView: View {
       guard !Task.isCancelled, !newSet.isDeleted, selection == selectionBefore else { return }
       selection = newSet
     }
-  }
-
-  /// "Built Sets (8)", so the menu also shows how the collection splits.
-  private func filterTitle(_ filter: SetKindFilter) -> String {
-    "\(filter.title) (\(SetOrganizer.filter(sets, by: filter).count))"
   }
 
   private var isConfirmingDelete: Binding<Bool> {
@@ -381,20 +373,20 @@ struct ContentView: View {
 /// The collection as a stack of bricks with its totals. Adding a set drops
 /// a brick on top.
 private struct CollectionHeader: View {
-  let sets: [LegoSet]
+  let setCount: Int
+  let counts: CollectionCounts
   /// How iCloud sync stands, when there's something to say.
   let syncSummary: String?
   /// Tapping a count shows just those sets.
   var onFilter: (SetKindFilter) -> Void
 
-  private var counts: CollectionCounts { CollectionCounts(sets) }
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 16) {
-      BrickStackView(count: sets.count, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
+      BrickStackView(count: setCount, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
       VStack(alignment: .leading, spacing: 4) {
         filterButton(.all, hint: "Shows all sets") {
-          Text(sets.count == 1 ? "1 set" : "\(sets.count) sets")
+          Text(setCount == 1 ? "1 set" : "\(setCount) sets")
             .font(.brick(.title2))
             .foregroundStyle(BrickPalette.ink)
         }
@@ -478,6 +470,8 @@ private struct SetRow: View {
     }
     .padding(.vertical, 4)
     .accessibilityElement(children: .combine)
+    // For the UI tests, which find a row by its set's name.
+    .accessibilityIdentifier("SetRow-\(set.name)")
   }
 
   private var details: some View {
