@@ -40,7 +40,7 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Features/CatalogPictures/` | Fill missing set pictures from the catalog: `CatalogPictureBackfill` (progress, Stop, paced lookups with several downloads at once) and its Settings section. `CatalogPictureFetcher` (in `Services`) downloads and shrinks one picture |
 | `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), the picked-cover mark, `LegoSet.coverPhoto`, `chooseCover` and `needsCatalogPicture` |
 | `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
-| `Source/Features/BrickSpill/` | Spill a set's bricks from its context menu: `.brickSpill()` overlay and `SpillBricksButton`, SpriteKit `BrickSpillScene`, `SpillPalette` (shapes and colors from the parts list), shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules |
+| `Source/Features/BrickSpill/` | Spill a set's bricks from its context menu: `.brickSpill()` overlay and `SpillBricksButton`, optional shake for a random handful, SpriteKit `BrickSpillScene`, `SpillPalette` (shapes and colors from the parts list), shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules |
 | `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
 | `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
@@ -184,14 +184,16 @@ by hand, so the look and motion stay consistent:
   `SpillPaletteLibrary` turns the set's Rebrickable parts list into a
   `SpillPalette` (bricks, plates and tiles in the set's colors, weighted by
   count, cached per set) and falls back to the theme color without a key,
-  on an error or after 2 s. Gravity comes from the tilt, mapped to the interface
+  on an error or after 2 s. With Shake to Spill on in Settings (off by
+  default), a shake pours `SpillPalette.playful` instead. Gravity comes from the tilt, mapped to the interface
   orientation; a wall opens once gravity pulls hard toward it, so upright
   bricks fall away and flat ones stay to be pushed and flicked. While bricks
   are out the overlay takes every touch, then removes itself when they've
-  gone (fallen out, 20 s untouched, or Clear Bricks). The tilt sensor runs
-  only while a window has bricks out. Off with Reduce Motion or the
-  Settings switch. The rules (gravity mapping, wall gate, palette and part
-  shapes) are pure and tested in `BrickSpillTests`; new drawn shapes go in
+  gone (fallen out, 20 s untouched, or Clear Bricks). The motion sensor runs
+  only while the app is in front, and then only to listen for shakes when
+  that's on, or for tilt while bricks are out. Off with Reduce Motion or the
+  Settings switch. The rules (gravity mapping, wall gate, shake detection,
+  palette and part shapes) are pure and tested in `BrickSpillTests`; new drawn shapes go in
   `SpillShape`.
 - **Pure logic stays testable:** layout and step math live in
   `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,

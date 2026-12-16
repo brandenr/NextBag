@@ -17,6 +17,9 @@ struct SetGridView: View {
           }
           .buttonStyle(.plain)
           .accessibilityHint("Opens the set")
+          .contextMenu {
+            SpillBricksButton(source: SpillSource(set))
+          }
         }
       }
       .padding()

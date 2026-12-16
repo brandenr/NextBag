@@ -53,21 +53,26 @@ struct SpillShape: Hashable, Sendable {
     hasStuds ? CGPoint(x: 0, y: -BrickMetrics.studHeight / 2) : .zero
   }
 
+  /// Part families drawn as full-height bricks.
+  private static let brickFamilies = ["brick", "slope", "wedge"]
+
   /// A shape from a part's name, like "Brick 1 x 4", "Plate 2 x 2" or
-  /// "Tile 1 x 2 Grille". `nil` for parts without a size in their name
-  /// (pins, axles, figures), which don't read as bricks when spilled.
+  /// "Tile 1 x 2 Grille". `nil` for other families (wheels, tyres, pins,
+  /// figures) and for parts without a size in their name, which don't read
+  /// as bricks when spilled.
   static func parse(partName name: String) -> SpillShape? {
     let lowered = name.lowercased()
-    guard let studs = longerSide(in: lowered) else { return nil }
     let profile: Profile
     if lowered.hasPrefix("tile") {
       profile = .tile
     } else if lowered.hasPrefix("plate") {
       profile = .plate
-    } else {
-      // Bricks, slopes, wedges and the rest are drawn full height.
+    } else if brickFamilies.contains(where: { lowered.hasPrefix($0) }) {
       profile = .brick
+    } else {
+      return nil
     }
+    guard let studs = longerSide(in: lowered) else { return nil }
     return SpillShape(profile: profile, studs: studs)
   }
 
@@ -169,6 +174,19 @@ struct SpillPalette: Equatable, Sendable {
       shapes.map { SpillPiece(shape: $0, color: color, weight: weight) }
     })
   }
+
+  /// A random handful in the app's bright colors, for a shake.
+  static let playful = SpillPalette(pieces: BrickColor.playful.flatMap { color in
+    [
+      SpillShape(profile: .brick, studs: 1),
+      SpillShape(profile: .brick, studs: 2),
+      SpillShape(profile: .brick, studs: 3),
+      SpillShape(profile: .brick, studs: 4),
+      SpillShape(profile: .plate, studs: 2),
+      SpillShape(profile: .plate, studs: 4),
+      SpillShape(profile: .tile, studs: 2),
+    ].map { SpillPiece(shape: $0, color: SpillColor(rgb: color.rgb), weight: 1) }
+  })
 
   /// A piece chosen at random, more common ones more often. `roll` is in 0..<1.
   func piece(at roll: Double) -> SpillPiece? {

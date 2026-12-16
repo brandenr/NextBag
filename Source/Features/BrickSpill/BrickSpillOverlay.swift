@@ -8,6 +8,9 @@ import UIKit
 enum BrickSpillSettings {
   /// `@AppStorage` key for whether spills are on. On by default.
   static let enabledKey = "brickSpillEnabled"
+  /// `@AppStorage` key for whether shaking the device spills a random
+  /// handful. Off by default, so the motion sensor stays off.
+  static let shakeKey = "brickSpillOnShake"
 }
 
 /// Which set to spill: enough to look up its parts, and its theme for when
@@ -15,6 +18,12 @@ enum BrickSpillSettings {
 struct SpillSource: Hashable, Sendable {
   var setNumber: String
   var theme: String
+}
+
+extension SpillSource {
+  init(_ set: LegoSet) {
+    self.init(setNumber: set.setNumber, theme: set.theme)
+  }
 }
 
 /// Spills a set's bricks over the window. Read it from the environment;
@@ -97,9 +106,13 @@ extension View {
   /// are out they take touches; they tidy away when they've all fallen
   /// off, after a while untouched, or with Clear Bricks.
   ///
+  /// With Shake to Spill on in Settings, shaking the device spills a random
+  /// handful in the app's bright colors.
+  ///
   /// Apply once per window, at its root, inside the environment that
-  /// carries the app's services and `BrickMotionMonitor`. Off with Reduce
-  /// Motion, or when the user turns it off in Settings.
+  /// carries the app's services, `ServiceSettings` and
+  /// `BrickMotionMonitor`. Off with Reduce Motion, or when the user turns
+  /// it off in Settings.
   func brickSpill() -> some View {
     modifier(BrickSpillModifier())
   }
@@ -108,9 +121,11 @@ extension View {
 private struct BrickSpillModifier: ViewModifier {
   @Environment(BrickMotionMonitor.self) private var motion: BrickMotionMonitor?
   @Environment(\.services) private var services
+  @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @AppStorage(BrickSpillSettings.enabledKey) private var isEnabled = true
+  @AppStorage(BrickSpillSettings.shakeKey) private var spillsOnShake = false
   /// The bricks on screen; `nil` when there are none.
   @State private var scene: BrickSpillScene?
   /// This window's registration with the shared motion monitor.
@@ -124,8 +139,12 @@ private struct BrickSpillModifier: ViewModifier {
 
   private var hasSensor: Bool { motion?.isAvailable == true }
 
-  /// The tilt sensor runs only while this window has bricks out.
-  private var needsGravity: Bool { scenePhase == .active && hasSensor && scene != nil }
+  /// The sensor runs only while the app is in front, and only to listen
+  /// for shakes when that's turned on, or for tilt while bricks are out.
+  private var sensorNeeds: BrickMotionMonitor.Needs {
+    guard scenePhase == .active, hasSensor else { return .none }
+    return BrickMotionMonitor.Needs(shakes: canSpill && spillsOnShake, gravity: scene != nil)
+  }
 
   func body(content: Content) -> some View {
     content
@@ -136,18 +155,25 @@ private struct BrickSpillModifier: ViewModifier {
         }
       }
       .environment(\.spillBricks, SpillBricksAction(isAvailable: canSpill) { spill($0) })
-      .onChange(of: needsGravity, initial: true) { _, needsGravity in
-        motion?.setNeedsGravity(needsGravity, for: windowID)
+      .onChange(of: sensorNeeds, initial: true) { _, needs in
+        motion?.setNeeds(needs, for: windowID)
+      }
+      .onChange(of: motion?.shakes) {
+        if sensorNeeds.shakes { pour(.playful) }
+      }
+      .onChange(of: serviceSettings?.rebrickableKey) {
+        // Palettes looked up with another key, or none, are dropped.
+        library = SpillPaletteLibrary()
       }
       .onChange(of: canSpill) { _, canSpill in
         guard !canSpill else { return }
         pendingSpill?.cancel()
         scene?.clear()
       }
-      .onAppear { motion?.setNeedsGravity(needsGravity, for: windowID) }
+      .onAppear { motion?.setNeeds(sensorNeeds, for: windowID) }
       .onDisappear {
         pendingSpill?.cancel()
-        motion?.setNeedsGravity(false, for: windowID)
+        motion?.setNeeds(.none, for: windowID)
       }
       .sensoryFeedback(.impact(weight: .heavy), trigger: spills)
   }
@@ -160,13 +186,18 @@ private struct BrickSpillModifier: ViewModifier {
       let palette = await library.palette(for: source, catalog: catalog)
       // Cancelled when spills were turned off while the parts loaded.
       guard !Task.isCancelled else { return }
-      let spillScene = self.scene ?? makeScene()
-      if self.scene == nil {
-        withAnimation(BrickMotion.fade) { self.scene = spillScene }
-      }
-      spillScene.spill(palette)
-      spills += 1
+      pour(palette)
     }
+  }
+
+  private func pour(_ palette: SpillPalette) {
+    guard canSpill else { return }
+    let spillScene = self.scene ?? makeScene()
+    if self.scene == nil {
+      withAnimation(BrickMotion.fade) { self.scene = spillScene }
+    }
+    spillScene.spill(palette)
+    spills += 1
   }
 
   private func makeScene() -> BrickSpillScene {

@@ -189,6 +189,13 @@ struct SpillShapeTests {
   @Test func partsWithoutASizeAreLeftOut() {
     #expect(SpillShape.parse(partName: "Technic Pin with Friction Ridges") == nil)
     #expect(SpillShape.parse(partName: "Minifig Head") == nil)
+    #expect(SpillShape.parse(partName: "Brick Round") == nil)
+  }
+
+  @Test func otherFamiliesAreLeftOutEvenWithASize() {
+    #expect(SpillShape.parse(partName: "Tyre 14 x 6") == nil)
+    #expect(SpillShape.parse(partName: "Wheel 11 x 6") == nil)
+    #expect(SpillShape.parse(partName: "Wedge 2 x 3 Right") == SpillShape(profile: .brick, studs: 3))
   }
 
   @Test func longSidesRoundToADrawnLength() {
@@ -260,6 +267,11 @@ struct SpillPaletteTests {
     #expect(blue * 3 >= total * 2)
   }
 
+  @Test func shakesSpillTheAppsBrightColors() {
+    let colors = Set(SpillPalette.playful.pieces.map(\.color.rgb))
+    #expect(colors == Set(BrickColor.playful.map(\.rgb)))
+  }
+
   @Test func rollsPickPiecesByWeight() {
     let common = SpillPiece(shape: SpillShape(profile: .brick, studs: 2), color: SpillColor(rgb: 1), weight: 3)
     let rare = SpillPiece(shape: SpillShape(profile: .plate, studs: 2), color: SpillColor(rgb: 2), weight: 1)
@@ -269,5 +281,52 @@ struct SpillPaletteTests {
     #expect(palette.piece(at: 0.76) == rare)
     #expect(palette.piece(at: 1) == rare)
     #expect(SpillPalette(pieces: []).piece(at: 0.5) == nil)
+  }
+}
+
+struct ShakeDetectorTests {
+  /// Feeds alternating jolts and rests, a sample every 50 ms, and returns
+  /// how many shakes were seen.
+  private func shakes(_ detector: inout ShakeDetector, jolts: Int, every gap: Double, startingAt start: Double = 0, peak: Double = 2) -> Int {
+    var count = 0
+    for index in 0..<jolts {
+      let time = start + Double(index) * gap
+      if detector.add(magnitude: peak, at: time) { count += 1 }
+      if detector.add(magnitude: 0.1, at: time + 0.05) { count += 1 }
+    }
+    return count
+  }
+
+  @Test func threeQuickJoltsMakeAShake() {
+    var detector = ShakeDetector()
+    #expect(shakes(&detector, jolts: 3, every: 0.2) == 1)
+  }
+
+  @Test func spreadOutJoltsDoNot() {
+    var detector = ShakeDetector()
+    #expect(shakes(&detector, jolts: 4, every: 0.6) == 0)
+  }
+
+  @Test func gentleMovementDoesNot() {
+    var detector = ShakeDetector()
+    #expect(shakes(&detector, jolts: 10, every: 0.1, peak: 1.0) == 0)
+  }
+
+  @Test func oneLongJoltCountsOnce() {
+    var detector = ShakeDetector()
+    var fired = false
+    for step in 0..<20 {
+      fired = fired || detector.add(magnitude: 2, at: Double(step) * 0.02)
+    }
+    #expect(!fired)
+  }
+
+  @Test func cooldownSeparatesShakes() {
+    var detector = ShakeDetector()
+    #expect(shakes(&detector, jolts: 3, every: 0.15) == 1)
+    // Straight away: still cooling down.
+    #expect(shakes(&detector, jolts: 3, every: 0.15, startingAt: 0.5) == 0)
+    // Well after: counts again.
+    #expect(shakes(&detector, jolts: 3, every: 0.15, startingAt: 3) == 1)
   }
 }

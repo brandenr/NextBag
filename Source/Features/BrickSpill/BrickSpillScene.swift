@@ -94,6 +94,8 @@ final class BrickSpillScene: SKScene {
   /// Bricks still to pour, chosen when the spill began.
   private var pendingPieces: [SpillPiece] = []
   private var nextSpawnTime: TimeInterval?
+  /// When pouring began waiting for the sensor's first reading.
+  private var sensorWaitStart: TimeInterval?
   private var lastUpdate: TimeInterval?
   /// `nil` means "just now": stamped with the next frame's time.
   private var lastInteraction: TimeInterval?
@@ -266,7 +268,15 @@ final class BrickSpillScene: SKScene {
   private func releasePendingBricks(at time: TimeInterval, field: SpillField) {
     guard !pendingPieces.isEmpty else {
       nextSpawnTime = nil
+      sensorWaitStart = nil
       return
+    }
+    // The sensor starts with the first spill, so give it a moment: without
+    // a reading, an upright phone would pour as if it lay flat.
+    if gravityMode == .sensor, motion?.gravity == nil {
+      let start = sensorWaitStart ?? time
+      sensorWaitStart = start
+      if time - start < SpillTuning.sensorWait { return }
     }
     var spawnTime = nextSpawnTime ?? time
     // A short stagger, so the bricks pour rather than appear at once.

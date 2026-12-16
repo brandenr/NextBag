@@ -183,12 +183,53 @@ struct SpillEdgeGate: Sendable {
   }
 }
 
+/// Spots a deliberate shake in a stream of user-acceleration samples: a
+/// few sharp jolts close together. Putting the phone down or walking makes
+/// one jolt or gentle ones, which don't count.
+struct ShakeDetector: Sendable {
+  /// User acceleration, in g, that counts as a jolt.
+  var threshold = 1.25
+  /// Acceleration must drop below this before the next jolt counts, so one
+  /// long jolt isn't counted many times.
+  var releaseThreshold = 0.7
+  /// Jolts needed within `window`.
+  var joltsNeeded = 3
+  /// Seconds the jolts must fall within.
+  var window = 0.9
+  /// Seconds after a shake before another can start.
+  var cooldown = 1.2
+
+  private var joltTimes: [Double] = []
+  private var isArmed = true
+  private var lastShake = -Double.infinity
+
+  /// Feeds one sample (acceleration magnitude in g, time in seconds) and
+  /// returns true when it completes a shake.
+  mutating func add(magnitude: Double, at time: Double) -> Bool {
+    guard isArmed else {
+      if magnitude < releaseThreshold { isArmed = true }
+      return false
+    }
+    guard magnitude >= threshold else { return false }
+    isArmed = false
+    guard time - lastShake >= cooldown else { return false }
+    joltTimes.append(time)
+    joltTimes.removeAll { time - $0 > window }
+    guard joltTimes.count >= joltsNeeded else { return false }
+    joltTimes.removeAll()
+    lastShake = time
+    return true
+  }
+}
+
 /// Numbers that set how the spill feels.
 enum SpillTuning {
+  /// Longest a spill waits for the tilt sensor's first reading, in seconds.
+  static let sensorWait = 0.3
   static let bricksPerSpill = 14
   /// Most bricks on screen at once, to keep the physics cheap.
   static let maximumBricks = 60
-  /// Seconds without a touch before the bricks tidy themselves away.
+  /// Seconds without a touch or a shake before the bricks tidy themselves away.
   static let idleClearDelay: Double = 20
   /// Below this tilt, bricks pour in from the top.
   static let minimumSpawnTilt: CGFloat = 0.3

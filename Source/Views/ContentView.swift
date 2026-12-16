@@ -184,7 +184,7 @@ struct ContentView: View {
             .listRowBackground(BrickPalette.tile)
             .contextMenu {
               Button("Edit Details", systemImage: "pencil") { editingSet = set }
-              SpillBricksButton(source: SpillSource(setNumber: set.setNumber, theme: set.theme))
+              SpillBricksButton(source: SpillSource(set))
               Button("Delete Set…", systemImage: "trash", role: .destructive) { confirmDeleting([set]) }
             }
             .swipeActions(edge: .leading) {
