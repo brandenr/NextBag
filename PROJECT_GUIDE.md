@@ -27,17 +27,24 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | Path | What it holds |
 |---|---|
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container opened through the migration plan, duplicate merge and Keychain reload on activation, Mac Settings window, menu commands |
-| `Source/Models/NextBagSchema.swift` | `NextBagSchemaV1`, `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
+| `Source/Models/NextBagSchema.swift` | `NextBagSchemaV1` (frozen), `NextBagSchemaV2` (current: bags, storage spot, missing parts, build log, saved instructions), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
 | `Source/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events |
-| `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
-| `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
-| `Source/Models/SetKind.swift` | Project Set (rebuilding, tracks progress) or Built Set (still built when added, no progress), and the list's kind filter |
+| `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models; bag counting (`setBagCount`, `setBagsDone`), `missingParts`, `savedBooklets`, `lastWorkedOn` |
+| `Source/Models/BuildLogEntry.swift`, `MissingParts.swift` | Build log entries (dated note and optional photo) and the missing-pieces list stored as text on the set |
+| `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number, recently worked on) and search (also the storage spot) |
+| `Source/Models/SetKind.swift` | Project Set (rebuilding from loose pieces, percent progress), New Build (numbered bags, "Bag 3 of 8") or Built Set (still built, no progress), and the list's kind filter |
 | `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
 | `Source/Views/` | Split-view list, set detail (two columns when wide), the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, `PhotoViewer` (zoom, cover, delete), `SetGridView` (cards beside the list), `PendingDeletes` and `UndoToast`, `CollectionCommands` (File > Add Set, Command-N), the Duo tented and tabletop screens, preview sample data |
-| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
-| `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
-| `Source/Features/CatalogPictures/` | Fill missing set pictures from the catalog: `CatalogPictureBackfill` (progress, Stop, paced lookups with several downloads at once) and its Settings section. `CatalogPictureFetcher` (in `Services`) downloads and shrinks one picture |
+| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable and Brickset keys), `ImageDownscaler` |
+| `Source/Services/Rebrickable/`, `Source/Services/Brickognize/`, `Source/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
+| `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogPictureFetcher` (in `Services`) looks one set up |
+| `Source/Features/PartsList/` | The set page's parts list with stickers and printed parts, and missing-piece counts |
+| `Source/Features/PieceFinder/` | "Which of my sets is this piece from": photo or part number, owned sets only |
+| `Source/Features/Instructions/` | The set page's instruction booklets and the in-app PDF reader |
+| `Source/Features/Import/` | Import sets from a pasted list or a Rebrickable CSV |
+| `Source/Features/BoxScan/` | Read a set number off a box with the camera (iOS, Live Text) |
+| `Source/Features/BuildLog/` | The set page's build log and the entry composer |
 | `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), the picked-cover mark, `LegoSet.coverPhoto`, `chooseCover` and `needsCatalogPicture` |
 | `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
 | `Source/Features/BrickSpill/` | Spill a set's bricks from its context menu: `.brickSpill()` overlay and `SpillBricksButton`, optional shake for a random handful, SpriteKit `BrickSpillScene`, `SpillPalette` (shapes and colors from the parts list), shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules |
@@ -238,10 +245,12 @@ by hand, so the look and motion stay consistent:
 
 ## Roadmap
 
-1. Parts and stickers per set from Rebrickable (inventory API, needs a key).
-2. Instruction PDFs per set from Brickset.
-3. Photo lookup: done for adding a set (Brickognize finds pieces, Rebrickable
-   lists sets that contain them, `SetFinder` ranks them). Next: a standalone
-   "which of my sets is this piece from" screen. Whole chunks are unreliable;
-   single parts and printed or sticker pieces work best.
+1. Done: parts and stickers per set, with missing pieces.
+2. Done: instruction PDFs per set from Brickset (the user adds a free key).
+3. Done: photo lookup for adding a set, and the standalone "which of my sets
+   is this piece from" screen. Whole chunks are unreliable; single parts and
+   printed or sticker pieces work best.
+   Later: widgets ("Next up") and a Live Activity (need a widget extension,
+   an App Group and portal setup), and sharing one collection between people
+   (needs the CloudKit shared database).
 4. Camera capture straight into a set's photos.

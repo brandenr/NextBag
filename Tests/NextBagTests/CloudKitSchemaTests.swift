@@ -7,7 +7,7 @@ import Testing
 /// changes, copy the schema from this test's failure message into that file.
 struct CloudKitSchemaTests {
   @Test func schemaFileMatchesModels() throws {
-    let expected = try CloudKitSchemaFile.text(for: NextBagSchemaV1.models)
+    let expected = try CloudKitSchemaFile.text(for: NextBagStore.Newest.models)
     let fileURL = URL(filePath: #filePath)
       .deletingLastPathComponent()
       .appending(path: "../../CloudKit/NextBag.ckdb")
@@ -21,8 +21,17 @@ struct CloudKitSchemaTests {
   /// file and the plan describe the same models.
   @Test func theAppUsesThePlansNewestSchema() throws {
     let newest = try #require(NextBagMigrationPlan.schemas.last)
-    #expect(newest.versionIdentifier == NextBagSchemaV1.versionIdentifier)
+    #expect(newest.versionIdentifier == NextBagStore.Newest.versionIdentifier)
     let entities = Set(NextBagStore.schema.entities.map(\.name))
-    #expect(entities == ["LegoSet", "SetPhoto"])
+    #expect(entities == ["BuildLogEntry", "LegoSet", "SetPhoto"])
+  }
+
+  /// Version 1 stays frozen as it shipped, so stores made by the first
+  /// builds still open through the plan.
+  @Test func versionOneIsFrozen() throws {
+    let entities = Schema(versionedSchema: NextBagSchemaV1.self).entities
+    #expect(Set(entities.map(\.name)) == ["LegoSet", "SetPhoto"])
+    let legoSet = try #require(entities.first { $0.name == "LegoSet" })
+    #expect(!legoSet.attributes.contains { $0.name == "bagCount" })
   }
 }

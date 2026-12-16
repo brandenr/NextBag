@@ -8,6 +8,9 @@ private struct Item: SetSortable, Equatable {
   var theme: String
   var buildProgress: Double = 0
   var kind: SetKind = .project
+  var dateAdded: Date = .distantPast
+  var lastWorkedOn: Date?
+  var storageSpot: String = ""
 }
 
 struct SetOrganizerTests {
@@ -172,5 +175,21 @@ struct SeedMergeTests {
     let newer = Date(timeIntervalSince1970: 100)
     #expect(SeedImporter.preferredCopy(in: [Copy(id: 1), Copy(id: 2, photoCount: 1)])?.id == 2)
     #expect(SeedImporter.preferredCopy(in: [Copy(id: 1, dateAdded: newer), Copy(id: 2, dateAdded: older)])?.id == 2)
+  }
+
+  @Test func recentlyWorkedOnPutsTheLatestFirst() {
+    let items = [
+      Item(setNumber: "1", name: "Untouched", theme: "City", dateAdded: Date(timeIntervalSince1970: 50)),
+      Item(setNumber: "2", name: "Yesterday", theme: "City", lastWorkedOn: Date(timeIntervalSince1970: 200)),
+      Item(setNumber: "3", name: "Today", theme: "City", lastWorkedOn: Date(timeIntervalSince1970: 300)),
+    ]
+    let sections = SetOrganizer.sections(for: items, order: .recentlyWorkedOn)
+    #expect(sections.count == 1)
+    #expect(sections.first?.items.map(\.name) == ["Today", "Yesterday", "Untouched"])
+  }
+
+  @Test func searchFindsTheStorageSpot() {
+    let item = Item(setNumber: "6038", name: "Wolfpack Renegades", theme: "Castle", storageSpot: "Blue bin 3")
+    #expect(SetOrganizer.matches(item, query: "blue bin"))
   }
 }

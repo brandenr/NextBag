@@ -33,6 +33,26 @@ struct InstructionBooklet: Hashable, Sendable {
   var pdfURL: URL
 }
 
+extension InstructionBooklet {
+  /// One booklet a line as "title<TAB>link", for storing with a set.
+  static func encodeList(_ booklets: [InstructionBooklet]) -> String {
+    booklets.map { booklet in
+      let title = booklet.title.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
+      return "\(title)\t\(booklet.pdfURL.absoluteString)"
+    }
+    .joined(separator: "\n")
+  }
+
+  /// Reads `encodeList`'s text back, skipping lines without an https link.
+  static func decodeList(_ text: String) -> [InstructionBooklet] {
+    text.split(separator: "\n").compactMap { line in
+      let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+      guard parts.count == 2, let url = URL(string: String(parts[1])), url.scheme?.lowercased() == "https" else { return nil }
+      return InstructionBooklet(title: String(parts[0]), pdfURL: url)
+    }
+  }
+}
+
 /// Something a photo might show (a part, a whole set or a minifigure), with
 /// how sure the recognizer is (0...1). IDs are the recognizer's own, which
 /// for Brickognize are BrickLink numbers.

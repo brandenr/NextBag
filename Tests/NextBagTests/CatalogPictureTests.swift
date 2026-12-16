@@ -374,12 +374,12 @@ struct CatalogPictureBackfillTests {
   @Test func messagesSayWhatHappened() {
     typealias Backfill = CatalogPictureBackfill
     #expect(Backfill.message(for: .idle) == nil)
-    #expect(Backfill.message(for: .running(done: 3, total: 40)) == "Fetching pictures: 3 of 40")
-    #expect(Backfill.message(for: .finished(.init())) == "Every set with a number already has a picture.")
+    #expect(Backfill.message(for: .running(done: 3, total: 40)) == "Filling in sets: 3 of 40")
+    #expect(Backfill.message(for: .finished(.init())) == "Every set with a number is already filled in.")
     #expect(Backfill.message(for: .finished(.init(added: 38, notFound: 1, failed: 2)))
-      == "38 pictures added. 1 set wasn't in the catalog. 2 pictures couldn't be downloaded.")
-    #expect(Backfill.message(for: .stopped(.init(added: 1), .cancelled)) == "Stopped. 1 picture added so far.")
-    #expect(Backfill.message(for: .stopped(.init(), .needsKey)) == "Add your Rebrickable key to fetch pictures.")
+      == "38 sets filled in. 1 set wasn't in the catalog. 2 sets couldn't be filled in.")
+    #expect(Backfill.message(for: .stopped(.init(added: 1), .cancelled)) == "Stopped. 1 set filled in so far.")
+    #expect(Backfill.message(for: .stopped(.init(), .needsKey)) == "Add your Rebrickable key to fill in sets.")
   }
 }
 

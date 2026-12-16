@@ -1,13 +1,16 @@
 import Foundation
 
-/// Whether a set is a rebuild project or was still built when it was added to
-/// the collection. Only project sets track rebuild progress.
+/// How a set is being built: rebuilt from loose pieces (tracked in percent),
+/// built new from its numbered bags (tracked bag by bag), or still built when
+/// it was added (no progress to track).
 ///
 /// Stored on `LegoSet` as its raw value, so a kind added in a later version
 /// syncs as plain text and reads as a project set on an older build.
 enum SetKind: String, CaseIterable, Identifiable, Sendable {
   /// Being rebuilt, or rebuilt already. Keeps its progress.
   case project
+  /// A new set built from its numbered bags. Tracks "Bag 3 of 8".
+  case newBuild
   /// Still built when it was added, so there's nothing to rebuild.
   case built
 
@@ -17,6 +20,7 @@ enum SetKind: String, CaseIterable, Identifiable, Sendable {
   var title: String {
     switch self {
     case .project: "Project Set"
+    case .newBuild: "New Build"
     case .built: "Built Set"
     }
   }
@@ -25,6 +29,7 @@ enum SetKind: String, CaseIterable, Identifiable, Sendable {
   var statusTitle: String {
     switch self {
     case .project: "Rebuilding"
+    case .newBuild: "Building"
     case .built: "Still built"
     }
   }
@@ -32,10 +37,17 @@ enum SetKind: String, CaseIterable, Identifiable, Sendable {
   /// A line explaining the kind under the editor's picker.
   var explanation: String {
     switch self {
-    case .project: "A set you're rebuilding. It tracks your rebuild progress."
+    case .project: "A set you're rebuilding from loose pieces. It tracks progress in percent."
+    case .newBuild: "A new set you're building from its numbered bags. It tracks which bag you're on."
     case .built: "A set that's still built, so it has no rebuild progress. Any progress it had is kept if you switch it back."
     }
   }
+
+  /// Whether the set has build progress to show and count. A built set doesn't.
+  var tracksProgress: Bool { self != .built }
+
+  /// Whether progress moves bag by bag rather than in percent.
+  var tracksBags: Bool { self == .newBuild }
 
   /// Text from the store, with anything unknown read as a project set.
   init(storedValue: String) {
@@ -47,6 +59,7 @@ enum SetKind: String, CaseIterable, Identifiable, Sendable {
 enum SetKindFilter: String, CaseIterable, Identifiable, Sendable {
   case all
   case project
+  case newBuild
   case built
 
   var id: Self { self }
@@ -55,6 +68,7 @@ enum SetKindFilter: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .all: "All Sets"
     case .project: SetKind.project.title + "s"
+    case .newBuild: SetKind.newBuild.title + "s"
     case .built: SetKind.built.title + "s"
     }
   }
@@ -64,6 +78,7 @@ enum SetKindFilter: String, CaseIterable, Identifiable, Sendable {
     switch self {
     case .all: nil
     case .project: .project
+    case .newBuild: .newBuild
     case .built: .built
     }
   }

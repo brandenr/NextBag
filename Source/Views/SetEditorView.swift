@@ -32,10 +32,11 @@ struct SetEditorView: View {
   @State private var catalogMessage: String?
   @State private var catalogNeedsKey = false
   @State private var isShowingCamera = false
+  @State private var isScanningBox = false
   /// The add form's offer to set up the catalog key, once turned down.
   @AppStorage("rebrickableKeyTipDismissed") private var keyTipDismissed = false
 
-  private enum Field: Hashable { case name, setNumber, theme, pieces }
+  private enum Field: Hashable { case name, setNumber, theme, pieces, storageSpot, bags }
 
   init(mode: Mode, onAdd: @escaping (LegoSet) -> Void = { _ in }) {
     self.mode = mode
@@ -104,6 +105,12 @@ struct SetEditorView: View {
               .buttonStyle(.borderless)
               .disabled(draft.cleaned.setNumber.isEmpty || isFillingFromCatalog)
               .help("Fill in the name, theme and pieces from the catalog")
+            if BoxNumberScanner.isAvailable {
+              Button("Scan Box", systemImage: "camera.viewfinder") { isScanningBox = true }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Read the set number from the box with the camera")
+            }
           }
           LabeledContent("Name") {
             TextField("Name", text: $draft.name, prompt: Text("Required"))
@@ -174,6 +181,21 @@ struct SetEditorView: View {
           }
           .pickerStyle(.segmented)
           .labelsHidden()
+          if draft.kind.tracksBags {
+            LabeledContent("Bags") {
+              TextField("Bags", value: $draft.bagCount, format: .number, prompt: Text("e.g. 8"))
+                .labelsHidden()
+                .focused($focusedField, equals: .bags)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+            }
+          }
+          LabeledContent("Stored in") {
+            TextField("Stored in", text: $draft.storageSpot, prompt: Text("e.g. Blue bin 3"))
+              .labelsHidden()
+              .focused($focusedField, equals: .storageSpot)
+          }
         } header: {
           Text("Collection")
         } footer: {
@@ -209,6 +231,15 @@ struct SetEditorView: View {
     .fullScreenCover(isPresented: $isShowingCamera) {
       CameraPicker(onCapture: lookUp(photo:)) { isShowingCamera = false }
         .ignoresSafeArea()
+    }
+    .fullScreenCover(isPresented: $isScanningBox) {
+      BoxNumberScanner { number in
+        isScanningBox = false
+        guard let number else { return }
+        draft.setNumber = number
+        setNumberSubmitted()
+      }
+      .ignoresSafeArea()
     }
     #endif
     .onDisappear { lookupTask?.cancel() }
@@ -259,7 +290,7 @@ struct SetEditorView: View {
   private func save() {
     saveFailed = false
     var added: LegoSet?
-    var edited: (set: LegoSet, before: SetDetailsDraft, storedKind: String)?
+    var edited: (set: LegoSet, before: SetDetailsDraft, storedKind: String, bags: (count: Int, done: Int, progress: Double))?
     switch mode {
     case .add:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
@@ -278,7 +309,7 @@ struct SetEditorView: View {
         dismiss()
         return
       }
-      edited = (set, SetDetailsDraft(set), set.kindRawValue)
+      edited = (set, SetDetailsDraft(set), set.kindRawValue, (set.bagCount, set.bagsDone, set.buildProgress))
       draft.apply(to: set, changedFrom: original)
     }
     do {
@@ -294,6 +325,11 @@ struct SetEditorView: View {
         edited.before.restore(edited.set)
         // The stored text, so a kind this build doesn't know survives too.
         edited.set.kindRawValue = edited.storedKind
+        // Exactly as they were: putting the old bag count back through
+        // `setBagCount` would round the progress to whole bags.
+        edited.set.bagCount = edited.bags.count
+        edited.set.bagsDone = edited.bags.done
+        edited.set.buildProgress = edited.bags.progress
       }
       saveFailed = true
       return
@@ -311,7 +347,11 @@ struct SetEditorView: View {
   }
 
   private func pick(_ candidate: SetCandidate) {
-    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices, kind: draft.kind)
+    var picked = SetDetailsDraft(candidate.set, existingThemes: themeChoices, kind: draft.kind)
+    // A photo match knows the set, not where you keep it or its bags.
+    picked.storageSpot = draft.storageSpot
+    picked.bagCount = draft.bagCount
+    draft = picked
     catalogMessage = nil
   }
 

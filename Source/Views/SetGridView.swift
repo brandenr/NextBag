@@ -46,8 +46,8 @@ private struct SetCard: View {
           .foregroundStyle(BrickPalette.ink)
           .lineLimit(2, reservesSpace: true)
           .multilineTextAlignment(.leading)
-        if set.kind == .built {
-          BrickTag(SetKind.built.statusTitle, color: .charcoal)
+        if !set.kind.tracksProgress {
+          BrickTag(set.kind.statusTitle, color: .charcoal)
         } else {
           BrickProgressBar(progress: set.buildProgress, color: .forTheme(set.theme), slots: SetProgressPanel.slots)
         }

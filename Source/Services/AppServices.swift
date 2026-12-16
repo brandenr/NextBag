@@ -17,15 +17,17 @@ struct AppServices: Sendable {
   )
 
   /// The services the app runs with. Photo recognition (Brickognize) needs
-  /// no key; the set catalog (Rebrickable) needs the user's own API key and
-  /// stays unconfigured until one is entered in Settings. Instructions
-  /// (Brickset) aren't built yet.
-  static func live(rebrickableKey: String) -> AppServices {
-    let key = rebrickableKey.trimmingCharacters(in: .whitespacesAndNewlines)
-    let catalog: any SetCatalog = key.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: key)
+  /// no key; the set catalog (Rebrickable) and instructions (Brickset) need
+  /// the user's own API keys and stay unconfigured until one is entered in
+  /// Settings.
+  static func live(rebrickableKey: String, bricksetKey: String = "") -> AppServices {
+    let rebrickable = rebrickableKey.trimmingCharacters(in: .whitespacesAndNewlines)
+    let brickset = bricksetKey.trimmingCharacters(in: .whitespacesAndNewlines)
+    let catalog: any SetCatalog = rebrickable.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: rebrickable)
+    let instructions: any InstructionsProvider = brickset.isEmpty ? UnconfiguredService() : BricksetInstructions(apiKey: brickset)
     return AppServices(
       catalog: catalog,
-      instructions: UnconfiguredService(),
+      instructions: instructions,
       partRecognizer: BrickognizeRecognizer()
     )
   }

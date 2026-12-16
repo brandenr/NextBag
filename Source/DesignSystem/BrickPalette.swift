@@ -27,6 +27,8 @@ enum BrickColor: String, CaseIterable, Identifiable, Sendable {
 
   /// The face as 0xRRGGBB, for drawing outside SwiftUI.
   var rgb: UInt32 { values.fill }
+  /// The label color as 0xRRGGBB, for contrast checks.
+  var labelRGB: UInt32 { values.label }
 
   private var values: (fill: UInt32, shade: UInt32, label: UInt32) {
     switch self {
@@ -60,18 +62,34 @@ enum BrickColor: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
+/// A color's light-mode and dark-mode values as 0xRRGGBB.
+struct AppearancePair: Equatable, Sendable {
+  let light: UInt32
+  let dark: UInt32
+}
+
 /// Page, panel and text colors that follow light and dark mode.
 enum BrickPalette {
+  /// The raw values, so tests can check contrast in both modes.
+  enum Values {
+    static let baseplate = AppearancePair(light: 0xF6F3EC, dark: 0x15171C)
+    static let tile = AppearancePair(light: 0xFFFFFF, dark: 0x23262D)
+    static let socket = AppearancePair(light: 0xE4DFD3, dark: 0x2E323A)
+    static let ink = AppearancePair(light: 0x1C1F24, dark: 0xF5F3EE)
+    static let inkSecondary = AppearancePair(light: 0x5A606B, dark: 0xA9AFBA)
+    static let danger = AppearancePair(light: 0xB3141B, dark: 0xFF7A7F)
+  }
+
   /// The page behind everything, like a baseplate.
-  static let baseplate = Color(light: 0xF6F3EC, dark: 0x15171C)
+  static let baseplate = Color(Values.baseplate)
   /// Panels printed onto brick cards.
-  static let tile = Color(light: 0xFFFFFF, dark: 0x23262D)
+  static let tile = Color(Values.tile)
   /// Empty sockets in progress bars and stacks.
-  static let socket = Color(light: 0xE4DFD3, dark: 0x2E323A)
-  static let ink = Color(light: 0x1C1F24, dark: 0xF5F3EE)
-  static let inkSecondary = Color(light: 0x5A606B, dark: 0xA9AFBA)
+  static let socket = Color(Values.socket)
+  static let ink = Color(Values.ink)
+  static let inkSecondary = Color(Values.inkSecondary)
   /// Error text, readable on the page and on panels in both modes.
-  static let danger = Color(light: 0xB3141B, dark: 0xFF7A7F)
+  static let danger = Color(Values.danger)
 }
 
 extension Color {
@@ -82,6 +100,11 @@ extension Color {
       green: Double((rgb >> 8) & 0xFF) / 255,
       blue: Double(rgb & 0xFF) / 255
     )
+  }
+
+  /// A color that switches with the system appearance.
+  init(_ pair: AppearancePair) {
+    self.init(light: pair.light, dark: pair.dark)
   }
 
   /// A color that switches with the system appearance.

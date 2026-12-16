@@ -7,6 +7,23 @@ protocol SetDetailsEditable: AnyObject {
   var theme: String { get set }
   var pieceCount: Int? { get set }
   var kind: SetKind { get set }
+  /// Where the pieces are kept.
+  var storageSpot: String { get set }
+  /// How many numbered bags a new build has; 0 when not counted.
+  var bagCount: Int { get }
+  /// Changes the bag count, keeping the bags-done count in step.
+  func setBagCount(_ count: Int)
+}
+
+extension SetDetailsEditable {
+  var storageSpot: String {
+    get { "" }
+    set {}
+  }
+
+  var bagCount: Int { 0 }
+
+  func setBagCount(_ count: Int) {}
 }
 
 extension LegoSet: SetDetailsEditable {}
@@ -20,18 +37,43 @@ struct SetDetailsDraft: Equatable, Sendable {
   var pieceCount: Int?
   /// Switching kinds never touches the set's saved rebuild progress.
   var kind = SetKind.project
+  var storageSpot = ""
+  /// Bags in a new build; nil when not counted. Kept when the kind changes,
+  /// like the rebuild progress.
+  var bagCount: Int?
 
-  init(name: String = "", setNumber: String = "", theme: String = "", pieceCount: Int? = nil, kind: SetKind = .project) {
+  init(
+    name: String = "",
+    setNumber: String = "",
+    theme: String = "",
+    pieceCount: Int? = nil,
+    kind: SetKind = .project,
+    storageSpot: String = "",
+    bagCount: Int? = nil
+  ) {
     self.name = name
     self.setNumber = setNumber
     self.theme = theme
     self.pieceCount = pieceCount
     self.kind = kind
+    self.storageSpot = storageSpot
+    self.bagCount = bagCount
   }
 
   init(_ set: some SetDetailsEditable) {
-    self.init(name: set.name, setNumber: set.setNumber, theme: set.theme, pieceCount: set.pieceCount, kind: set.kind)
+    self.init(
+      name: set.name,
+      setNumber: set.setNumber,
+      theme: set.theme,
+      pieceCount: set.pieceCount,
+      kind: set.kind,
+      storageSpot: set.storageSpot,
+      bagCount: set.bagCount > 0 ? set.bagCount : nil
+    )
   }
+
+  /// Most bags a set can be given; real sets top out around 40.
+  static let maximumBags = 99
 
   /// A draft filled in from a catalog's details. The theme takes an
   /// existing theme's spelling when it differs only in case. The catalog
@@ -55,7 +97,9 @@ struct SetDetailsDraft: Equatable, Sendable {
       setNumber: Self.cleanedSetNumber(setNumber),
       theme: theme.trimmingCharacters(in: .whitespacesAndNewlines),
       pieceCount: pieceCount.flatMap { $0 > 0 ? $0 : nil },
-      kind: kind
+      kind: kind,
+      storageSpot: storageSpot.trimmingCharacters(in: .whitespacesAndNewlines),
+      bagCount: bagCount.flatMap { $0 > 0 ? min($0, Self.maximumBags) : nil }
     )
   }
 
@@ -80,6 +124,10 @@ struct SetDetailsDraft: Equatable, Sendable {
     if original?.theme != theme { set.theme = cleaned.theme }
     if original?.pieceCount != pieceCount { set.pieceCount = cleaned.pieceCount }
     if original?.kind != kind { set.kind = kind }
+    if original?.storageSpot != storageSpot { set.storageSpot = cleaned.storageSpot }
+    // The bag field only shows for a new build; a count left over from
+    // trying that kind mustn't round a project's progress to whole bags.
+    if original?.bagCount != bagCount, kind.tracksBags { set.setBagCount(cleaned.bagCount ?? 0) }
   }
 
   /// Writes these values back exactly as they are, without cleaning. Used
@@ -92,8 +140,16 @@ struct SetDetailsDraft: Equatable, Sendable {
     // Only when it differs: a kind this build doesn't know reads as a project,
     // and writing that back would replace the stored kind.
     if set.kind != kind { set.kind = kind }
+    set.storageSpot = storageSpot
+    if set.bagCount != (bagCount ?? 0) { set.setBagCount(bagCount ?? 0) }
   }
 
+
+  /// The name a set gets when it's added with only its number, such as
+  /// "Set 21335". A catalog fill treats it as empty, so the real name replaces it.
+  static func placeholderName(forSetNumber setNumber: String) -> String {
+    "Set \(cleanedSetNumber(setNumber))"
+  }
 
   /// Set numbers are stored as LEGO prints them on the box ("75316"), so a
   /// catalog's variant suffix ("75316-1") is dropped. Text that isn't a set

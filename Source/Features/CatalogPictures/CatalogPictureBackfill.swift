@@ -11,17 +11,34 @@ protocol CatalogPictureTarget: AnyObject {
   /// Saves the picture with the set. False when the set is gone; throws
   /// when the save fails, so the run counts only pictures that were kept.
   func attachCatalogPicture(_ jpeg: Data) throws -> Bool
+  /// Everything the set could still get. Read again before each lookup.
+  var catalogNeeds: CatalogNeeds { get }
+  /// Saves what a lookup found, filling only what's still empty. False when
+  /// the set is gone or nothing was new; throws when the save fails.
+  func applyCatalogFill(_ fill: CatalogFill) throws -> Bool
 }
 
-/// Fills in missing set pictures from the catalog, several downloads at a
-/// time, with progress and a way to stop. Lives for the whole app, so it keeps going
+extension CatalogPictureTarget {
+  /// A target that only takes pictures.
+  var catalogNeeds: CatalogNeeds { needsCatalogPicture ? .picture : [] }
+
+  func applyCatalogFill(_ fill: CatalogFill) throws -> Bool {
+    guard let picture = fill.picture, needsCatalogPicture else { return false }
+    return try attachCatalogPicture(picture)
+  }
+}
+
+/// Fills in what sets are missing from the catalogs (pictures, empty details
+/// such as the piece count, and instruction links), several sets at a time,
+/// with progress and a way to stop. Lives for the whole app, so it keeps going
 /// when Settings closes.
 @MainActor
 @Observable
 final class CatalogPictureBackfill {
   struct Summary: Equatable, Sendable {
+    /// Sets that got something new.
     var added = 0
-    /// The catalog had no such set, or no picture of it.
+    /// The catalog had no such set, or nothing new for it.
     var notFound = 0
     /// Something went wrong for this set only (a bad download, say).
     var failed = 0
@@ -64,18 +81,19 @@ final class CatalogPictureBackfill {
     return false
   }
 
-  /// How many of these sets a run would look up.
-  static func missingCount(in targets: [any CatalogPictureTarget]) -> Int {
-    targets.count(where: \.needsCatalogPicture)
+  /// How many of these sets a run would look up for what `available` covers.
+  static func missingCount(in targets: [any CatalogPictureTarget], available: CatalogNeeds = .picture) -> Int {
+    targets.count { !$0.catalogNeeds.isDisjoint(with: available) }
   }
 
-  /// Starts fetching pictures for every set that needs one. Does nothing
-  /// while a run is going.
-  func start(_ targets: [any CatalogPictureTarget], source: any SetPictureSource) {
-    guard !isRunning else { return }
-    let queue = targets.filter(\.needsCatalogPicture)
+  /// Starts filling every set that needs something `available` covers
+  /// (pictures and details need a Rebrickable key, instructions a Brickset
+  /// key). Does nothing while a run is going.
+  func start(_ targets: [any CatalogPictureTarget], source: any SetPictureSource, available: CatalogNeeds = .picture) {
+    guard !isRunning, !available.isEmpty else { return }
+    let queue = targets.filter { !$0.catalogNeeds.isDisjoint(with: available) }
     phase = .running(done: 0, total: queue.count)
-    task = Task { await run(queue, source: source) }
+    task = Task { await run(queue, source: source, available: available) }
   }
 
   func cancel() {
@@ -90,12 +108,12 @@ final class CatalogPictureBackfill {
   /// One set's lookup and download, done away from the main actor.
   private struct Fetched: Sendable {
     let index: Int
-    /// The set number the picture was fetched for.
+    /// The set number the lookup was for.
     let requested: String
-    let result: Result<Data, any Error>
+    let result: Result<CatalogFill, any Error>
   }
 
-  private func run(_ queue: [any CatalogPictureTarget], source: any SetPictureSource) async {
+  private func run(_ queue: [any CatalogPictureTarget], source: any SetPictureSource, available: CatalogNeeds) async {
     var summary = Summary()
     var done = 0
     var stopReason: StopReason?
@@ -112,8 +130,9 @@ final class CatalogPictureBackfill {
           let index = nextIndex
           nextIndex += 1
           let target = queue[index]
-          // Skip sets that got a photo meanwhile, without spending a lookup.
-          guard target.needsCatalogPicture else {
+          // Skip sets filled in meanwhile, without spending a lookup.
+          let needs = target.catalogNeeds.intersection(available)
+          guard !needs.isEmpty else {
             done += 1
             phase = .running(done: done, total: queue.count)
             continue
@@ -125,7 +144,7 @@ final class CatalogPictureBackfill {
           let requested = target.setNumber
           group.addTask {
             do {
-              return Fetched(index: index, requested: requested, result: .success(try await source.picture(forSetNumber: requested)))
+              return Fetched(index: index, requested: requested, result: .success(try await source.fill(forSetNumber: requested, needs: needs)))
             } catch {
               return Fetched(index: index, requested: requested, result: .failure(error))
             }
@@ -135,8 +154,8 @@ final class CatalogPictureBackfill {
         guard stopReason == nil, let fetched = await group.next() else { break }
         running -= 1
         switch fetched.result {
-        case .success(let jpeg):
-          keep(jpeg, for: queue[fetched.index], requested: fetched.requested, in: &summary)
+        case .success(let fill):
+          keep(fill, for: queue[fetched.index], requested: fetched.requested, in: &summary)
         case .failure(let error):
           if let reason = Self.stopReason(for: error) {
             stopReason = reason
@@ -155,8 +174,8 @@ final class CatalogPictureBackfill {
       // that arrives anyway.
       group.cancelAll()
       for await fetched in group {
-        if case .success(let jpeg) = fetched.result {
-          keep(jpeg, for: queue[fetched.index], requested: fetched.requested, in: &summary)
+        if case .success(let fill) = fetched.result {
+          keep(fill, for: queue[fetched.index], requested: fetched.requested, in: &summary)
         }
       }
     }
@@ -168,13 +187,12 @@ final class CatalogPictureBackfill {
     }
   }
 
-  /// Saves a picture that arrived, even if the run was cancelled meanwhile,
-  /// but not one for a number the set no longer has. A later fill fetches
-  /// the picture for the new number.
-  private func keep(_ jpeg: Data, for target: any CatalogPictureTarget, requested: String, in summary: inout Summary) {
-    guard target.setNumber == requested, target.needsCatalogPicture else { return }
+  /// Saves what arrived, even if the run was cancelled meanwhile, but not
+  /// for a number the set no longer has. A later fill looks up the new number.
+  private func keep(_ fill: CatalogFill, for target: any CatalogPictureTarget, requested: String, in summary: inout Summary) {
+    guard target.setNumber == requested, !target.catalogNeeds.isEmpty else { return }
     do {
-      if try target.attachCatalogPicture(jpeg) { summary.added += 1 }
+      if try target.applyCatalogFill(fill) { summary.added += 1 }
     } catch {
       summary.failed += 1
     }
@@ -209,15 +227,15 @@ final class CatalogPictureBackfill {
     case .idle:
       return nil
     case .running(let done, let total):
-      return "Fetching pictures: \(done) of \(total)"
+      return "Filling in sets: \(done) of \(total)"
     case .finished(let summary):
-      if summary == Summary() { return "Every set with a number already has a picture." }
+      if summary == Summary() { return "Every set with a number is already filled in." }
       return describe(summary)
     case .stopped(let summary, let reason):
-      let soFar = summary.added > 0 ? " " + pictures(summary.added) + " added so far." : ""
+      let soFar = summary.added > 0 ? " " + sets(summary.added) + " filled in so far." : ""
       switch reason {
       case .cancelled: return "Stopped." + soFar
-      case .needsKey: return "Add your Rebrickable key to fetch pictures." + soFar
+      case .needsKey: return "Add your Rebrickable key to fill in sets." + soFar
       case .busy: return "Rebrickable is busy. Try again in a minute." + soFar
       case .offline: return "Couldn't reach Rebrickable. Check your connection and try again." + soFar
       }
@@ -225,17 +243,17 @@ final class CatalogPictureBackfill {
   }
 
   private nonisolated static func describe(_ summary: Summary) -> String {
-    var parts = ["\(pictures(summary.added)) added."]
+    var parts = ["\(sets(summary.added)) filled in."]
     if summary.notFound > 0 {
       parts.append(summary.notFound == 1 ? "1 set wasn't in the catalog." : "\(summary.notFound) sets weren't in the catalog.")
     }
     if summary.failed > 0 {
-      parts.append(summary.failed == 1 ? "1 picture couldn't be downloaded." : "\(summary.failed) pictures couldn't be downloaded.")
+      parts.append(summary.failed == 1 ? "1 set couldn't be filled in." : "\(summary.failed) sets couldn't be filled in.")
     }
     return parts.joined(separator: " ")
   }
 
-  private nonisolated static func pictures(_ count: Int) -> String {
-    count == 1 ? "1 picture" : "\(count) pictures"
+  private nonisolated static func sets(_ count: Int) -> String {
+    count == 1 ? "1 set" : "\(count) sets"
   }
 }

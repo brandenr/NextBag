@@ -7,6 +7,16 @@ protocol SetSortable {
   var theme: String { get }
   var buildProgress: Double { get }
   var kind: SetKind { get }
+  /// Where the pieces are kept; searchable.
+  var storageSpot: String { get }
+  var dateAdded: Date { get }
+  var lastWorkedOn: Date? { get }
+}
+
+extension SetSortable {
+  var storageSpot: String { "" }
+  var dateAdded: Date { .distantPast }
+  var lastWorkedOn: Date? { nil }
 }
 
 enum BuildStatus: String, CaseIterable, Sendable {
@@ -28,6 +38,7 @@ enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
   case progress
   case name
   case setNumber
+  case recentlyWorkedOn
 
   var id: Self { self }
 
@@ -37,6 +48,7 @@ enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
     case .progress: "Progress"
     case .name: "Name"
     case .setNumber: "Set number"
+    case .recentlyWorkedOn: "Recently worked on"
     }
   }
 }
@@ -93,7 +105,7 @@ enum SetOrganizer {
   /// Where a project set's rebuild stands; nil for a built set, which has
   /// no rebuild (its saved progress is ignored until it's a project again).
   static func stage(of item: some SetSortable) -> BuildStatus? {
-    item.kind == .project ? BuildStatus(progress: item.buildProgress) : nil
+    item.kind.tracksProgress ? BuildStatus(progress: item.buildProgress) : nil
   }
 
   /// How many project sets are at the given stage of their rebuild.
@@ -121,7 +133,7 @@ enum SetOrganizer {
   static func matches(_ item: some SetSortable, query: String) -> Bool {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return true }
-    return [item.name, item.setNumber, item.theme].contains { $0.localizedStandardContains(query) }
+    return [item.name, item.setNumber, item.theme, item.storageSpot].contains { $0.localizedStandardContains(query) }
   }
 
   static func sections<Item: SetSortable>(for items: [Item], order: SetSortOrder) -> [SetSection<Item>] {
@@ -147,7 +159,21 @@ enum SetOrganizer {
       return items.isEmpty ? [] : [SetSection(title: "All sets", items: items.sorted { byName($0, $1) })]
     case .setNumber:
       return items.isEmpty ? [] : [SetSection(title: "All sets", items: items.sorted { bySetNumber($0, $1) })]
+    case .recentlyWorkedOn:
+      return items.isEmpty ? [] : [SetSection(title: "Recently worked on", items: items.sorted { byRecentWork($0, $1) })]
     }
+  }
+
+  /// When a set was last worked on, or added if it never was.
+  static func lastActivity(of item: some SetSortable) -> Date {
+    item.lastWorkedOn ?? item.dateAdded
+  }
+
+  /// Newest activity first; ties by name.
+  private static func byRecentWork<Item: SetSortable>(_ lhs: Item, _ rhs: Item) -> Bool {
+    let left = lastActivity(of: lhs)
+    let right = lastActivity(of: rhs)
+    return left == right ? byName(lhs, rhs) : left > right
   }
 
   private static func byName<Item: SetSortable>(_ lhs: Item, _ rhs: Item) -> Bool {
