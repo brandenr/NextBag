@@ -157,6 +157,20 @@ struct SetEditorView: View {
         }
         .multilineTextAlignment(.trailing)
 
+        Section {
+          Picker("Kind of set", selection: $draft.kind) {
+            ForEach(SetKind.allCases) { kind in
+              Text(kind.title).tag(kind)
+            }
+          }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+        } header: {
+          Text("Collection")
+        } footer: {
+          Text(draft.kind.explanation)
+        }
+
         if catalogNeedsKey {
           Section {
             NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
@@ -194,7 +208,7 @@ struct SetEditorView: View {
   private func save() {
     saveFailed = false
     var added: LegoSet?
-    var edited: (set: LegoSet, before: SetDetailsDraft)?
+    var edited: (set: LegoSet, before: SetDetailsDraft, storedKind: String)?
     switch mode {
     case .add:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
@@ -213,7 +227,7 @@ struct SetEditorView: View {
         dismiss()
         return
       }
-      edited = (set, SetDetailsDraft(set))
+      edited = (set, SetDetailsDraft(set), set.kindRawValue)
       draft.apply(to: set, changedFrom: original)
     }
     do {
@@ -225,7 +239,11 @@ struct SetEditorView: View {
       // Roll back what this save changed, so Cancel leaves the set as it
       // was and a later save elsewhere doesn't write it.
       if let added { modelContext.delete(added) }
-      if let edited { edited.before.restore(edited.set) }
+      if let edited {
+        edited.before.restore(edited.set)
+        // The stored text, so a kind this build doesn't know survives too.
+        edited.set.kindRawValue = edited.storedKind
+      }
       saveFailed = true
       return
     }
@@ -242,7 +260,7 @@ struct SetEditorView: View {
   }
 
   private func pick(_ candidate: SetCandidate) {
-    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices)
+    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices, kind: draft.kind)
     catalogMessage = nil
   }
 

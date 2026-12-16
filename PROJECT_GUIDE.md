@@ -29,7 +29,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, duplicate merge on launch |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
-| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme and pieces; cleans them (trims, drops a catalog's "-1" suffix) before saving |
+| `Source/Models/SetKind.swift` | Project Set (rebuilding, tracks progress) or Built Set (still built when added, no progress), and the list's kind filter |
+| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
 | `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
@@ -96,11 +97,17 @@ features. In this repo that means:
   before their first sync; `SeedImporter.mergeSeededDuplicates` keeps the copy with the
   most progress (then photos, then oldest) and moves the rest onto it. Sets
   added by hand have no `seedKey` and are never merged.
-- A set's name, number, theme and pieces are added and edited through `SetEditorView` and
+- A set's name, number, theme, pieces and kind are added and edited through `SetEditorView` and
   `SetDetailsDraft`, never with text fields bound straight to the model, so
   Cancel works and every save is cleaned the same way.
 - Sorting and grouping rules live in `SetOrganizer` and are tested through
   `SetSortable`, never re-implemented in views.
+- A set's kind is stored as `LegoSet.kindRawValue` and read through `kind`;
+  unknown text reads as a project set. Built sets have no rebuild: they skip
+  the progress bar and the rebuild counts, and sort into "Still built" after
+  the rebuild stages. Their `buildProgress` is kept, so switching a set back
+  to a project restores it. Ask `SetOrganizer.stage(of:)` rather than
+  `BuildStatus(progress:)` wherever the kind matters.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
   with their set.
 - `NextBag-Info.plist` stays outside `Source/` so the synchronized group

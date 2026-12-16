@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// A few sample sets at different stages, in an in-memory store, for previews.
+/// A few sample sets at different stages, one still built, in an in-memory store, for previews.
 @MainActor
 enum PreviewSampleData {
   static func container() -> ModelContainer {
@@ -26,6 +26,7 @@ enum PreviewSampleData {
       LegoSet(setNumber: "10497", name: "Galaxy Explorer", theme: "Icons"),
       LegoSet(setNumber: "21318", name: "Tree House", theme: "Ideas", buildProgress: 0.85),
       LegoSet(setNumber: "42115", name: "Lamborghini Sián FKP 37", theme: "Technic", buildProgress: 0.1),
+      LegoSet(setNumber: "21324", name: "123 Sesame Street", theme: "Ideas", kind: .built),
     ]
   }
 }
