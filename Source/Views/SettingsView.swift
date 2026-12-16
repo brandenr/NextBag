@@ -35,7 +35,7 @@ struct SettingsView: View {
 
         CatalogPictureSection()
 
-        if let activity = syncMonitor?.activity {
+        if let activity = syncMonitor?.status {
           Section {
             LabeledContent("Status", value: Self.title(for: activity.state))
           } header: {

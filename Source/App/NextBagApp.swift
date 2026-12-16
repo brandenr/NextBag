@@ -62,6 +62,9 @@ struct NextBagApp: App {
   /// entitlement (CI, unsigned test runs) fall back to local-only storage,
   /// and the sync status says so.
   private static func openStore() -> Store {
+    if UITestingLaunch.isActive, let container = UITestingLaunch.makeContainer() {
+      return Store(container: container, syncsWithICloud: false)
+    }
     if let container = openContainer(cloudKitDatabase: .automatic) {
       return Store(container: container, syncsWithICloud: true)
     }

@@ -150,7 +150,22 @@ enum SetOrganizer {
   static func matches(_ item: some SetSortable, query: String) -> Bool {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return true }
-    return [item.name, item.setNumber, item.theme, item.storageSpot].contains { $0.localizedStandardContains(query) }
+    return matchesTrimmed(item, query: query)
+  }
+
+  /// The items a search keeps. Trims the query once for the whole list
+  /// rather than once per item, and skips the work for an empty search.
+  static func search<Item: SetSortable>(_ items: [Item], query: String) -> [Item] {
+    let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !query.isEmpty else { return items }
+    return items.filter { matchesTrimmed($0, query: query) }
+  }
+
+  private static func matchesTrimmed(_ item: some SetSortable, query: String) -> Bool {
+    item.name.localizedStandardContains(query)
+      || item.setNumber.localizedStandardContains(query)
+      || item.theme.localizedStandardContains(query)
+      || item.storageSpot.localizedStandardContains(query)
   }
 
   static func sections<Item: SetSortable>(for items: [Item], order: SetSortOrder) -> [SetSection<Item>] {
@@ -207,5 +222,41 @@ enum SetOrganizer {
       let result = lhs.setNumber.localizedStandardCompare(rhs.setNumber)
       return result == .orderedSame ? byName(lhs, rhs) : result == .orderedAscending
     }
+  }
+}
+
+/// What the set list shows for one filter, search and order, worked out in
+/// one pass. The list, its header, the sort menu and the card grid all read
+/// from it, so a redraw (a progress tap, a sync event) filters, searches,
+/// sorts and counts the collection once instead of once for each of them.
+struct CollectionSnapshot<Item: SetSortable> {
+  /// Every set shown in the collection, before the filter and search.
+  let all: [Item]
+  /// The sets the filter and search keep, grouped and sorted.
+  let sections: [SetSection<Item>]
+  /// How the whole collection splits, for the header.
+  let counts: CollectionCounts
+  private let kindCounts: [SetKind: Int]
+
+  init(_ items: [Item], filter: SetKindFilter, query: String, order: SetSortOrder) {
+    all = items
+    counts = CollectionCounts(items)
+    var kinds: [SetKind: Int] = [:]
+    for item in items { kinds[item.kind, default: 0] += 1 }
+    kindCounts = kinds
+    sections = SetOrganizer.sections(
+      for: SetOrganizer.search(SetOrganizer.filter(items, by: filter), query: query),
+      order: order
+    )
+  }
+
+  var isEmpty: Bool { all.isEmpty }
+
+  /// The shown sets in list order, for the card grid.
+  var orderedItems: [Item] { sections.flatMap(\.items) }
+
+  /// How many sets a filter keeps, for the sort menu ("Built Sets (8)").
+  func count(for filter: SetKindFilter) -> Int {
+    filter == .all ? all.count : kindCounts.reduce(0) { $0 + (filter.includes($1.key) ? $1.value : 0) }
   }
 }
