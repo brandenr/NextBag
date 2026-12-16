@@ -15,8 +15,13 @@ struct SetProgressPanel: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var completions = 0
   @State private var pendingBags = 4
-  /// The progress before a slider drag, put back if saving the drag fails.
-  @State private var sliderStart: Snapshot?
+  /// The progress before the edits that haven't been saved yet, put back
+  /// if saving them fails. Taps, bag steps and slider drags that overlap
+  /// share it, so only the last one saves and a failure undoes them all.
+  @State private var unsavedStart: Snapshot?
+  /// Counts edits, so an earlier tap's finished animation leaves the save
+  /// to the latest edit.
+  @State private var editNumber = 0
   @Environment(\.modelContext) private var modelContext
 
   /// One brick per 10%, matching the bar and the buttons.
@@ -114,9 +119,9 @@ struct SetProgressPanel: View {
         Stepper("\(pendingBags) bags", value: $pendingBags, in: 1...SetDetailsDraft.maximumBags)
           .foregroundStyle(BrickPalette.ink)
         Button("Start counting bags", systemImage: "shippingbox") {
-          let before = Snapshot(set)
+          let number = beginEdit()
           set.setBagCount(pendingBags)
-          save(restoring: before)
+          saveIfLatest(number)
         }
         .buttonStyle(.brick(.green))
       }
@@ -124,12 +129,7 @@ struct SetProgressPanel: View {
   }
 
   private func stepBags(by delta: Int) {
-    let before = Snapshot(set)
-    withAnimation(reduceMotion ? BrickMotion.fade : BrickMotion.snap) {
-      set.setBagsDone(set.bagsDone + delta)
-    } completion: {
-      save(restoring: before)
-    }
+    edit(marksWorkedOn: false) { set.setBagsDone(set.bagsDone + delta) }
   }
 
   @ViewBuilder
@@ -167,11 +167,10 @@ struct SetProgressPanel: View {
         Text("Progress")
       } onEditingChanged: { editing in
         if editing {
-          sliderStart = Snapshot(set)
+          beginEdit()
         } else {
           set.markWorkedOn()
-          save(restoring: sliderStart)
-          sliderStart = nil
+          saveIfLatest(beginEdit())
         }
       }
       .tint(color.fill)
@@ -179,15 +178,36 @@ struct SetProgressPanel: View {
   }
 
   private func step(to progress: Double) {
-    let before = Snapshot(set)
+    edit(marksWorkedOn: true) { set.buildProgress = progress }
+  }
+
+  /// Animates a progress change and saves once the bricks land, so the
+  /// save and the lists it refreshes don't share a frame with the drop.
+  private func edit(marksWorkedOn: Bool, _ change: () -> Void) {
+    let number = beginEdit()
     withAnimation(reduceMotion ? BrickMotion.fade : BrickMotion.snap) {
-      set.buildProgress = progress
+      change()
     } completion: {
-      // After the bricks land, so the save and the lists it refreshes
-      // don't land in the same frame as the drop.
-      set.markWorkedOn()
-      save(restoring: before)
+      guard number == editNumber else { return }
+      if marksWorkedOn { set.markWorkedOn() }
+      saveIfLatest(number)
     }
+  }
+
+  /// Notes the state before the first unsaved edit, and numbers this edit.
+  @discardableResult
+  private func beginEdit() -> Int {
+    if unsavedStart == nil { unsavedStart = Snapshot(set) }
+    editNumber += 1
+    return editNumber
+  }
+
+  /// Saves when no later edit is waiting to save, putting back the state
+  /// from before all the unsaved edits if the save fails.
+  private func saveIfLatest(_ number: Int) {
+    guard number == editNumber else { return }
+    save(restoring: unsavedStart)
+    unsavedStart = nil
   }
 
   /// Saves the change; on failure puts back what it changed (when known),
