@@ -54,6 +54,25 @@ enum SetListParser {
     return collector.sets
   }
 
+  /// Writes sets back as plain lines, "75316-1 Mandalorian Starfighter",
+  /// which `parse` reads back the same. Used to join lists of different
+  /// shapes, since a CSV header only applies to the lines below it.
+  static func editableText(_ sets: [ParsedSet]) -> String {
+    sets.map { set in
+      guard let name = set.name, !name.isEmpty else { return set.setNumber }
+      return "\(set.setNumber) \(name)"
+    }
+    .joined(separator: "\n")
+  }
+
+  /// Adds a file's sets to text already in the list. Each is read on its
+  /// own and the result written as plain lines, so a CSV file's columns
+  /// don't change how the earlier lines read, or the other way round.
+  static func combined(_ text: String, with contents: String) -> String {
+    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return contents }
+    return editableText(parse(text) + parse(contents))
+  }
+
   /// "75316" becomes "75316-1"; a number with a variant keeps it.
   static func normalizedSetNumber(_ raw: String) -> String? {
     setNumbers(in: raw).first?.normalized

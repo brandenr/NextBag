@@ -52,7 +52,7 @@ struct CatalogPictureSection: View {
           // A Brickset key alone still fills in instructions.
           .disabled(missingCount == 0 || available.isEmpty)
           .padding(.vertical, 4)
-          if let message = CatalogPictureBackfill.message(for: backfill.phase) {
+          if let message = CatalogPictureBackfill.message(for: backfill.phase, service: backfill.stoppedBy) {
             Text(message)
               .font(.footnote)
               .foregroundStyle(BrickPalette.inkSecondary)

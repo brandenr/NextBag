@@ -18,6 +18,7 @@ struct PieceFinderView: View {
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
   @State private var model = PieceFinderModel()
   @State private var searchTask: Task<Void, Never>?
+  @State private var photoTask: Task<Void, Never>?
   @State private var partNumber = ""
   @State private var pickerItem: PhotosPickerItem?
   @State private var photoLoadFailed = false
@@ -80,9 +81,13 @@ struct PieceFinderView: View {
     #endif
     .onChange(of: pickerItem) { _, item in
       guard let item else { return }
-      Task { await loadPicked(item) }
+      photoTask?.cancel()
+      photoTask = Task { await loadPicked(item) }
     }
-    .onDisappear { searchTask?.cancel() }
+    .onDisappear {
+      photoTask?.cancel()
+      searchTask?.cancel()
+    }
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 520)
     #endif
@@ -235,6 +240,7 @@ struct PieceFinderView: View {
     let owned = ownedSetNumbers
     let current = currentServices
     isTypingNumber = false
+    photoTask?.cancel()
     searchTask?.cancel()
     searchTask = Task {
       await model.search(partNumber: text, services: current, ownedSetNumbers: owned)
@@ -244,7 +250,11 @@ struct PieceFinderView: View {
   private func loadPicked(_ item: PhotosPickerItem) async {
     pickerItem = nil
     photoLoadFailed = false
-    if let data = try? await item.loadTransferable(type: Data.self) {
+    let data = try? await item.loadTransferable(type: Data.self)
+    // A newer pick, a typed search or leaving the screen cancels this load,
+    // so a slow photo never replaces the search the person asked for since.
+    guard !Task.isCancelled else { return }
+    if let data {
       lookUp(photo: data)
     } else {
       photoLoadFailed = true

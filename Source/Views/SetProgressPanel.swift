@@ -15,6 +15,8 @@ struct SetProgressPanel: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var completions = 0
   @State private var pendingBags = 4
+  /// The progress before a slider drag, put back if saving the drag fails.
+  @State private var sliderStart: Snapshot?
   @Environment(\.modelContext) private var modelContext
 
   /// One brick per 10%, matching the bar and the buttons.
@@ -163,9 +165,12 @@ struct SetProgressPanel: View {
       Slider(value: $set.buildProgress, in: 0...1, step: 0.05) {
         Text("Progress")
       } onEditingChanged: { editing in
-        if !editing {
+        if editing {
+          sliderStart = Snapshot(set)
+        } else {
           set.markWorkedOn()
-          save()
+          save(restoring: sliderStart)
+          sliderStart = nil
         }
       }
       .tint(color.fill)

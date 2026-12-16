@@ -137,6 +137,21 @@ struct SetOrganizerTests {
     #expect(counts.rebuildSummary == "12 rebuilt, 3 in progress")
     #expect(counts.builtSummary == "8 still built")
     #expect(CollectionCounts(rebuilt: 1).builtSummary == nil)
+    #expect(CollectionCounts(newBuilds: 2).newBuildSummary == "2 new builds")
+    #expect(CollectionCounts(rebuilt: 1).newBuildSummary == nil)
+  }
+
+  @Test func newBuildsAreCountedOnTheirOwnLine() {
+    let items = [
+      Item(setNumber: "1", name: "Rebuilding", theme: "A", buildProgress: 0.5),
+      Item(setNumber: "2", name: "Fresh box", theme: "A", buildProgress: 0.5, kind: .newBuild),
+    ]
+    let counts = CollectionCounts(items)
+
+    #expect(counts == CollectionCounts(inProgress: 1, newBuilds: 1))
+    // The rebuild line opens the Project Sets filter, so it must count only those.
+    #expect(counts.projects == SetOrganizer.filter(items, by: .project).count)
+    #expect(counts.newBuilds == SetOrganizer.filter(items, by: .newBuild).count)
   }
 
   @Test func filterKeepsOneKindOrAll() {

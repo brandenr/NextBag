@@ -3,6 +3,16 @@ import Testing
 @testable import NextBag
 
 struct SetListParserTests {
+  @Test func aFileAddedToPastedTextIsReadOnItsOwn() {
+    let csv = "year;set_num;name;num_parts\n2021;75316-1;Mandalorian Starfighter;544"
+    let combined = SetListParser.combined("10497", with: csv)
+    let sets = SetListParser.parse(combined)
+    #expect(sets.map(\.setNumber) == ["10497-1", "75316-1"])
+    #expect(sets.last?.name == "Mandalorian Starfighter")
+    // Into an empty list, the file goes in as it is.
+    #expect(SetListParser.combined("", with: csv) == csv)
+  }
+
   @Test func readsOneNumberPerLineWithVariants() {
     let sets = SetListParser.parse("75316\n10230-1\n  6038-2  \n")
     #expect(sets.map(\.setNumber) == ["75316-1", "10230-1", "6038-2"])

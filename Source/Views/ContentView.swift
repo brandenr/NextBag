@@ -403,6 +403,13 @@ private struct CollectionHeader: View {
             .font(.brick(.subheadline, weight: .semibold))
             .foregroundStyle(BrickPalette.inkSecondary)
         }
+        if let newBuildSummary = counts.newBuildSummary {
+          filterButton(.newBuild, hint: "Shows only New Builds") {
+            Text(newBuildSummary)
+              .font(.brick(.subheadline, weight: .semibold))
+              .foregroundStyle(BrickPalette.inkSecondary)
+          }
+        }
         if let builtSummary = counts.builtSummary {
           filterButton(.built, hint: "Shows only Built Sets") {
             Text(builtSummary)

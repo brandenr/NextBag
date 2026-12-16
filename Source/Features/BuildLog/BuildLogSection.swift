@@ -134,9 +134,13 @@ struct BuildLogComposer: View {
               Label(photoData == nil ? "Add Photo" : "Change Photo", systemImage: "photo.badge.plus")
             }
             .buttonStyle(.brick(.blue))
+            // One photo at a time: a second pick or a remove during a load
+            // would be undone when the load finishes.
+            .disabled(isLoadingPhoto)
             if photoData != nil {
               Button("Remove", systemImage: "xmark", role: .destructive) { photoData = nil }
                 .buttonStyle(.borderless)
+                .disabled(isLoadingPhoto)
             }
             if isLoadingPhoto { BrickBuildingIndicator() }
           }

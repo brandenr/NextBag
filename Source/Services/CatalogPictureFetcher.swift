@@ -55,6 +55,11 @@ struct CatalogPictureFetcher: SetPictureSource {
   var http: any HTTPClient = URLSession.shared
   var maxEdge = CatalogPictureFetcher.pictureEdge
 
+  /// Brickset's error, marked so a stopped fill can say which service stopped it.
+  struct InstructionsServiceError: Error {
+    let underlying: any Error
+  }
+
   func picture(forSetNumber setNumber: String) async throws -> Data {
     try await download(try await catalog.set(number: setNumber))
   }
@@ -78,6 +83,7 @@ struct CatalogPictureFetcher: SetPictureSource {
         // instructions.
       }
     }
+    var instructionsError: (any Error)?
     if needs.contains(.instructions), let instructions {
       do {
         fill.booklets = try await instructions.booklets(forSet: setNumber)
@@ -85,9 +91,18 @@ struct CatalogPictureFetcher: SetPictureSource {
         if error is CancellationError { throw error }
         // Instructions are extra: no key, a refused key or a busy Brickset
         // leaves them for a later fill without failing the set.
+        instructionsError = error
       }
     }
-    guard !fill.isEmpty else { throw ServiceError.notFound }
+    guard !fill.isEmpty else {
+      // Nothing else came back, so a Brickset problem that would fail every
+      // set (a refused key, offline, too many requests) ends the run, named
+      // as Brickset's, instead of reading as a set the catalog doesn't have.
+      if let instructionsError, CatalogPictureBackfill.stopReason(for: instructionsError) != nil {
+        throw InstructionsServiceError(underlying: instructionsError)
+      }
+      throw ServiceError.notFound
+    }
     return fill
   }
 

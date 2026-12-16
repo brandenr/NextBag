@@ -43,6 +43,16 @@ struct MissingParts: Equatable, Sendable {
 
   var isEmpty: Bool { counts.isEmpty }
 
+  /// Both lists together, keeping the larger count where they overlap, so
+  /// pieces noted on two copies of a set aren't counted twice.
+  func merged(with other: MissingParts) -> MissingParts {
+    var result = self
+    for (key, count) in other.counts {
+      result.counts[key] = max(result.counts[key, default: 0], count)
+    }
+    return result
+  }
+
   /// How many pieces are missing in all.
   var totalPieces: Int { counts.values.reduce(0, +) }
 

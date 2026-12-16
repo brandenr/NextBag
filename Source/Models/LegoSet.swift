@@ -120,6 +120,24 @@ final class LegoSet {
     lastWorkedOn = now
   }
 
+  /// Fills in what this copy of a set lacks from another copy that's about
+  /// to be removed, so nothing typed on either is lost: where the pieces
+  /// are kept, missing pieces, saved instructions, bag count and when it
+  /// was last worked on.
+  func takeDetailsMissing(from other: LegoSet) {
+    if storageSpot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { storageSpot = other.storageSpot }
+    let missing = missingParts.merged(with: other.missingParts)
+    if missing != missingParts { missingParts = missing }
+    if instructionsRaw.isEmpty, !other.instructionsRaw.isEmpty {
+      instructionsRaw = other.instructionsRaw
+      instructionsCheckedAt = other.instructionsCheckedAt
+    } else if instructionsCheckedAt == nil {
+      instructionsCheckedAt = other.instructionsCheckedAt
+    }
+    if kind.tracksBags, bagCount == 0, other.bagCount > 0 { setBagCount(other.bagCount) }
+    if let theirs = other.lastWorkedOn, theirs > (lastWorkedOn ?? .distantPast) { lastWorkedOn = theirs }
+  }
+
   /// Forgets booklets found for an earlier set number, so the right ones
   /// can be looked up for the new number.
   func clearSavedInstructions() {

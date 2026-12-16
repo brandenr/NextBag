@@ -42,6 +42,7 @@ enum SeedImporter {
             keeper.notes = keeper.notes.isEmpty ? extraNotes : keeper.notes + "\n\n" + extraNotes
           }
           keeper.pieceCount = keeper.pieceCount ?? duplicate.pieceCount
+          keeper.takeDetailsMissing(from: duplicate)
           context.delete(duplicate)
         }
       }

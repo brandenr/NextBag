@@ -62,6 +62,8 @@ final class CatalogPictureBackfill {
   }
 
   private(set) var phase = Phase.idle
+  /// The service that stopped the last run, for its message.
+  private(set) var stoppedBy = "Rebrickable"
   /// Pause between starting lookups. Rebrickable allows about one request a
   /// second; its client retries a 429 on top of this. The picture downloads
   /// come from its image server and overlap, so a slow one doesn't hold up
@@ -93,6 +95,7 @@ final class CatalogPictureBackfill {
     guard !isRunning, !available.isEmpty else { return }
     let queue = targets.filter { !$0.catalogNeeds.isDisjoint(with: available) }
     phase = .running(done: 0, total: queue.count)
+    stoppedBy = "Rebrickable"
     task = Task { await run(queue, source: source, available: available) }
   }
 
@@ -159,6 +162,7 @@ final class CatalogPictureBackfill {
         case .failure(let error):
           if let reason = Self.stopReason(for: error) {
             stopReason = reason
+            if error is CatalogPictureFetcher.InstructionsServiceError { stoppedBy = "Brickset" }
           } else if error as? ServiceError == .notFound {
             summary.notFound += 1
           } else {
@@ -206,6 +210,9 @@ final class CatalogPictureBackfill {
   /// anything else counts against one set.
   nonisolated static func stopReason(for error: any Error) -> StopReason? {
     if error is CancellationError { return .cancelled }
+    if let wrapped = error as? CatalogPictureFetcher.InstructionsServiceError {
+      return stopReason(for: wrapped.underlying)
+    }
     if let urlError = error as? URLError {
       switch urlError.code {
       case .cancelled: return .cancelled
@@ -222,7 +229,9 @@ final class CatalogPictureBackfill {
   }
 
   /// What to tell the user about a run.
-  nonisolated static func message(for phase: Phase) -> String? {
+  /// `service` names who stopped a run: Rebrickable unless the run's
+  /// `stoppedBy` says otherwise.
+  nonisolated static func message(for phase: Phase, service: String = "Rebrickable") -> String? {
     switch phase {
     case .idle:
       return nil
@@ -235,9 +244,9 @@ final class CatalogPictureBackfill {
       let soFar = summary.added > 0 ? " " + sets(summary.added) + " filled in so far." : ""
       switch reason {
       case .cancelled: return "Stopped." + soFar
-      case .needsKey: return "Add your Rebrickable key to fill in sets." + soFar
-      case .busy: return "Rebrickable is busy. Try again in a minute." + soFar
-      case .offline: return "Couldn't reach Rebrickable. Check your connection and try again." + soFar
+      case .needsKey: return "Add your \(service) key to fill in sets." + soFar
+      case .busy: return "\(service) is busy. Try again in a minute." + soFar
+      case .offline: return "Couldn't reach \(service). Check your connection and try again." + soFar
       }
     }
   }

@@ -247,7 +247,7 @@ struct ImportSetsView: View {
         fileMessage = "No set numbers were found in \(url.lastPathComponent)."
         return
       }
-      text = text.isEmpty ? contents : text + "\n" + contents
+      text = SetListParser.combined(text, with: contents)
       fileMessage = found == 1 ? "1 set found in \(url.lastPathComponent)." : "\(found) sets found in \(url.lastPathComponent)."
     case .failure:
       fileMessage = "That file couldn't be opened."

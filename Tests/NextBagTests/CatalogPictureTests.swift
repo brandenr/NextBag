@@ -46,6 +46,12 @@ private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
 
 /// A picture source with canned answers per set number, and an optional
 /// hook that runs during each lookup.
+/// Instructions that always fail with one error.
+private struct FailingInstructions: InstructionsProvider {
+  let error: ServiceError
+  func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] { throw error }
+}
+
 private struct FakePictureSource: SetPictureSource {
   var answers: [String: Result<Data, ServiceError>] = [:]
   var during: (@Sendable (String) async -> Void)?
@@ -380,6 +386,32 @@ struct CatalogPictureBackfillTests {
       == "38 sets filled in. 1 set wasn't in the catalog. 2 sets couldn't be filled in.")
     #expect(Backfill.message(for: .stopped(.init(added: 1), .cancelled)) == "Stopped. 1 set filled in so far.")
     #expect(Backfill.message(for: .stopped(.init(), .needsKey)) == "Add your Rebrickable key to fill in sets.")
+    #expect(Backfill.message(for: .stopped(.init(), .busy), service: "Brickset") == "Brickset is busy. Try again in a minute.")
+  }
+
+  @Test func aBricksetProblemStopsAnInstructionsOnlyFill() async throws {
+    let fetcher = CatalogPictureFetcher(
+      catalog: PictureCatalog(imageURLs: [:]),
+      instructions: FailingInstructions(error: .badResponse(statusCode: 429)),
+      http: ImageHTTPClient(body: Data())
+    )
+    do {
+      _ = try await fetcher.fill(forSetNumber: "70708", needs: .instructions)
+      Issue.record("The fill should have failed")
+    } catch {
+      #expect(error is CatalogPictureFetcher.InstructionsServiceError)
+      #expect(CatalogPictureBackfill.stopReason(for: error) == .busy)
+    }
+
+    // A set Brickset simply doesn't have is still just not found.
+    let missing = CatalogPictureFetcher(
+      catalog: PictureCatalog(imageURLs: [:]),
+      instructions: FailingInstructions(error: .notFound),
+      http: ImageHTTPClient(body: Data())
+    )
+    await #expect(throws: ServiceError.notFound) {
+      _ = try await missing.fill(forSetNumber: "70708", needs: .instructions)
+    }
   }
 }
 
