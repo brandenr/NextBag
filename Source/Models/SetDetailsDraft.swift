@@ -29,6 +29,18 @@ struct SetDetailsDraft: Equatable, Sendable {
     self.init(name: set.name, setNumber: set.setNumber, theme: set.theme, pieceCount: set.pieceCount)
   }
 
+  /// A draft filled in from a catalog's details. The theme takes an
+  /// existing theme's spelling when it differs only in case.
+  init(_ catalogSet: CatalogSet, existingThemes: [String] = []) {
+    let theme = existingThemes.first { $0.caseInsensitiveCompare(catalogSet.theme) == .orderedSame } ?? catalogSet.theme
+    self.init(
+      name: catalogSet.name,
+      setNumber: Self.cleanedSetNumber(catalogSet.setNumber),
+      theme: theme,
+      pieceCount: catalogSet.pieceCount
+    )
+  }
+
   /// The draft as it will be saved: text trimmed, catalog variant suffix
   /// dropped from the set number, and an impossible piece count cleared.
   var cleaned: SetDetailsDraft {

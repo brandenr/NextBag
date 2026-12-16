@@ -16,8 +16,18 @@ struct AppServices: Sendable {
     partRecognizer: UnconfiguredService()
   )
 
-  /// The services the app runs with. Swap in live ones here as they land.
-  static let current = unconfigured
+  /// The services the app runs with. Photo recognition (Brickognize) needs
+  /// no key; the set catalog (Rebrickable) needs the user's own API key and
+  /// stays unconfigured until one is entered in Settings. Instructions
+  /// (Brickset) aren't built yet.
+  static func live(rebrickableKey: String) -> AppServices {
+    let key = rebrickableKey.trimmingCharacters(in: .whitespacesAndNewlines)
+    return AppServices(
+      catalog: key.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: key),
+      instructions: UnconfiguredService(),
+      partRecognizer: BrickognizeRecognizer()
+    )
+  }
 }
 
 extension EnvironmentValues {
@@ -42,7 +52,7 @@ struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRecognizer {
     throw ServiceError.notConfigured(feature: "Instructions")
   }
 
-  func recognizeParts(inImage imageData: Data) async throws -> [PartMatch] {
+  func recognize(imageData: Data) async throws -> [RecognizedItem] {
     throw ServiceError.notConfigured(feature: "Photo part lookup")
   }
 }

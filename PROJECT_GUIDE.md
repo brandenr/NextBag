@@ -33,7 +33,10 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme and pieces; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | One-time seed import, and merging of sets two devices both seeded |
 | `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
-| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher` |
+| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
+| `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
+| `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
+| `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
 | `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
 | `CloudKit/NextBag.ckdb` | CloudKit schema for the models; checked by `CloudKitSchemaTests` (generator in `CloudKitSchemaFile.swift`), loaded by `.github/workflows/cloudkit-schema.yml` |
@@ -50,7 +53,8 @@ features. In this repo that means:
   `@Environment(\.services)`, never construct a client. Web services take an
   `HTTPClient`, so tests never go online.
 - **Adding an integration:** write the live type conforming to its protocol,
-  set it in `AppServices.current`, and test against a fake (see
+  build it in `AppServices.live(rebrickableKey:)`, and test against a fake
+  (`FakeHTTPClient` for web services) (see
   `Tests/NextBagTests/ServiceTests.swift`). Until then
   `UnconfiguredService` throws `ServiceError.notConfigured`, which a view can
   show as "coming soon".
@@ -66,6 +70,11 @@ features. In this repo that means:
   holds only UI, and widgets or a watch app can reuse the core.
 
 ## Invariants
+
+- API keys are the user's own, typed in Settings and kept in the Keychain
+  (`KeychainStore`, synced with iCloud Keychain). Never commit a key or put
+  one in the Info.plist. `ServiceSettings` rebuilds `AppServices` when the
+  key changes; views read `@Environment(\.services)`.
 
 - CloudKit model rules: every stored property is optional or has a default,
   every relationship is optional, and nothing is `@Attribute(.unique)`.
@@ -158,7 +167,8 @@ by hand, so the look and motion stay consistent:
 
 1. Parts and stickers per set from Rebrickable (inventory API, needs a key).
 2. Instruction PDFs per set from Brickset.
-3. Photo lookup: identify a single part with Brickognize, then list owned sets
-   that contain it (Rebrickable "sets containing part"). Whole chunks are
-   unreliable; start with single parts and printed or sticker pieces.
+3. Photo lookup: done for adding a set (Brickognize finds pieces, Rebrickable
+   lists sets that contain them, `SetFinder` ranks them). Next: a standalone
+   "which of my sets is this piece from" screen. Whole chunks are unreliable;
+   single parts and printed or sticker pieces work best.
 4. Camera capture straight into a set's photos.

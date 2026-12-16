@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+@testable import NextBag
+
+struct RebrickableCatalogTests {
+  private let themes = """
+  {"count": 3, "results": [
+    {"id": 158, "parent_id": null, "name": "Star Wars"},
+    {"id": 171, "parent_id": 158, "name": "Ultimate Collector Series"},
+    {"id": 494, "parent_id": null, "name": "Friends"}
+  ]}
+  """
+
+  private func set(_ number: String, name: String, theme: Int, parts: Int = 100) -> String {
+    #"{"set_num": "\#(number)", "name": "\#(name)", "year": 2021, "theme_id": \#(theme), "num_parts": \#(parts), "set_img_url": "https://cdn.example.com/\#(number).jpg"}"#
+  }
+
+  @Test func looksUpABoxNumberWithItsVariantAndTopLevelTheme() async throws {
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets/75316-1": [.init(status: 200, body: set("75316-1", name: "Mandalorian Starfighter", theme: 171, parts: 544))],
+      "/api/v3/lego/themes?page_size=1000": [.init(status: 200, body: themes)],
+    ])
+    let catalog = RebrickableCatalog(apiKey: "secret", http: http, retryDelay: .zero)
+
+    let found = try await catalog.set(number: "75316")
+
+    #expect(found.setNumber == "75316-1")
+    #expect(found.theme == "Star Wars")
+    #expect(found.pieceCount == 544)
+    let first = try #require(http.requests.first)
+    #expect(first.url?.absoluteString == "https://rebrickable.com/api/v3/lego/sets/75316-1/")
+    #expect(first.value(forHTTPHeaderField: "Authorization") == "key secret")
+  }
+
+  @Test func unknownSetsAreNotFound() async {
+    let catalog = RebrickableCatalog(apiKey: "k", http: FakeHTTPClient([:]), retryDelay: .zero)
+    await #expect(throws: ServiceError.notFound) { try await catalog.set(number: "99999") }
+    await #expect(throws: ServiceError.notFound) { try await catalog.set(number: "a/b") }
+  }
+
+  @Test func aRejectedKeyReadsAsMissing() async {
+    let http = FakeHTTPClient(["/api/v3/lego/sets/75316-1": [.init(status: 401, body: "{}")]])
+    let catalog = RebrickableCatalog(apiKey: "bad", http: http, retryDelay: .zero)
+    await #expect(throws: ServiceError.notConfigured(feature: "Rebrickable key")) {
+      try await catalog.set(number: "75316")
+    }
+  }
+
+  @Test func retriesWhenRateLimited() async throws {
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets/41165-1": [
+        .init(status: 429, body: "{}"),
+        .init(status: 200, body: set("41165-1", name: "Anna's Canoe Expedition", theme: 494)),
+      ],
+      "/api/v3/lego/themes?page_size=1000": [.init(status: 200, body: themes)],
+    ])
+    let found = try await RebrickableCatalog(apiKey: "k", http: http, retryDelay: .zero).set(number: "41165")
+    #expect(found.name == "Anna's Canoe Expedition")
+    #expect(found.theme == "Friends")
+  }
+
+  @Test func findsSetsContainingAPartAcrossItsMainColors() async throws {
+    let http = FakeHTTPClient([
+      "/api/v3/lego/parts/3001": [.init(status: 404, body: "{}")],
+      "/api/v3/lego/parts?bricklink_id=3001": [.init(status: 200, body: #"{"results": [{"part_num": "3001x", "name": "Brick 2 x 4"}]}"#)],
+      "/api/v3/lego/parts/3001x/colors?page_size=1000": [.init(status: 200, body: #"{"results": [{"color_id": 1, "num_sets": 5}, {"color_id": 4, "num_sets": 50}, {"color_id": 7, "num_sets": 1}]}"#)],
+      "/api/v3/lego/parts/3001x/colors/4/sets?page_size=1000": [.init(status: 200, body: "{\"results\": [\(set("10230-1", name: "Mini Modulars", theme: 158)), \(set("75316-1", name: "Mandalorian Starfighter", theme: 171))]}")],
+      "/api/v3/lego/parts/3001x/colors/1/sets?page_size=1000": [.init(status: 200, body: "{\"results\": [\(set("75316-1", name: "Mandalorian Starfighter", theme: 171))]}")],
+      "/api/v3/lego/themes?page_size=1000": [.init(status: 200, body: themes)],
+    ])
+    let sets = try await RebrickableCatalog(apiKey: "k", http: http, retryDelay: .zero).sets(containingPart: "3001")
+
+    #expect(sets.map(\.setNumber) == ["10230-1", "75316-1"])
+    #expect(!http.requests.contains { $0.url?.absoluteString.contains("/colors/7/") == true })
+  }
+
+  @Test func themesRollUpToTheirTopLevel() {
+    let names = RebrickableCatalog.topLevelThemeNames([
+      RBTheme(id: 1, parentId: nil, name: "Star Wars"),
+      RBTheme(id: 2, parentId: 1, name: "Episode IV-VI"),
+      RBTheme(id: 3, parentId: 2, name: "Deep"),
+      RBTheme(id: 4, parentId: 99, name: "Orphan"),
+    ])
+    #expect(names == [1: "Star Wars", 2: "Star Wars", 3: "Star Wars", 4: "Orphan"])
+  }
+
+  @Test func partKindsComeFromNames() {
+    #expect(RebrickableCatalog.kind(ofPartNamed: "Sticker Sheet for Set 75316-1", printOf: nil) == .sticker)
+    #expect(RebrickableCatalog.kind(ofPartNamed: "Tile 1 x 2 with Print", printOf: nil) == .printed)
+    #expect(RebrickableCatalog.kind(ofPartNamed: "Tile 1 x 2", printOf: "3069b") == .printed)
+    #expect(RebrickableCatalog.kind(ofPartNamed: "Brick 2 x 4", printOf: nil) == .brick)
+  }
+}

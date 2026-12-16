@@ -1,0 +1,82 @@
+import SwiftUI
+
+/// App settings: for now, the Rebrickable key that set lookups need.
+struct SettingsView: View {
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      RebrickableKeyForm()
+        .toolbar {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
+          }
+        }
+    }
+    #if os(macOS)
+    .frame(minWidth: 440, minHeight: 360)
+    #endif
+  }
+}
+
+/// Where the Rebrickable API key is entered. Shown from Settings and from
+/// a photo lookup that needs it.
+struct RebrickableKeyForm: View {
+  @Environment(ServiceSettings.self) private var settings: ServiceSettings?
+  @State private var key = ""
+  @State private var status: String?
+
+  private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  var body: some View {
+    Form {
+      Section {
+        SecureField("API key", text: $key, prompt: Text("Paste your key"))
+          .autocorrectionDisabled()
+          #if os(iOS)
+          .textInputAutocapitalization(.never)
+          #endif
+        Button("Save Key", action: save)
+          .disabled(trimmedKey.isEmpty || trimmedKey == settings?.rebrickableKey)
+        if settings?.hasRebrickableKey == true {
+          Button("Remove Key", role: .destructive) {
+            key = ""
+            settings?.setRebrickableKey("")
+            status = "Key removed."
+          }
+        }
+        if let status {
+          Text(status)
+            .font(.footnote)
+            .foregroundStyle(BrickPalette.inkSecondary)
+        }
+      } header: {
+        Text("Rebrickable")
+      } footer: {
+        Text("Set details and finding sets from photographed pieces come from Rebrickable, which needs a free API key. Sign in at rebrickable.com, open your account settings, choose API, and generate a key. The key syncs to your other devices through iCloud Keychain.")
+      }
+
+      Section {
+        Link("Open Rebrickable", destination: URL(string: "https://rebrickable.com/api/")!)
+      } footer: {
+        Text("Recognizing pieces in a photo uses Brickognize, which needs no key.")
+      }
+    }
+    .formStyle(.grouped)
+    .scrollContentBackground(.hidden)
+    .background(BrickPalette.baseplate)
+    .navigationTitle("Catalog Key")
+    .onAppear { key = settings?.rebrickableKey ?? "" }
+  }
+
+  private func save() {
+    guard let settings else { return }
+    let saved = settings.setRebrickableKey(trimmedKey)
+    status = saved ? "Key saved." : "Key in use, but it couldn't be saved to the Keychain, so you'll need to enter it again next launch."
+  }
+}
+
+#Preview {
+  SettingsView()
+    .environment(ServiceSettings())
+}

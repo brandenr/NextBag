@@ -16,12 +16,20 @@ struct SetEditorView: View {
 
   @Environment(\.modelContext) private var modelContext
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.services) private var services
+  @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
   @Query private var allSets: [LegoSet]
   @State private var draft: SetDetailsDraft
   /// The details the form opened with, so saving writes only what changed.
   private let original: SetDetailsDraft
   @State private var saveFailed = false
   @FocusState private var focusedField: Field?
+  @State private var photoLookup = PhotoSetLookup()
+  @State private var lookupTask: Task<Void, Never>?
+  @State private var keepsLookupPhoto = true
+  @State private var isFillingFromCatalog = false
+  @State private var catalogMessage: String?
+  @State private var catalogNeedsKey = false
 
   private enum Field: Hashable { case name, setNumber, theme, pieces }
 
@@ -40,6 +48,9 @@ struct SetEditorView: View {
     return false
   }
 
+  /// The settings' services pick up a key added while the sheet is open.
+  private var currentServices: AppServices { serviceSettings?.services ?? services }
+
   private var themeChoices: [String] {
     SetDetailsDraft.themeChoices(from: allSets.map(\.theme))
   }
@@ -54,6 +65,16 @@ struct SetEditorView: View {
   var body: some View {
     NavigationStack {
       Form {
+        if isAdding {
+          PhotoLookupSection(
+            lookup: photoLookup,
+            selectedSetNumber: draft.setNumber,
+            keepsPhoto: $keepsLookupPhoto,
+            onPhoto: lookUp(photo:),
+            onPick: pick
+          )
+        }
+
         Section {
           LabeledContent("Name") {
             TextField("Name", text: $draft.name, prompt: Text("Required"))
@@ -73,6 +94,11 @@ struct SetEditorView: View {
               #endif
               .submitLabel(.next)
               .onSubmit { focusedField = .theme }
+            Button("Fill from Catalog", systemImage: "text.magnifyingglass", action: fillFromCatalog)
+              .labelStyle(.iconOnly)
+              .buttonStyle(.borderless)
+              .disabled(draft.cleaned.setNumber.isEmpty || isFillingFromCatalog)
+              .help("Fill in the name, theme and pieces from the catalog")
           }
           LabeledContent("Theme") {
             HStack(spacing: 8) {
@@ -110,6 +136,11 @@ struct SetEditorView: View {
               Text("Couldn't save. Try again.")
                 .foregroundStyle(BrickPalette.danger)
             }
+            if isFillingFromCatalog {
+              Text("Looking up the set…")
+            } else if let catalogMessage {
+              Text(catalogMessage)
+            }
             if !draft.cleaned.theme.isEmpty {
               // Shows the brick color the theme gets across the app.
               HStack(spacing: 8) {
@@ -122,6 +153,12 @@ struct SetEditorView: View {
           .padding(.top, 4)
         }
         .multilineTextAlignment(.trailing)
+
+        if catalogNeedsKey {
+          Section {
+            NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+          }
+        }
       }
       .formStyle(.grouped)
       .scrollContentBackground(.hidden)
@@ -139,9 +176,12 @@ struct SetEditorView: View {
             .disabled(!canSave)
         }
       }
-      .onAppear {
-        if isAdding { focusedField = .name }
-      }
+    }
+    .onDisappear { lookupTask?.cancel() }
+    .onChange(of: serviceSettings?.rebrickableKey) { _, key in
+      // A key added mid-lookup: finish the lookup with the same photo.
+      guard let key, !key.isEmpty, photoLookup.needsCatalogKey, let photo = photoLookup.photoData else { return }
+      lookUp(photo: photo)
     }
     #if os(macOS)
     .frame(minWidth: 420, minHeight: 300)
@@ -156,6 +196,11 @@ struct SetEditorView: View {
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
       draft.apply(to: newSet)
       modelContext.insert(newSet)
+      if keepsLookupPhoto, !photoLookup.candidates.isEmpty, let photoData = photoLookup.photoData {
+        let photo = SetPhoto(imageData: photoData, caption: "Pieces photo")
+        modelContext.insert(photo)
+        photo.legoSet = newSet
+      }
       added = newSet
     case .edit(let set):
       draft.apply(to: set, changedFrom: original)
@@ -172,6 +217,45 @@ struct SetEditorView: View {
     }
     if let added { onAdd(added) }
     dismiss()
+  }
+
+  private func lookUp(photo data: Data) {
+    let owned = Set(allSets.map(\.setNumber).filter { !$0.isEmpty })
+    lookupTask?.cancel()
+    lookupTask = Task {
+      await photoLookup.look(at: data, services: currentServices, ownedSetNumbers: owned)
+    }
+  }
+
+  private func pick(_ candidate: SetCandidate) {
+    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices)
+    catalogMessage = nil
+  }
+
+  /// Fills the name, theme and pieces from the catalog for the typed number.
+  private func fillFromCatalog() {
+    let number = draft.cleaned.setNumber
+    guard !number.isEmpty else { return }
+    focusedField = nil
+    isFillingFromCatalog = true
+    catalogMessage = nil
+    catalogNeedsKey = false
+    Task {
+      defer { isFillingFromCatalog = false }
+      do {
+        let found = try await currentServices.catalog.set(number: number)
+        let filled = SetDetailsDraft(found, existingThemes: themeChoices)
+        draft.name = filled.name
+        draft.theme = filled.theme
+        draft.pieceCount = filled.pieceCount ?? draft.pieceCount
+        catalogMessage = "Filled in from Rebrickable."
+      } catch ServiceError.notConfigured {
+        catalogNeedsKey = true
+        catalogMessage = "Looking up a set needs your Rebrickable key."
+      } catch {
+        catalogMessage = PhotoSetLookup.describe(error)
+      }
+    }
   }
 }
 

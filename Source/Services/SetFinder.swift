@@ -1,0 +1,124 @@
+import Foundation
+
+/// A set a photo may have come from, with why it was picked.
+struct SetCandidate: Identifiable, Hashable, Sendable {
+  var set: CatalogSet
+  /// Names of the photographed pieces this set contains.
+  var matchedPieces: [String]
+  /// The recognizer named this set itself, as for a photo of a whole build.
+  var matchedWholeSet: Bool
+  /// Already in the collection.
+  var isOwned: Bool
+  var score: Double
+
+  var id: String { set.setNumber }
+}
+
+/// Turns what a photo shows into a ranked list of sets it could be from:
+/// sets the recognizer names directly come first, then sets that contain the
+/// most of the photographed pieces. Rare pieces count for more than common
+/// ones, since a printed tile narrows things down far more than a 2x4 brick.
+/// Works over the service protocols, so it is tested with fakes.
+struct SetFinder: Sendable {
+  var catalog: any SetCatalog
+  /// How many recognized pieces to look up. Each costs catalog requests.
+  var maximumPieces = 3
+  /// Pieces the recognizer is less sure of than this are skipped.
+  var minimumConfidence = 0.25
+  var maximumCandidates = 30
+
+  /// What the photo was found to show, and the sets it could be from.
+  struct Result: Sendable {
+    var recognized: [RecognizedItem]
+    var candidates: [SetCandidate]
+    /// The catalog isn't set up (no key), so pieces couldn't be looked up.
+    var needsCatalog = false
+  }
+
+  func candidates(for recognized: [RecognizedItem], ownedSetNumbers: Set<String>) async throws -> Result {
+    let wholeSets = recognized.filter { $0.kind == .set && $0.confidence >= minimumConfidence }
+    let pieces = Array(recognized.filter { $0.kind == .part && $0.confidence >= minimumConfidence }.prefix(maximumPieces))
+
+    var needsCatalog = false
+    var namedSets: [(item: RecognizedItem, set: CatalogSet)] = []
+    for item in wholeSets.prefix(3) {
+      do {
+        namedSets.append((item, try await catalog.set(number: item.itemID)))
+      } catch let error as ServiceError where error == .notFound || error.isNotConfigured {
+        // The catalog doesn't know it (or isn't set up); still offer what the recognizer said.
+        needsCatalog = needsCatalog || error.isNotConfigured
+        namedSets.append((item, CatalogSet(setNumber: item.itemID, name: item.name, theme: "", imageURL: item.imageURL)))
+      }
+    }
+
+    var setsByPiece: [(item: RecognizedItem, sets: [CatalogSet])] = []
+    for piece in pieces where !needsCatalog {
+      do {
+        setsByPiece.append((piece, try await catalog.sets(containingPart: piece.itemID)))
+      } catch ServiceError.notFound {
+        continue
+      } catch let error as ServiceError where error.isNotConfigured {
+        needsCatalog = true
+      }
+    }
+
+    let candidates = Self.rank(
+      namedSets: namedSets,
+      setsByPiece: setsByPiece,
+      ownedSetNumbers: ownedSetNumbers,
+      limit: maximumCandidates
+    )
+    return Result(recognized: recognized, candidates: candidates, needsCatalog: needsCatalog)
+  }
+
+  /// Pure ranking, split out for tests.
+  static func rank(
+    namedSets: [(item: RecognizedItem, set: CatalogSet)],
+    setsByPiece: [(item: RecognizedItem, sets: [CatalogSet])],
+    ownedSetNumbers: Set<String>,
+    limit: Int
+  ) -> [SetCandidate] {
+    let owned = Set(ownedSetNumbers.map(OwnedSetMatcher.normalized))
+    var byKey: [String: SetCandidate] = [:]
+    var order: [String] = []
+
+    func add(_ set: CatalogSet, score: Double, piece: String?, whole: Bool) {
+      let key = OwnedSetMatcher.normalized(set.setNumber)
+      if byKey[key] == nil {
+        byKey[key] = SetCandidate(set: set, matchedPieces: [], matchedWholeSet: false, isOwned: owned.contains(key), score: 0)
+        order.append(key)
+      }
+      byKey[key]?.score += score
+      if whole { byKey[key]?.matchedWholeSet = true }
+      if let piece, byKey[key]?.matchedPieces.contains(piece) == false {
+        byKey[key]?.matchedPieces.append(piece)
+      }
+    }
+
+    for (item, set) in namedSets {
+      // A set named outright beats any mix of pieces.
+      add(set, score: 10 + item.confidence, piece: nil, whole: true)
+    }
+    for (item, sets) in setsByPiece {
+      let weight = item.confidence * specificity(setCount: sets.count)
+      for set in sets {
+        add(set, score: weight, piece: item.name, whole: false)
+      }
+    }
+
+    return order.compactMap { byKey[$0] }
+      .sorted { lhs, rhs in
+        if lhs.score != rhs.score { return lhs.score > rhs.score }
+        if lhs.matchedPieces.count != rhs.matchedPieces.count { return lhs.matchedPieces.count > rhs.matchedPieces.count }
+        return lhs.set.name.localizedStandardCompare(rhs.set.name) == .orderedAscending
+      }
+      .prefix(limit)
+      .map { $0 }
+  }
+
+  /// 1 for a piece found in a single set, falling slowly for pieces found in many.
+  static func specificity(setCount: Int) -> Double {
+    guard setCount > 0 else { return 0 }
+    return 1 / log2(Double(setCount) + 1)
+  }
+}

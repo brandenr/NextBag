@@ -11,6 +11,7 @@ struct ContentView: View {
   @State private var isAddingSet = false
   /// The set whose details sheet is open from the list.
   @State private var editingSet: LegoSet?
+  @State private var isShowingSettings = false
   /// Opens a just-added set after its brick lands; cancelled if the user
   /// picks or deletes something first.
   @State private var pendingSelection: Task<Void, Never>?
@@ -67,6 +68,9 @@ struct ContentView: View {
     }
     .sheet(item: $editingSet) { set in
       SetEditorView(mode: .edit(set))
+    }
+    .sheet(isPresented: $isShowingSettings) {
+      SettingsView()
     }
   }
 
@@ -172,6 +176,9 @@ struct ContentView: View {
       }
       ToolbarItem(placement: .primaryAction) {
         Button("Add Set", systemImage: "plus") { isAddingSet = true }
+      }
+      ToolbarItem {
+        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
       }
     }
   }
