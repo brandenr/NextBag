@@ -224,9 +224,8 @@ struct BricksetKeyForm: View {
   }
 }
 
-#Preview {
+#Preview(traits: .sampleData) {
   SettingsView()
     .environment(ServiceSettings())
     .environment(CatalogPictureBackfill())
-    .modelContainer(PreviewSampleData.container())
 }

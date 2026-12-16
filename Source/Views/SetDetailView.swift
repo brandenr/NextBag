@@ -329,13 +329,12 @@ struct SetDetailView: View {
   }
 }
 
-#Preview {
-  let container = PreviewSampleData.container()
+#Preview(traits: .sampleData) {
+  @Previewable @Query(sort: \LegoSet.name) var sets: [LegoSet]
   NavigationStack {
-    if let set = try? container.mainContext.fetch(FetchDescriptor<LegoSet>()).first {
+    if let set = sets.first {
       SetDetailView(set: set)
     }
   }
-  .modelContainer(container)
   .environment(PendingDeletes())
 }

@@ -499,25 +499,21 @@ private struct SetRow: View {
   }
 }
 
-#Preview("Standard") {
+#Preview("Standard", traits: .sampleData) {
   ContentView()
-    .modelContainer(PreviewSampleData.container())
 }
 
-#Preview("Duo tented") {
+#Preview("Duo tented", traits: .sampleData) {
   ContentView()
     .environment(\.duoPostureOverride, .tented)
-    .modelContainer(PreviewSampleData.container())
 }
 
-#Preview("Duo book") {
+#Preview("Duo book", traits: .sampleData) {
   ContentView()
     .environment(\.duoPostureOverride, .book(hinge: CGRect(x: 190, y: 0, width: 20, height: 2000)))
-    .modelContainer(PreviewSampleData.container())
 }
 
-#Preview("Duo tabletop") {
+#Preview("Duo tabletop", traits: .sampleData) {
   ContentView()
     .environment(\.duoPostureOverride, .tabletop(hinge: CGRect(x: 0, y: 380, width: 2000, height: 20)))
-    .modelContainer(PreviewSampleData.container())
 }

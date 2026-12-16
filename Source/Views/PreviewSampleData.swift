@@ -1,23 +1,30 @@
 import SwiftData
 import SwiftUI
 
-/// A few sample sets at different stages, one still built, in an in-memory store, for previews.
-@MainActor
-enum PreviewSampleData {
-  static func container() -> ModelContainer {
+/// One in-memory store of sample sets, shared by every preview that uses
+/// `.sampleData`: `#Preview(traits: .sampleData)`. A preview that needs a
+/// set reads one with `@Previewable @Query`.
+struct SampleData: PreviewModifier {
+  static func makeSharedContext() async throws -> ModelContainer {
+    try await MainActor.run { try makeContainer() }
+  }
+
+  func body(content: Content, context: ModelContainer) -> some View {
+    content.modelContainer(context)
+  }
+
+  @MainActor
+  private static func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema
-    let container: ModelContainer
-    do {
-      container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
-    } catch {
-      fatalError("Could not open the preview store: \(error)")
-    }
+    let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
     for set in sampleSets() {
       container.mainContext.insert(set)
     }
     return container
   }
 
+  /// A few sets at different stages, one still built.
+  @MainActor
   private static func sampleSets() -> [LegoSet] {
     [
       LegoSet(setNumber: "75192", name: "Millennium Falcon", theme: "Star Wars", pieceCount: 7541, buildProgress: 0.6),
@@ -29,4 +36,9 @@ enum PreviewSampleData {
       LegoSet(setNumber: "21324", name: "123 Sesame Street", theme: "Ideas", kind: .built),
     ]
   }
+}
+
+extension PreviewTrait where T == Preview.ViewTraits {
+  /// The shared sample store; see `SampleData`.
+  @MainActor static var sampleData: Self { .modifier(SampleData()) }
 }

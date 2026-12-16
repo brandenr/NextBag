@@ -292,8 +292,7 @@ private struct PreviewRow: View {
   }
 }
 
-#Preview {
+#Preview(traits: .sampleData) {
   ImportSetsView()
     .environment(ServiceSettings())
-    .modelContainer(PreviewSampleData.container())
 }

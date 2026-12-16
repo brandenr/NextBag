@@ -420,15 +420,13 @@ private struct SavedSetState {
   }
 }
 
-#Preview("Add") {
+#Preview("Add", traits: .sampleData) {
   SetEditorView(mode: .add)
-    .modelContainer(PreviewSampleData.container())
 }
 
-#Preview("Edit") {
-  let container = PreviewSampleData.container()
-  if let set = try? container.mainContext.fetch(FetchDescriptor<LegoSet>()).first {
+#Preview("Edit", traits: .sampleData) {
+  @Previewable @Query(sort: \LegoSet.name) var sets: [LegoSet]
+  if let set = sets.first {
     SetEditorView(mode: .edit(set))
-      .modelContainer(container)
   }
 }

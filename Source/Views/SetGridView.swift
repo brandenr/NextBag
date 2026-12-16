@@ -79,12 +79,9 @@ private struct SetCard: View {
   }
 }
 
-#Preview {
-  let container = PreviewSampleData.container()
+#Preview(traits: .sampleData) {
+  @Previewable @Query(sort: \LegoSet.name) var sets: [LegoSet]
   NavigationStack {
-    if let sets = try? container.mainContext.fetch(FetchDescriptor<LegoSet>()) {
-      SetGridView(sets: sets) { _ in }
-    }
+    SetGridView(sets: sets) { _ in }
   }
-  .modelContainer(container)
 }
