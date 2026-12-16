@@ -79,7 +79,9 @@ private actor ConcurrencyGauge {
 /// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
 /// state is only ever touched from there.
 private final nonisolated class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
-  var setNumber: String
+  // Unsafe so a fake source can renumber it mid-download; it would
+  // otherwise take the protocol's main-actor isolation.
+  nonisolated(unsafe) var setNumber: String
   var hasPicture: Bool
   var isGone = false
   private(set) var attached: Data?
