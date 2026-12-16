@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 // Pure rules for the shake-to-spill bricks, kept apart from SpriteKit and
 // Core Motion so they can be tested on every platform. Screen vectors use
@@ -55,8 +56,9 @@ enum SpillGravity {
     min(1, hypot(vector.dx, vector.dy))
   }
 
-  /// Sliding friction. Lying flat it stands in for the table under the
-  /// phone, so bricks skid to a stop; held upright they only meet air.
+  /// Sliding friction, as a rate per second (applied by `damped`). Lying
+  /// flat it stands in for the table under the phone, so bricks skid to a
+  /// stop; held upright they only meet air.
   static func linearDamping(tilt: CGFloat) -> CGFloat {
     let clamped = min(1, max(0, tilt))
     return SpillTuning.flatDamping * (1 - clamped) + SpillTuning.uprightDamping * clamped
@@ -86,6 +88,28 @@ enum SpillGravity {
     }
   }
 
+  /// A velocity after `step` seconds of drag at `rate` per second. Applied
+  /// by hand because SpriteKit's own `linearDamping` only goes up to 1,
+  /// too little to stop a brick skidding across glass.
+  static func damped(_ velocity: CGVector, rate: CGFloat, step: Double) -> CGVector {
+    let factor = CGFloat(exp(-Double(max(0, rate)) * max(0, step)))
+    return CGVector(dx: velocity.dx * factor, dy: velocity.dy * factor)
+  }
+
+  /// The speed a dragged brick leaves the finger with: the finger's own
+  /// speed over its last moves. Zero once it had stopped before lifting,
+  /// so a brick set down gently stays put.
+  static func releaseVelocity(samples: [PointerSample], releasedAt time: Double, window: Double = SpillTuning.flickWindow) -> CGVector {
+    guard let last = samples.last, time - last.time <= window else { return .zero }
+    guard let first = samples.first(where: { last.time - $0.time <= window }) else { return .zero }
+    let elapsed = last.time - first.time
+    guard elapsed > 0.001 else { return .zero }
+    return CGVector(
+      dx: (last.point.x - first.point.x) / CGFloat(elapsed),
+      dy: (last.point.y - first.point.y) / CGFloat(elapsed)
+    )
+  }
+
   /// How many bricks one spill adds without going over the cap.
   static func bricksToAdd(current: Int, perSpill: Int = SpillTuning.bricksPerSpill, cap: Int = SpillTuning.maximumBricks) -> Int {
     max(0, min(perSpill, cap - current))
@@ -98,6 +122,12 @@ enum SpillGravity {
     let scale = limit / speed
     return CGVector(dx: velocity.dx * scale, dy: velocity.dy * scale)
   }
+}
+
+/// Where a finger or pointer was, and when (seconds).
+struct PointerSample: Equatable, Sendable {
+  var point: CGPoint
+  var time: Double
 }
 
 /// How gravity pulls on spilled bricks, and which walls hold them in.
@@ -201,8 +231,11 @@ enum SpillTuning {
   static let idleClearDelay: Double = 20
   /// Below this tilt, bricks pour in from the top.
   static let minimumSpawnTilt: CGFloat = 0.3
+  /// Drag per second lying flat and held upright (see `SpillGravity.damped`).
   static let flatDamping: CGFloat = 1.6
   static let uprightDamping: CGFloat = 0.15
+  /// Seconds of finger movement that set a flick's speed.
+  static let flickWindow: Double = 0.1
   /// SpriteKit's scale: 150 points to a meter, so 1 g is 9.8 m/s².
   static let pointsPerMeter: CGFloat = 150
   static let standardGravity: CGFloat = 9.8

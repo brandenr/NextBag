@@ -77,6 +77,14 @@ final class BrickSpillScene: SKScene {
     /// The brick being dragged, or `nil` when the finger pushes instead.
     var brick: SpillBrickNode?
     var finger: SKNode?
+    /// Recent positions, for the speed of a flick.
+    var samples: [PointerSample] = []
+
+    mutating func record(_ point: CGPoint, at time: Double) {
+      target = point
+      samples.append(PointerSample(point: point, time: time))
+      samples.removeAll { time - $0.time > SpillTuning.flickWindow * 2 }
+    }
   }
 
   private struct TextureKey: Hashable {
@@ -239,7 +247,8 @@ final class BrickSpillScene: SKScene {
         let gravity = field.gravity(at: brick.position)
         body.velocity.dx += gravity.dx * acceleration * step
         body.velocity.dy += gravity.dy * acceleration * step
-        body.linearDamping = SpillGravity.linearDamping(tilt: SpillGravity.tilt(gravity))
+        let drag = SpillGravity.linearDamping(tilt: SpillGravity.tilt(gravity))
+        body.velocity = SpillGravity.damped(body.velocity, rate: drag, step: step)
       }
       body.velocity = SpillGravity.clamped(body.velocity, to: SpillTuning.maximumSpeed)
       brick.lastVelocity = body.velocity
@@ -314,6 +323,9 @@ final class BrickSpillScene: SKScene {
     body.friction = 0.5
     body.restitution = 0.25
     body.angularDamping = 0.8
+    // Drag is applied each frame in `moveBricks`, which can go past
+    // SpriteKit's 0...1 range.
+    body.linearDamping = 0
     body.velocity = velocity
     body.angularVelocity = .random(in: -4...4)
     brick.physicsBody = body
@@ -394,12 +406,12 @@ final class BrickSpillScene: SKScene {
   // MARK: Pointers
 
   /// A touch or click began. Grabs the brick under it, else pushes.
-  func pointerBegan(_ id: AnyHashable, at point: CGPoint) {
+  func pointerBegan(_ id: AnyHashable, at point: CGPoint, time: Double) {
     lastInteraction = nil
     let isHeld = { (brick: SpillBrickNode) in self.pointers.values.contains { $0.brick === brick } }
     if let brick = nearestBrick(to: point), !isHeld(brick) {
       brick.zPosition = 1
-      pointers[id] = Pointer(target: point, brick: brick, finger: nil)
+      pointers[id] = Pointer(target: point, brick: brick, finger: nil, samples: [PointerSample(point: point, time: time)])
     } else {
       let finger = SKNode()
       finger.position = point
@@ -414,28 +426,35 @@ final class BrickSpillScene: SKScene {
       body.linearDamping = 0
       finger.physicsBody = body
       addChild(finger)
-      pointers[id] = Pointer(target: point, brick: nil, finger: finger)
+      pointers[id] = Pointer(target: point, brick: nil, finger: finger, samples: [PointerSample(point: point, time: time)])
     }
   }
 
-  func pointerMoved(_ id: AnyHashable, to point: CGPoint) {
+  func pointerMoved(_ id: AnyHashable, to point: CGPoint, time: Double) {
     lastInteraction = nil
-    pointers[id]?.target = point
+    pointers[id]?.record(point, at: time)
   }
 
-  /// A touch or click ended. A dragged brick keeps the speed it had, so a
-  /// quick swipe flicks it.
-  func pointerEnded(_ id: AnyHashable) {
+  /// A touch or click ended. A dragged brick leaves at the finger's speed
+  /// over its last moves, so a quick swipe flicks it.
+  func pointerEnded(_ id: AnyHashable, at point: CGPoint, time: Double) {
     lastInteraction = nil
-    guard let pointer = pointers.removeValue(forKey: id) else { return }
+    guard var pointer = pointers.removeValue(forKey: id) else { return }
     pointer.finger?.removeFromParent()
-    pointer.brick?.zPosition = 0
+    guard let brick = pointer.brick else { return }
+    brick.zPosition = 0
+    pointer.record(point, at: time)
+    if let body = brick.physicsBody {
+      let flick = SpillGravity.releaseVelocity(samples: pointer.samples, releasedAt: time)
+      body.velocity = SpillGravity.clamped(flick, to: SpillTuning.maximumSpeed)
+      brick.lastVelocity = body.velocity
+    }
   }
 
   private func steerPointers(step: TimeInterval) {
     for pointer in pointers.values {
       // Moving each body at the speed that reaches the finger this frame
-      // keeps collisions working and leaves a flick's speed on release.
+      // keeps collisions working. Release speed comes from the finger.
       if let brick = pointer.brick, let body = brick.physicsBody {
         body.velocity = SpillGravity.clamped(velocity(from: brick.position, to: pointer.target, step: step), to: SpillTuning.maximumSpeed)
         body.angularVelocity *= 0.9
@@ -472,31 +491,31 @@ final class BrickSpillScene: SKScene {
 
   #if os(iOS)
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    for touch in touches { pointerBegan(ObjectIdentifier(touch), at: touch.location(in: self)) }
+    for touch in touches { pointerBegan(ObjectIdentifier(touch), at: touch.location(in: self), time: touch.timestamp) }
   }
 
   override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-    for touch in touches { pointerMoved(ObjectIdentifier(touch), to: touch.location(in: self)) }
+    for touch in touches { pointerMoved(ObjectIdentifier(touch), to: touch.location(in: self), time: touch.timestamp) }
   }
 
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-    for touch in touches { pointerEnded(ObjectIdentifier(touch)) }
+    for touch in touches { pointerEnded(ObjectIdentifier(touch), at: touch.location(in: self), time: touch.timestamp) }
   }
 
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-    for touch in touches { pointerEnded(ObjectIdentifier(touch)) }
+    for touch in touches { pointerEnded(ObjectIdentifier(touch), at: touch.location(in: self), time: touch.timestamp) }
   }
   #elseif os(macOS)
   override func mouseDown(with event: NSEvent) {
-    pointerBegan(Self.mousePointer, at: event.location(in: self))
+    pointerBegan(Self.mousePointer, at: event.location(in: self), time: event.timestamp)
   }
 
   override func mouseDragged(with event: NSEvent) {
-    pointerMoved(Self.mousePointer, to: event.location(in: self))
+    pointerMoved(Self.mousePointer, to: event.location(in: self), time: event.timestamp)
   }
 
   override func mouseUp(with event: NSEvent) {
-    pointerEnded(Self.mousePointer)
+    pointerEnded(Self.mousePointer, at: event.location(in: self), time: event.timestamp)
   }
   #endif
 }

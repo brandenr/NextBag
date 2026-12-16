@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import NextBag
 
@@ -73,6 +74,49 @@ struct SpillGravityTests {
     #expect(SpillGravity.bricksToAdd(current: 50, perSpill: 14, cap: 60) == 10)
     #expect(SpillGravity.bricksToAdd(current: 60, perSpill: 14, cap: 60) == 0)
     #expect(SpillGravity.bricksToAdd(current: 75, perSpill: 14, cap: 60) == 0)
+  }
+
+  @Test func dragSlowsBricksOverTime() {
+    let start = CGVector(dx: 300, dy: -400)
+    let oneSecond = SpillGravity.damped(start, rate: 1.6, step: 1)
+    #expect(abs(hypot(oneSecond.dx, oneSecond.dy) - 500 * exp(-1.6)) < 0.001)
+    #expect(SpillGravity.damped(start, rate: 0, step: 1) == start)
+    // Sixty small steps slow it as much as one long one.
+    var stepped = start
+    for _ in 0..<60 { stepped = SpillGravity.damped(stepped, rate: 1.6, step: 1.0 / 60) }
+    #expect(abs(stepped.dx - oneSecond.dx) < 0.001)
+  }
+
+  @Test func flickLeavesAtTheFingersSpeed() {
+    let samples = [
+      PointerSample(point: CGPoint(x: 0, y: 0), time: 10.00),
+      PointerSample(point: CGPoint(x: 20, y: 10), time: 10.02),
+      PointerSample(point: CGPoint(x: 80, y: 40), time: 10.08),
+    ]
+    let velocity = SpillGravity.releaseVelocity(samples: samples, releasedAt: 10.08)
+    #expect(abs(velocity.dx - 1000) < 0.01)
+    #expect(abs(velocity.dy - 500) < 0.01)
+  }
+
+  @Test func flickIgnoresOldMoves() {
+    let samples = [
+      PointerSample(point: CGPoint(x: -500, y: 0), time: 9.0),
+      PointerSample(point: CGPoint(x: 0, y: 0), time: 10.0),
+      PointerSample(point: CGPoint(x: 10, y: 0), time: 10.05),
+    ]
+    let velocity = SpillGravity.releaseVelocity(samples: samples, releasedAt: 10.05)
+    #expect(abs(velocity.dx - 200) < 0.01)
+  }
+
+  @Test func brickSetDownGentlyStays() {
+    let samples = [
+      PointerSample(point: CGPoint(x: 0, y: 0), time: 10.0),
+      PointerSample(point: CGPoint(x: 100, y: 0), time: 10.05),
+    ]
+    // The finger rested half a second before lifting.
+    #expect(SpillGravity.releaseVelocity(samples: samples, releasedAt: 10.55) == .zero)
+    #expect(SpillGravity.releaseVelocity(samples: [samples[0]], releasedAt: 10.0) == .zero)
+    #expect(SpillGravity.releaseVelocity(samples: [], releasedAt: 10.0) == .zero)
   }
 
   @Test func flicksAreSpeedLimited() {
