@@ -1,0 +1,85 @@
+import Foundation
+
+/// The details a person can edit on a set, so add and edit share one form.
+protocol SetDetailsEditable: AnyObject {
+  var setNumber: String { get set }
+  var name: String { get set }
+  var theme: String { get set }
+  var pieceCount: Int? { get set }
+}
+
+extension LegoSet: SetDetailsEditable {}
+
+/// An edit to a set's details that isn't saved yet. Cancelling the form
+/// throws it away; saving cleans it up and writes it to the set.
+struct SetDetailsDraft: Equatable, Sendable {
+  var name = ""
+  var setNumber = ""
+  var theme = ""
+  var pieceCount: Int?
+
+  init(name: String = "", setNumber: String = "", theme: String = "", pieceCount: Int? = nil) {
+    self.name = name
+    self.setNumber = setNumber
+    self.theme = theme
+    self.pieceCount = pieceCount
+  }
+
+  init(_ set: some SetDetailsEditable) {
+    self.init(name: set.name, setNumber: set.setNumber, theme: set.theme, pieceCount: set.pieceCount)
+  }
+
+  /// The draft as it will be saved: text trimmed, catalog variant suffix
+  /// dropped from the set number, and an impossible piece count cleared.
+  var cleaned: SetDetailsDraft {
+    SetDetailsDraft(
+      name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+      setNumber: Self.cleanedSetNumber(setNumber),
+      theme: theme.trimmingCharacters(in: .whitespacesAndNewlines),
+      pieceCount: pieceCount.flatMap { $0 > 0 ? $0 : nil }
+    )
+  }
+
+  /// A set needs a name; everything else can be filled in later.
+  var canSave: Bool { !cleaned.name.isEmpty }
+
+  /// Whether saving would change the set.
+  func changes(_ set: some SetDetailsEditable) -> Bool {
+    cleaned != SetDetailsDraft(set)
+  }
+
+  /// Writes the cleaned draft to the set.
+  func apply(to set: some SetDetailsEditable) {
+    let cleaned = cleaned
+    set.name = cleaned.name
+    set.setNumber = cleaned.setNumber
+    set.theme = cleaned.theme
+    set.pieceCount = cleaned.pieceCount
+  }
+
+  /// Set numbers are stored as LEGO prints them on the box ("75316"), so a
+  /// catalog's variant suffix ("75316-1") is dropped. Text that isn't a set
+  /// number, such as "Mixels", is kept as typed.
+  static func cleanedSetNumber(_ raw: String) -> String {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let dash = trimmed.lastIndex(of: "-"), dash != trimmed.startIndex else { return trimmed }
+    let base = trimmed[..<dash]
+    let suffix = trimmed[trimmed.index(after: dash)...]
+    guard !suffix.isEmpty, suffix.allSatisfy(\.isASCIINumber), base.allSatisfy(\.isASCIINumber) else { return trimmed }
+    return String(base)
+  }
+
+  /// Themes already in use, in name order and without repeats, for picking
+  /// one instead of retyping it (and getting a second spelling).
+  static func themeChoices(from themes: [String]) -> [String] {
+    var seen = Set<String>()
+    return themes
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+      .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+  }
+}
+
+private extension Character {
+  var isASCIINumber: Bool { isASCII && isNumber }
+}

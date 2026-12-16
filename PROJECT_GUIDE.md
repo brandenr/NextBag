@@ -30,8 +30,9 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
 | `Source/Models/OwnedSetSeed.swift` | Branden's owned-set list, imported on first launch |
+| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme and pieces; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | One-time seed import, and merging of sets two devices both seeded |
-| `Source/Views/` | Split-view list, set detail, add-set sheet, the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
+| `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
 | `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
@@ -87,6 +88,9 @@ features. In this repo that means:
   first sync; `SeedImporter.mergeSeededDuplicates` keeps the copy with the
   most progress (then photos, then oldest) and moves the rest onto it. Sets
   added by hand have no `seedKey` and are never merged.
+- A set's name, number, theme and pieces are added and edited through `SetEditorView` and
+  `SetDetailsDraft`, never with text fields bound straight to the model, so
+  Cancel works and every save is cleaned the same way.
 - Sorting and grouping rules live in `SetOrganizer` and are tested through
   `SetSortable`, never re-implemented in views.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete

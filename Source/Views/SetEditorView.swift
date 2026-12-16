@@ -1,0 +1,164 @@
+import SwiftData
+import SwiftUI
+
+/// One form for adding a set and for editing a set's details, so both stay
+/// in step as fields are added.
+struct SetEditorView: View {
+  enum Mode {
+    case add
+    case edit(LegoSet)
+  }
+
+  let mode: Mode
+  /// Called with a newly added set, after it is inserted.
+  var onAdd: (LegoSet) -> Void = { _ in }
+
+  @Environment(\.modelContext) private var modelContext
+  @Environment(\.dismiss) private var dismiss
+  @Query private var allSets: [LegoSet]
+  @State private var draft: SetDetailsDraft
+  @FocusState private var focusedField: Field?
+
+  private enum Field: Hashable { case name, setNumber, theme, pieces }
+
+  init(mode: Mode, onAdd: @escaping (LegoSet) -> Void = { _ in }) {
+    self.mode = mode
+    self.onAdd = onAdd
+    switch mode {
+    case .add: _draft = State(initialValue: SetDetailsDraft())
+    case .edit(let set): _draft = State(initialValue: SetDetailsDraft(set))
+    }
+  }
+
+  private var isAdding: Bool {
+    if case .add = mode { return true }
+    return false
+  }
+
+  private var themeChoices: [String] {
+    SetDetailsDraft.themeChoices(from: allSets.map(\.theme))
+  }
+
+  private var canSave: Bool {
+    switch mode {
+    case .add: draft.canSave
+    case .edit(let set): draft.canSave && draft.changes(set)
+    }
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          LabeledContent("Name") {
+            TextField("Name", text: $draft.name, prompt: Text("Required"))
+              .labelsHidden()
+              .focused($focusedField, equals: .name)
+              .submitLabel(.next)
+              .onSubmit { focusedField = .setNumber }
+          }
+          LabeledContent("Set number") {
+            TextField("Set number", text: $draft.setNumber, prompt: Text("e.g. 75316"))
+              .labelsHidden()
+              .focused($focusedField, equals: .setNumber)
+              .autocorrectionDisabled()
+              #if os(iOS)
+              .keyboardType(.numbersAndPunctuation)
+              .textInputAutocapitalization(.never)
+              #endif
+              .submitLabel(.next)
+              .onSubmit { focusedField = .theme }
+          }
+          LabeledContent("Theme") {
+            HStack(spacing: 8) {
+              TextField("Theme", text: $draft.theme, prompt: Text("e.g. Star Wars"))
+                .labelsHidden()
+                .focused($focusedField, equals: .theme)
+                .submitLabel(.next)
+                .onSubmit { focusedField = .pieces }
+              if !themeChoices.isEmpty {
+                Menu {
+                  Picker("Theme", selection: $draft.theme) {
+                    ForEach(themeChoices, id: \.self) { Text($0).tag($0) }
+                  }
+                  .pickerStyle(.inline)
+                } label: {
+                  Label("Pick a theme", systemImage: "chevron.up.chevron.down")
+                    .labelStyle(.iconOnly)
+                }
+                .menuIndicator(.hidden)
+                .fixedSize()
+              }
+            }
+          }
+          LabeledContent("Pieces") {
+            TextField("Pieces", value: $draft.pieceCount, format: .number, prompt: Text("Optional"))
+              .labelsHidden()
+              .focused($focusedField, equals: .pieces)
+              #if os(iOS)
+              .keyboardType(.numberPad)
+              #endif
+          }
+        } footer: {
+          if !draft.cleaned.theme.isEmpty {
+            // Shows the brick color the theme gets across the app.
+            HStack(spacing: 8) {
+              Text("Theme brick")
+              BrickTag(theme: draft.cleaned.theme)
+            }
+            .padding(.top, 4)
+          }
+        }
+        .multilineTextAlignment(.trailing)
+      }
+      .formStyle(.grouped)
+      .scrollContentBackground(.hidden)
+      .background(BrickPalette.baseplate)
+      .navigationTitle(isAdding ? "Add Set" : "Edit Set")
+      #if os(iOS)
+      .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") { dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(isAdding ? "Add" : "Save", action: save)
+            .disabled(!canSave)
+        }
+      }
+      .onAppear {
+        if isAdding { focusedField = .name }
+      }
+    }
+    #if os(macOS)
+    .frame(minWidth: 420, minHeight: 300)
+    #endif
+  }
+
+  private func save() {
+    switch mode {
+    case .add:
+      let newSet = LegoSet(setNumber: "", name: "", theme: "")
+      draft.apply(to: newSet)
+      modelContext.insert(newSet)
+      onAdd(newSet)
+    case .edit(let set):
+      draft.apply(to: set)
+    }
+    dismiss()
+  }
+}
+
+#Preview("Add") {
+  SetEditorView(mode: .add)
+    .modelContainer(PreviewSampleData.container())
+}
+
+#Preview("Edit") {
+  let container = PreviewSampleData.container()
+  if let set = try? container.mainContext.fetch(FetchDescriptor<LegoSet>()).first {
+    SetEditorView(mode: .edit(set))
+      .modelContainer(container)
+  }
+}

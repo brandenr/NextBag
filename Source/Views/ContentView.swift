@@ -9,6 +9,8 @@ struct ContentView: View {
   @State private var selection: LegoSet?
   @State private var searchText = ""
   @State private var isAddingSet = false
+  /// The set whose details sheet is open from the list.
+  @State private var editingSet: LegoSet?
   /// Opens a just-added set after its brick lands; cancelled if the user
   /// picks or deletes something first.
   @State private var pendingSelection: Task<Void, Never>?
@@ -61,7 +63,10 @@ struct ContentView: View {
       }
     }
     .sheet(isPresented: $isAddingSet) {
-      AddSetView { newSet in select(added: newSet) }
+      SetEditorView(mode: .add) { newSet in select(added: newSet) }
+    }
+    .sheet(item: $editingSet) { set in
+      SetEditorView(mode: .edit(set))
     }
   }
 
@@ -117,7 +122,12 @@ struct ContentView: View {
               .simultaneousGesture(TapGesture().onEnded { if selectsOnTap { selection = set } })
               .listRowBackground(BrickPalette.tile)
               .contextMenu {
+                Button("Edit Details", systemImage: "pencil") { editingSet = set }
                 Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+              }
+              .swipeActions(edge: .leading) {
+                Button("Edit", systemImage: "pencil") { editingSet = set }
+                  .tint(BrickColor.blue.fill)
               }
           }
           .onDelete { offsets in
@@ -188,6 +198,7 @@ struct ContentView: View {
 
   private func delete(_ set: LegoSet) {
     pendingSelection?.cancel()
+    if editingSet == set { editingSet = nil }
     if selection == set { selection = nil }
     modelContext.delete(set)
   }

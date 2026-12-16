@@ -10,6 +10,7 @@ struct SetDetailView: View {
   @State private var isLoadingPhotos = false
   /// Counts saves, so each one sets off a brick burst.
   @State private var photoSaves = 0
+  @State private var isEditingDetails = false
 
   private var sortedPhotos: [SetPhoto] { self.set.sortedPhotos }
 
@@ -21,11 +22,32 @@ struct SetDetailView: View {
           .listRowBackground(Color.clear)
       }
 
-      Section("Set") {
-        TextField("Name", text: $set.name)
-        TextField("Set number", text: $set.setNumber)
-        TextField("Theme", text: $set.theme)
-        TextField("Pieces", value: $set.pieceCount, format: .number)
+      Section {
+        LabeledContent("Name", value: set.name)
+        LabeledContent("Set number") {
+          if set.setNumber.isEmpty {
+            Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
+          } else {
+            Text(set.setNumber).monospacedDigit()
+          }
+        }
+        LabeledContent("Theme") {
+          if set.theme.isEmpty {
+            Text("None").foregroundStyle(BrickPalette.inkSecondary)
+          } else {
+            BrickTag(theme: set.theme)
+          }
+        }
+        LabeledContent("Pieces") {
+          if let pieceCount = set.pieceCount {
+            Text(pieceCount, format: .number).monospacedDigit()
+          } else {
+            Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
+          }
+        }
+        Button("Edit Details", systemImage: "pencil") { isEditingDetails = true }
+      } header: {
+        Text("Set")
       }
 
       Section("Notes") {
@@ -79,7 +101,15 @@ struct SetDetailView: View {
       guard !items.isEmpty else { return }
       Task { await addPhotos(items) }
     }
-    .onDisappear(perform: trimText)
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button("Edit") { isEditingDetails = true }
+      }
+    }
+    .sheet(isPresented: $isEditingDetails) {
+      SetEditorView(mode: .edit(set))
+    }
+    .onDisappear(perform: trimNotes)
   }
 
   private func addPhotos(_ items: [PhotosPickerItem]) async {
@@ -109,11 +139,11 @@ struct SetDetailView: View {
     }
   }
 
-  private func trimText() {
-    set.name = set.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    set.setNumber = set.setNumber.trimmingCharacters(in: .whitespacesAndNewlines)
-    set.theme = set.theme.trimmingCharacters(in: .whitespacesAndNewlines)
-    set.notes = set.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+  private func trimNotes() {
+    // The set may have been deleted while it was on screen.
+    guard !set.isDeleted else { return }
+    let trimmed = set.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed != set.notes { set.notes = trimmed }
   }
 }
 
