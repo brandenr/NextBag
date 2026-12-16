@@ -173,21 +173,19 @@ struct BrickProgressBar: View {
     return layout {
       HStack(spacing: 3) {
         ForEach(0..<slots, id: \.self) { index in
+          // Every slot always holds its brick, drawn after (so in front of)
+          // the socket; placing or removing one only animates its offset
+          // and opacity. Inserting and removing the brick view instead left
+          // some bricks popping in unanimated while others dropped later.
           ZStack {
             RoundedRectangle(cornerRadius: 4)
               .fill(BrickPalette.socket)
               .padding(.top, BrickMetrics.studHeight)
-              .zIndex(0)
-            if index < placed {
-              // Above the socket the whole time, also while a removed brick
-              // lifts out; without it the lifting brick slips behind.
-              BrickSurface(color: color, studCount: 1, cornerRadius: 4)
-                .transition(.brickDrop(reduceMotion: reduceMotion))
-                .zIndex(1)
-            }
+            BrickSurface(color: color, studCount: 1, cornerRadius: 4)
+              .modifier(BrickSlotEffect(isPlaced: index < placed, reduceMotion: reduceMotion))
+              .animation(reduceMotion ? BrickMotion.fade : BrickMotion.fill(index: index), value: index < placed)
           }
           .frame(height: 28)
-          .animation(reduceMotion ? BrickMotion.fade : BrickMotion.fill(index: index), value: placed)
         }
       }
       if showsPercent {
@@ -211,6 +209,20 @@ struct BrickProgressBar: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Rebuild progress")
     .accessibilityValue("\(BrickProgressMath.percent(progress)) percent")
+  }
+}
+
+/// A progress-bar brick in its slot: in place when placed, otherwise lifted
+/// above the socket and faded out, ready to drop in.
+private struct BrickSlotEffect: ViewModifier {
+  var isPlaced: Bool
+  var reduceMotion: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .offset(y: isPlaced || reduceMotion ? 0 : -28)
+      .opacity(isPlaced ? 1 : 0)
+      .accessibilityHidden(true)
   }
 }
 
