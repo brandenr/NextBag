@@ -71,6 +71,15 @@ struct SetDetailsDraft: Equatable, Sendable {
     if before?.theme != cleaned.theme { set.theme = cleaned.theme }
     if before?.pieceCount != cleaned.pieceCount { set.pieceCount = cleaned.pieceCount }
   }
+  /// Writes these values back exactly as they are, without cleaning. Used
+  /// to put a set back the way it was when saving it fails.
+  func restore(_ set: some SetDetailsEditable) {
+    set.name = name
+    set.setNumber = setNumber
+    set.theme = theme
+    set.pieceCount = pieceCount
+  }
+
 
   /// Set numbers are stored as LEGO prints them on the box ("75316"), so a
   /// catalog's variant suffix ("75316-1") is dropped. Text that isn't a set
