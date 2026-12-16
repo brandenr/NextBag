@@ -88,7 +88,7 @@ struct SearchTests {
 }
 
 /// Set from an observation callback, which may run on any thread.
-private final class Flag: @unchecked Sendable {
+private final nonisolated class Flag: @unchecked Sendable {
   var isSet = false
 }
 
