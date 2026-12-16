@@ -6,6 +6,8 @@ private struct FakeCatalog: SetCatalog {
   var sets: [String: CatalogSet] = [:]
   var setsByPart: [String: [CatalogSet]] = [:]
   var notConfigured = false
+  /// Parts whose lookup fails as if Rebrickable stayed rate-limited.
+  var failingParts: Set<String> = []
 
   func set(number: String) async throws -> CatalogSet {
     if notConfigured { throw ServiceError.notConfigured(feature: "Set catalog") }
@@ -17,6 +19,7 @@ private struct FakeCatalog: SetCatalog {
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     if notConfigured { throw ServiceError.notConfigured(feature: "Set catalog") }
+    if failingParts.contains(partNumber) { throw ServiceError.badResponse(statusCode: 429) }
     guard let sets = setsByPart[partNumber] else { throw ServiceError.notFound }
     return sets
   }
@@ -95,6 +98,20 @@ struct SetFinderTests {
       .candidates(for: [part("a", 0.9), named], ownedSetNumbers: [])
     #expect(result.needsCatalog)
     #expect(result.candidates.map(\.set.name) == ["Wolfpack Renegades"])
+  }
+
+  @Test func oneFailedPieceKeepsTheOthers() async throws {
+    let catalog = FakeCatalog(setsByPart: ["a": [catalogSet("1-1", "One")]], failingParts: ["b"])
+    let result = try await SetFinder(catalog: catalog)
+      .candidates(for: [part("b", 0.9), part("a", 0.8)], ownedSetNumbers: [])
+    #expect(result.candidates.map(\.set.setNumber) == ["1-1"])
+  }
+
+  @Test func failuresWithNothingFoundAreThrown() async {
+    let catalog = FakeCatalog(failingParts: ["a"])
+    await #expect(throws: ServiceError.badResponse(statusCode: 429)) {
+      try await SetFinder(catalog: catalog).candidates(for: [part("a", 0.9)], ownedSetNumbers: [])
+    }
   }
 
   @Test func rarePiecesCountForMore() {

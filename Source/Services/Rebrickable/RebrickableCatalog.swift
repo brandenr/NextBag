@@ -2,8 +2,10 @@ import Foundation
 
 /// Set details, parts lists and "which sets contain this part" from
 /// Rebrickable's API (v3), which needs a free API key from a Rebrickable
-/// account. An actor, so the theme cache is shared and requests go out one
-/// at a time within Rebrickable's rate limit.
+/// account. An actor, so the theme cache is shared safely. Calls can still
+/// interleave at each request, so callers that need to stay within
+/// Rebrickable's rate limit make their calls one after another (as
+/// `SetFinder` does); a 429 is retried a couple of times.
 actor RebrickableCatalog: SetCatalog {
   private let apiKey: String
   private let http: any HTTPClient

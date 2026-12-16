@@ -18,6 +18,8 @@ final class PhotoSetLookup {
   private(set) var message: String?
   /// The pieces were recognized but finding their sets needs a Rebrickable key.
   private(set) var needsCatalogKey = false
+  /// Counts lookups, so one that a newer lookup replaced stops writing.
+  @ObservationIgnored private var generation = 0
 
   /// The pieces shown as "spotted", most likely first.
   var spottedPieces: [RecognizedItem] {
@@ -36,22 +38,30 @@ final class PhotoSetLookup {
   func look(at imageData: Data, services: AppServices, ownedSetNumbers: Set<String>) async {
     reset()
     phase = .looking
-    defer { phase = .finished }
+    // A newer lookup (or a cancel) supersedes this one: once it has, this
+    // one stops writing, so it can't put back an old photo or message.
+    generation += 1
+    let lookup = generation
+    var isCurrent: Bool { lookup == self.generation && !Task.isCancelled }
+    defer { if lookup == self.generation { self.phase = .finished } }
 
     let prepared = await Self.prepare(imageData)
+    guard isCurrent else { return }
     photoData = prepared.stored
     guard let upload = prepared.upload else {
       message = "That photo couldn't be read. Try another one."
       return
     }
 
+    let found: [RecognizedItem]
     do {
-      recognized = try await services.partRecognizer.recognize(imageData: upload)
+      found = try await services.partRecognizer.recognize(imageData: upload)
     } catch {
-      message = Self.describe(error)
+      if isCurrent { message = Self.describe(error) }
       return
     }
-    guard !Task.isCancelled else { return }
+    guard isCurrent else { return }
+    recognized = found
     guard !recognized.isEmpty else {
       message = "Nothing was recognized. Try one piece at a time, close up, on a plain background."
       return
@@ -59,15 +69,16 @@ final class PhotoSetLookup {
 
     do {
       let result = try await SetFinder(catalog: services.catalog).candidates(for: recognized, ownedSetNumbers: ownedSetNumbers)
+      guard isCurrent else { return }
       candidates = result.candidates
       if result.needsCatalog {
         needsCatalogKey = true
-        message = "Add your Rebrickable key to see which sets these pieces come from."
+        message = "Add or check your Rebrickable key to see which sets these pieces come from."
       } else if candidates.isEmpty {
         message = "No sets turned up for these pieces. Printed pieces and stickers narrow it down best."
       }
     } catch {
-      message = Self.describe(error)
+      if isCurrent { message = Self.describe(error) }
     }
   }
 
@@ -87,7 +98,7 @@ final class PhotoSetLookup {
     }
     switch error as? ServiceError {
     case .notConfigured:
-      return "Add your Rebrickable key in Settings to look up sets."
+      return "Add or check your Rebrickable key in Settings to look up sets."
     case .badResponse(statusCode: 429):
       return "The lookup service is busy. Try again in a minute."
     case .notFound:

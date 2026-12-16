@@ -43,13 +43,23 @@ struct SetFinder: Sendable {
     let pieces = Array(recognized.filter { $0.kind == .part && $0.confidence >= minimumConfidence }.prefix(maximumPieces))
 
     var needsCatalog = false
+    // One failed request (rate limit, bad response) shouldn't throw away what
+    // the others found; it's thrown only when nothing turned up at all.
+    var firstFailure: (any Error)?
     var namedSets: [(item: RecognizedItem, set: CatalogSet)] = []
     for item in wholeSets.prefix(3) {
       do {
         namedSets.append((item, try await catalog.set(number: item.itemID)))
-      } catch let error as ServiceError where error == .notFound || error.isNotConfigured {
-        // The catalog doesn't know it (or isn't set up); still offer what the recognizer said.
-        needsCatalog = needsCatalog || error.isNotConfigured
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        // The catalog doesn't know it, isn't set up or didn't answer; still
+        // offer what the recognizer said.
+        if let error = error as? ServiceError, error.isNotConfigured {
+          needsCatalog = true
+        } else if (error as? ServiceError) != ServiceError.notFound {
+          firstFailure = firstFailure ?? error
+        }
         namedSets.append((item, CatalogSet(setNumber: item.itemID, name: item.name, theme: "", imageURL: item.imageURL)))
       }
     }
@@ -62,7 +72,14 @@ struct SetFinder: Sendable {
         continue
       } catch let error as ServiceError where error.isNotConfigured {
         needsCatalog = true
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        firstFailure = firstFailure ?? error
       }
+    }
+    if let firstFailure, namedSets.isEmpty, setsByPiece.isEmpty {
+      throw firstFailure
     }
 
     let candidates = Self.rank(

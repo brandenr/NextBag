@@ -204,6 +204,12 @@ struct SetEditorView: View {
       }
       added = newSet
     case .edit(let set):
+      // Deleted while the sheet was open (from the list, or on another
+      // device through sync): there's nothing left to write to.
+      guard !set.isDeleted, set.modelContext != nil else {
+        dismiss()
+        return
+      }
       edited = (set, SetDetailsDraft(set))
       draft.apply(to: set, changedFrom: original)
     }
@@ -239,7 +245,9 @@ struct SetEditorView: View {
 
   /// Fills the name, theme and pieces from the catalog for the typed number.
   private func fillFromCatalog() {
-    let number = draft.cleaned.setNumber
+    // Look up the number as typed, so a variant like "6000-2" isn't swapped
+    // for the "-1" set that cleaning the number down to "6000" would find.
+    let number = draft.setNumber.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !number.isEmpty else { return }
     focusedField = nil
     isFillingFromCatalog = true
@@ -251,7 +259,7 @@ struct SetEditorView: View {
         let found = try await currentServices.catalog.set(number: number)
         // The number may have changed (typed, or a photo match picked)
         // while the lookup ran; then these details belong to another set.
-        guard draft.cleaned.setNumber == number else { return }
+        guard draft.setNumber.trimmingCharacters(in: .whitespacesAndNewlines) == number else { return }
         let filled = SetDetailsDraft(found, existingThemes: themeChoices)
         draft.name = filled.name
         draft.theme = filled.theme
@@ -259,7 +267,10 @@ struct SetEditorView: View {
         catalogMessage = "Filled in from Rebrickable."
       } catch ServiceError.notConfigured {
         catalogNeedsKey = true
-        catalogMessage = "Looking up a set needs your Rebrickable key."
+        // A key that's there but refused (401/403) reads as not configured too.
+        catalogMessage = serviceSettings?.hasRebrickableKey == true
+          ? "Rebrickable didn't accept your key. Check it in Settings."
+          : "Looking up a set needs your Rebrickable key."
       } catch {
         catalogMessage = PhotoSetLookup.describe(error)
       }

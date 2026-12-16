@@ -34,15 +34,26 @@ struct KeychainStore: Sendable {
   }
 
   /// Saves the value, or removes it when empty. Returns whether it worked.
+  /// An existing item is updated in place, so a failed save leaves the old
+  /// value rather than none.
   @discardableResult
   func set(_ value: String, for account: String) -> Bool {
     let query = baseQuery(account)
-    SecItemDelete(query as CFDictionary)
-    guard !value.isEmpty else { return true }
-    var item = query
-    item[kSecValueData] = Data(value.utf8)
-    item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlock
-    let status = SecItemAdd(item as CFDictionary, nil)
+    guard !value.isEmpty else {
+      let status = SecItemDelete(query as CFDictionary)
+      if status != errSecSuccess, status != errSecItemNotFound {
+        Self.logger.error("Keychain delete failed: \(status, privacy: .public)")
+      }
+      return status == errSecSuccess || status == errSecItemNotFound
+    }
+    let attributes: [CFString: Any] = [
+      kSecValueData: Data(value.utf8),
+      kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlock,
+    ]
+    var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil)
+    }
     if status != errSecSuccess {
       Self.logger.error("Keychain save failed: \(status, privacy: .public)")
     }
