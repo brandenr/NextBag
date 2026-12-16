@@ -100,21 +100,6 @@ struct SetOrganizerTests {
   }
 }
 
-struct OwnedSetSeedTests {
-  @Test func containsEveryListedSet() {
-    #expect(OwnedSetSeed.sets.count == 90)
-  }
-
-  @Test func setNumbersAreUnique() {
-    let numbers = OwnedSetSeed.sets.map(\.number).filter { !$0.isEmpty }
-    #expect(Set(numbers).count == numbers.count)
-  }
-
-  @Test func everySetHasANameAndTheme() {
-    #expect(OwnedSetSeed.sets.allSatisfy { !$0.name.isEmpty && !$0.theme.isEmpty })
-  }
-}
-
 private struct Copy: SeedMergeCandidate, Equatable {
   let id: Int
   var buildProgress: Double = 0
@@ -133,10 +118,5 @@ struct SeedMergeTests {
     let newer = Date(timeIntervalSince1970: 100)
     #expect(SeedImporter.preferredCopy(in: [Copy(id: 1), Copy(id: 2, photoCount: 1)])?.id == 2)
     #expect(SeedImporter.preferredCopy(in: [Copy(id: 1, dateAdded: newer), Copy(id: 2, dateAdded: older)])?.id == 2)
-  }
-
-  @Test func seedKeysAreUnique() {
-    let keys = OwnedSetSeed.sets.map(SeedImporter.key(for:))
-    #expect(Set(keys).count == keys.count)
   }
 }

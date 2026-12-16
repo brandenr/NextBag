@@ -1,4 +1,4 @@
-# Requests a review from Branden on every pull request.
+# Requests a review from the repo owner on every pull request.
 #
 # Why: the GitHub mobile app's "Pull requests" tab lists PRs you authored, are
 # assigned to, or have been asked to review. A Dependabot PR is none of those by

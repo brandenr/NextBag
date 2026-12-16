@@ -1,6 +1,6 @@
 # NextBag — project guide
 
-Next Bag tracks the LEGO sets Branden owns and how far each rebuild has
+Next Bag tracks the LEGO sets you own and how far each rebuild has
 got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 ## Stack
@@ -26,12 +26,11 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 | Path | What it holds |
 |---|---|
-| `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, seed and merge on launch |
+| `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, duplicate merge on launch |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
-| `Source/Models/OwnedSetSeed.swift` | Branden's owned-set list, imported on first launch |
 | `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme and pieces; cleans them (trims, drops a catalog's "-1" suffix) before saving |
-| `Source/Models/SeedImporter.swift` | One-time seed import, and merging of sets two devices both seeded |
+| `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
 | `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
 | `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
@@ -44,7 +43,7 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 ## Building for change
 
-Branden's standing rule: code is reusable and easy to extend with new
+The owner's standing rule: code is reusable and easy to extend with new
 features. In this repo that means:
 
 - **Outside data sits behind a protocol.** `SetCatalog` (Rebrickable),
@@ -59,7 +58,7 @@ features. In this repo that means:
   `UnconfiguredService` throws `ServiceError.notConfigured`, which a view can
   show as "coming soon".
 - **Logic lives in plain types, not views.** Sorting is `SetOrganizer`,
-  seeding is `SeedImporter`, piece lookup is `OwnedSetMatcher`; each takes
+  duplicate merging is `SeedImporter`, piece lookup is `OwnedSetMatcher`; each takes
   protocols or value types so it can be tested and reused on every platform.
 - **Feature folders as features grow.** When a feature passes a few views
   (parts list, instructions, photo lookup), give it a folder under
@@ -93,8 +92,8 @@ features. In this repo that means:
   the test throws for them.
 - Builds without the iCloud entitlement (CI, unsigned tests) open a
   local-only store, so tests never touch CloudKit.
-- Each seeded set carries a `seedKey`. Two devices can seed before their
-  first sync; `SeedImporter.mergeSeededDuplicates` keeps the copy with the
+- Sets seeded by early builds carry a `seedKey`. Two devices could seed
+  before their first sync; `SeedImporter.mergeSeededDuplicates` keeps the copy with the
   most progress (then photos, then oldest) and moves the rest onto it. Sets
   added by hand have no `seedKey` and are never merged.
 - A set's name, number, theme and pieces are added and edited through `SetEditorView` and

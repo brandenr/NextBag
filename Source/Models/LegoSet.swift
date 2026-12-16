@@ -5,7 +5,7 @@ import SwiftData
 // default, every relationship is optional, and nothing is `.unique`. Break one
 // and the synced store fails to load (the app then opens a local-only store).
 
-/// One set Branden owns, plus where its rebuild stands.
+/// One owned set, plus where its rebuild stands.
 @Model
 final class LegoSet {
   /// LEGO's set number without the variant suffix, such as "70708". Empty when unknown.
