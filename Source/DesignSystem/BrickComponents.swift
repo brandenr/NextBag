@@ -137,12 +137,40 @@ struct BrickProgressBar: View {
   var color: BrickColor = .green
   var slots = 10
   var showsPercent = true
+  /// Lets VoiceOver users swipe up or down on the bar to add (true) or
+  /// remove (false) a brick. Nil leaves the bar read-only.
+  var onAdjust: ((_ addsBrick: Bool) -> Void)? = nil
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private var placed: Int { BrickProgressMath.placedBricks(progress: progress, slots: slots) }
 
   var body: some View {
-    HStack(spacing: 10) {
+    adjustable(bar)
+  }
+
+  @ViewBuilder
+  private func adjustable(_ content: some View) -> some View {
+    if let onAdjust {
+      content.accessibilityAdjustableAction { direction in
+        switch direction {
+        case .increment: onAdjust(true)
+        case .decrement: onAdjust(false)
+        @unknown default: break
+        }
+      }
+    } else {
+      content
+    }
+  }
+
+  private var bar: some View {
+    // At accessibility text sizes the percent goes under the bricks, so
+    // the bricks keep their width.
+    let layout = dynamicTypeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+      : AnyLayout(HStackLayout(spacing: 10))
+    return layout {
       HStack(spacing: 3) {
         ForEach(0..<slots, id: \.self) { index in
           ZStack {

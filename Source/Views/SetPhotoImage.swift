@@ -12,7 +12,7 @@ struct SetPhotoImage: View {
   /// For small, repeated views such as list thumbnails: decode only this
   /// many points along the longest edge, off the main actor, and keep the
   /// result in a shared cache so scrolling back doesn't decode it again.
-  /// Nil decodes the whole photo.
+  /// Nil decodes the whole photo, still off the main actor.
   var thumbnailEdge: CGFloat?
   @Environment(\.displayScale) private var displayScale
   @State private var image: Image?
@@ -42,7 +42,7 @@ struct SetPhotoImage: View {
       if let pixelEdge {
         loaded = await thumbnail(edge: pixelEdge)
       } else {
-        loaded = Image(data: photo.imageData)
+        loaded = await fullSize()
       }
       // A newer photo or size replaced this task while it decoded.
       guard !Task.isCancelled else { return }
@@ -70,6 +70,14 @@ struct SetPhotoImage: View {
       PhotoThumbnailCache.shared[key] = fresh
       decoded = fresh
     }
+    return Image(decorative: decoded.cgImage, scale: displayScale)
+  }
+
+  /// The whole photo, decoded off the main actor: a large photo took long
+  /// enough to decode that the screen stalled as it opened. Photos are
+  /// stored at most `storageEdge` across, so this decodes them in full.
+  private func fullSize() async -> Image? {
+    guard let decoded = await Self.decode(photo.imageData, edge: ImageDownscaler.storageEdge) else { return nil }
     return Image(decorative: decoded.cgImage, scale: displayScale)
   }
 

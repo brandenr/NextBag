@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 enum PreviewSampleData {
   static func container() -> ModelContainer {
-    let schema = Schema([LegoSet.self, SetPhoto.self])
+    let schema = NextBagStore.schema
     let container: ModelContainer
     do {
       container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))

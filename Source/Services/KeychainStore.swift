@@ -18,19 +18,32 @@ struct KeychainStore: Sendable {
     ]
   }
 
+  /// What a Keychain read found.
+  enum Read: Equatable, Sendable {
+    case value(String)
+    /// No such item: never saved, or removed (here or on another device).
+    case missing
+    /// The Keychain didn't answer, for example while the device is locked.
+    case failed
+  }
+
   func string(for account: String) -> String? {
+    if case .value(let value) = read(account) { return value }
+    return nil
+  }
+
+  func read(_ account: String) -> Read {
     var query = baseQuery(account)
     query[kSecReturnData] = kCFBooleanTrue
     query[kSecMatchLimit] = kSecMatchLimitOne
     var result: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &result)
-    guard status == errSecSuccess, let data = result as? Data else {
-      if status != errSecItemNotFound {
-        Self.logger.error("Keychain read failed: \(status, privacy: .public)")
-      }
-      return nil
+    if status == errSecItemNotFound { return .missing }
+    guard status == errSecSuccess, let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
+      Self.logger.error("Keychain read failed: \(status, privacy: .public)")
+      return .failed
     }
-    return String(data: data, encoding: .utf8)
+    return .value(value)
   }
 
   /// Saves the value, or removes it when empty. Returns whether it worked.

@@ -16,7 +16,8 @@ struct SetCandidate: Identifiable, Hashable, Sendable {
 
 /// Turns what a photo shows into a ranked list of sets it could be from:
 /// sets the recognizer names directly come first, then sets that contain its
-/// likeliest guesses for the piece. The recognizer's results are alternative
+/// likeliest guesses for the piece, with sets already in the collection
+/// ahead of others that match about as well. The recognizer's results are alternative
 /// guesses for one piece, not separate pieces, so a set is scored by its best
 /// matching guess and guesses never add up. Rare pieces count for more than
 /// common ones, since a printed tile narrows things down far more than a 2x4
@@ -130,12 +131,25 @@ struct SetFinder: Sendable {
 
     return order.compactMap { byKey[$0] }
       .sorted { lhs, rhs in
-        if lhs.score != rhs.score { return lhs.score > rhs.score }
+        let lhsScore = rankingScore(lhs), rhsScore = rankingScore(rhs)
+        if lhsScore != rhsScore { return lhsScore > rhsScore }
         if lhs.matchedPieces.count != rhs.matchedPieces.count { return lhs.matchedPieces.count > rhs.matchedPieces.count }
         return lhs.set.name.localizedStandardCompare(rhs.set.name) == .orderedAscending
       }
       .prefix(limit)
       .map { $0 }
+  }
+
+  /// How much more an owned set counts. Loose pieces in a collection most
+  /// likely came from a set in it, so an owned set wins a near tie, but a
+  /// clearly better match elsewhere still comes first. Too small to lift a
+  /// piece match above a set named outright, which scores 10 or more.
+  static let ownedBoost = 1.25
+
+  /// The score candidates are sorted by: the match score, raised for sets
+  /// in the collection.
+  static func rankingScore(_ candidate: SetCandidate) -> Double {
+    candidate.isOwned ? candidate.score * ownedBoost : candidate.score
   }
 
   /// 1 for a piece found in a single set, falling slowly for pieces found in many.

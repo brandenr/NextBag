@@ -2,10 +2,13 @@ import SwiftData
 import SwiftUI
 
 /// App settings: the Rebrickable key that set lookups need, filling in set
-/// pictures from the catalog, and the brick spill toy.
+/// pictures from the catalog, iCloud sync, and the brick spill toy.
 struct SettingsView: View {
+  /// False in the Mac's Settings window, which closes like any window.
+  var showsDoneButton = true
   @Environment(\.dismiss) private var dismiss
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
+  @Environment(SyncMonitor.self) private var syncMonitor: SyncMonitor?
   @AppStorage(BrickSpillSettings.enabledKey) private var spillEnabled = true
 
   var body: some View {
@@ -21,6 +24,16 @@ struct SettingsView: View {
 
         CatalogPictureSection()
 
+        if let activity = syncMonitor?.activity {
+          Section {
+            LabeledContent("Status", value: Self.title(for: activity.state))
+          } header: {
+            Text("iCloud")
+          } footer: {
+            Text(Self.explanation(for: activity.state))
+          }
+        }
+
         Section {
           Toggle(spillToggleTitle, isOn: $spillEnabled)
         } header: {
@@ -34,14 +47,37 @@ struct SettingsView: View {
       .background(BrickPalette.baseplate)
       .navigationTitle("Settings")
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done") { dismiss() }
+        if showsDoneButton {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
+          }
         }
       }
     }
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 360)
     #endif
+  }
+
+  private static func title(for state: SyncActivity.State) -> String {
+    switch state {
+    case .off: "Off"
+    case .waiting: "Waiting"
+    case .syncing: "Syncing…"
+    case .upToDate: "Up to date"
+    case .failed: "Will try again"
+    }
+  }
+
+  private static func explanation(for state: SyncActivity.State) -> String {
+    switch state {
+    case .off:
+      "Your sets are saved on this device only. Sync needs the app's iCloud setup and an Apple Account signed in to iCloud."
+    case .waiting, .syncing, .upToDate:
+      "Sets, progress and photos sync through your iCloud account to your other devices."
+    case .failed:
+      "The last sync didn't finish. Check that you're signed in to iCloud and have storage free. Your sets are safe on this device."
+    }
   }
 
   private var spillToggleTitle: String {

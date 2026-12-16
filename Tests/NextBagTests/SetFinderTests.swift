@@ -133,4 +133,40 @@ struct SetFinderTests {
     #expect(ranked.first?.set.setNumber == "1-1")
     #expect(ranked.count == 5)
   }
+
+  @Test func anOwnedSetWinsANearTie() {
+    let piece = part("a", 0.8)
+    let ranked = SetFinder.rank(
+      namedSets: [],
+      setsByPiece: [(piece, [catalogSet("1-1", "Alpha"), catalogSet("2-1", "Beta")])],
+      ownedSetNumbers: ["2"],
+      limit: 5
+    )
+    #expect(ranked.map(\.set.setNumber) == ["2-1", "1-1"])
+    #expect(ranked.first?.isOwned == true)
+  }
+
+  @Test func aClearlyBetterMatchStillBeatsAnOwnedSet() {
+    let ranked = SetFinder.rank(
+      namedSets: [],
+      setsByPiece: [
+        (part("strong", 0.9), [catalogSet("1-1", "Not owned")]),
+        (part("weak", 0.4), [catalogSet("2-1", "Owned")]),
+      ],
+      ownedSetNumbers: ["2-1"],
+      limit: 5
+    )
+    #expect(ranked.map(\.set.setNumber) == ["1-1", "2-1"])
+  }
+
+  @Test func anOwnedPieceMatchNeverBeatsANamedSet() {
+    let named = RecognizedItem(kind: .set, itemID: "3-1", name: "Named", confidence: 0.1)
+    let ranked = SetFinder.rank(
+      namedSets: [(named, catalogSet("3-1", "Named"))],
+      setsByPiece: [(part("a", 1), [catalogSet("2-1", "Owned")])],
+      ownedSetNumbers: ["2"],
+      limit: 5
+    )
+    #expect(ranked.first?.set.setNumber == "3-1")
+  }
 }

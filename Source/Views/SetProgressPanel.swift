@@ -56,7 +56,7 @@ struct SetProgressPanel: View {
       Label("Still built, nothing to rebuild", systemImage: "checkmark.seal.fill")
         .font(.brick(.headline))
         .foregroundStyle(BrickPalette.ink)
-      Text("To track a rebuild, make it a Project Set in Edit Details.")
+      Text("To track a rebuild, tap Edit and make it a Project Set.")
         .font(.footnote)
         .foregroundStyle(BrickPalette.inkSecondary)
     }
@@ -64,7 +64,13 @@ struct SetProgressPanel: View {
 
   @ViewBuilder
   private var rebuildControls: some View {
-    BrickProgressBar(progress: set.buildProgress, color: color, slots: Self.slots)
+    BrickProgressBar(progress: set.buildProgress, color: color, slots: Self.slots) { addsBrick in
+      if addsBrick {
+        step(to: BrickProgressMath.addingBrick(to: set.buildProgress, slots: Self.slots))
+      } else {
+        step(to: BrickProgressMath.removingBrick(from: set.buildProgress, slots: Self.slots))
+      }
+    }
 
     HStack(spacing: 12) {
       Button {
