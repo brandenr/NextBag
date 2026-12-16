@@ -11,7 +11,7 @@ struct SetCandidate: Identifiable, Hashable, Sendable {
   var isOwned: Bool
   var score: Double
 
-  var id: String { set.setNumber }
+  var id: String { self.set.setNumber }
 }
 
 /// Turns what a photo shows into a ranked list of sets it could be from:
