@@ -109,7 +109,8 @@ struct SetFinder: Sendable {
         order.append(key)
       }
       // Guesses are alternatives: keep the best, never add them up.
-      byKey[key]?.score = max(byKey[key]?.score ?? 0, score)
+      let best = max(byKey[key]?.score ?? 0, score)
+      byKey[key]?.score = best
       if whole { byKey[key]?.matchedWholeSet = true }
       if let piece, byKey[key]?.matchedPieces.contains(piece) == false {
         byKey[key]?.matchedPieces.append(piece)
