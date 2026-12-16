@@ -88,6 +88,44 @@ struct BagProgressTests {
     #expect(set.bagsDone == 3)
   }
 
+  @Test func switchingBackToANewBuildBringsBagsInStep() {
+    let set = LegoSet(setNumber: "75316", name: "Mandalorian Starfighter", theme: "Star Wars", kind: .newBuild)
+    set.setBagCount(8)
+    set.setBagsDone(2)
+
+    // Made a project, moved to 75% there, then made a new build again.
+    var draft = SetDetailsDraft(set)
+    draft.kind = .project
+    draft.apply(to: set, changedFrom: SetDetailsDraft(set))
+    set.buildProgress = 0.75
+    let original = SetDetailsDraft(set)
+    draft = original
+    draft.kind = .newBuild
+    draft.apply(to: set, changedFrom: original)
+
+    #expect(set.bagCount == 8)
+    #expect(set.bagsDone == 6)
+    #expect(set.buildProgress == 0.75)
+  }
+
+  @Test func changingTheSetNumberForgetsItsInstructions() {
+    let set = LegoSet(setNumber: "75316", name: "Mandalorian Starfighter", theme: "Star Wars")
+    set.instructionsRaw = "saved"
+    set.instructionsCheckedAt = Date(timeIntervalSince1970: 1_000)
+
+    let original = SetDetailsDraft(set)
+    var draft = original
+    draft.name = "Mandalorian Starfighter (2021)"
+    draft.apply(to: set, changedFrom: original)
+    #expect(set.instructionsRaw == "saved")
+
+    draft.setNumber = "75325"
+    draft.apply(to: set, changedFrom: original)
+    #expect(set.setNumber == "75325")
+    #expect(set.instructionsRaw.isEmpty)
+    #expect(set.instructionsCheckedAt == nil)
+  }
+
   @Test func withoutABagCountBagsDoNothing() {
     let set = LegoSet(setNumber: "75316", name: "Mandalorian Starfighter", theme: "Star Wars", kind: .newBuild)
     set.setBagsDone(2)

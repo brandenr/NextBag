@@ -13,6 +13,8 @@ protocol SetDetailsEditable: AnyObject {
   var bagCount: Int { get }
   /// Changes the bag count, keeping the bags-done count in step.
   func setBagCount(_ count: Int)
+  /// Forgets instructions found for the set's earlier number.
+  func clearSavedInstructions()
 }
 
 extension SetDetailsEditable {
@@ -24,6 +26,8 @@ extension SetDetailsEditable {
   var bagCount: Int { 0 }
 
   func setBagCount(_ count: Int) {}
+
+  func clearSavedInstructions() {}
 }
 
 extension LegoSet: SetDetailsEditable {}
@@ -120,14 +124,22 @@ struct SetDetailsDraft: Equatable, Sendable {
     // value (like "75316-1" to "75316") is still written.
     let cleaned = cleaned
     if original?.name != name { set.name = cleaned.name }
-    if original?.setNumber != setNumber { set.setNumber = cleaned.setNumber }
+    if original?.setNumber != setNumber, set.setNumber != cleaned.setNumber {
+      set.setNumber = cleaned.setNumber
+      // Booklets found for the old number belong to another set.
+      set.clearSavedInstructions()
+    }
     if original?.theme != theme { set.theme = cleaned.theme }
     if original?.pieceCount != pieceCount { set.pieceCount = cleaned.pieceCount }
     if original?.kind != kind { set.kind = kind }
     if original?.storageSpot != storageSpot { set.storageSpot = cleaned.storageSpot }
     // The bag field only shows for a new build; a count left over from
     // trying that kind mustn't round a project's progress to whole bags.
-    if original?.bagCount != bagCount, kind.tracksBags { set.setBagCount(cleaned.bagCount ?? 0) }
+    // Switching back to a new build also brings bags done in step with
+    // progress changed while it was a project, even with the count unchanged.
+    if kind.tracksBags, original?.bagCount != bagCount || original?.kind != kind {
+      set.setBagCount(cleaned.bagCount ?? 0)
+    }
   }
 
   /// Writes these values back exactly as they are, without cleaning. Used

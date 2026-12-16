@@ -100,10 +100,11 @@ final class LegoSet {
   /// Sets how many bags the set has (0 for not counted). A new count keeps the progress the set
   /// already had, rounded down to whole bags. Changing the count isn't
   /// building, so it leaves `lastWorkedOn` alone.
+  /// Also called with the same count to bring bags done back in step with
+  /// progress changed while the set was another kind.
   func setBagCount(_ count: Int) {
     let count = max(count, 0)
-    guard count != bagCount else { return }
-    bagCount = count
+    if count != bagCount { bagCount = count }
     guard count > 0 else {
       bagsDone = 0
       return
@@ -117,6 +118,13 @@ final class LegoSet {
   /// Notes that the rebuild moved, for the "Recently worked on" order.
   func markWorkedOn(_ now: Date = .now) {
     lastWorkedOn = now
+  }
+
+  /// Forgets booklets found for an earlier set number, so the right ones
+  /// can be looked up for the new number.
+  func clearSavedInstructions() {
+    if !instructionsRaw.isEmpty { instructionsRaw = "" }
+    if instructionsCheckedAt != nil { instructionsCheckedAt = nil }
   }
 
   /// The instruction booklets saved with the set.
