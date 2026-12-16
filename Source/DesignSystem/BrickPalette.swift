@@ -34,7 +34,9 @@ enum BrickColor: String, CaseIterable, Identifiable, Sendable {
     case .orange:   (0xFF7F1F, 0xC2560A, 0x2A1400)
     case .purple:   (0x7B4FD6, 0x5634A0, 0xFFFFFF)
     case .white:    (0xF4F1EA, 0xC9C3B6, 0x23262B)
-    case .charcoal: (0x3A3F47, 0x23272D, 0xFFFFFF)
+    // Light enough to stand out from dark mode's tiles (0x23262D), while
+    // white text on it still passes WCAG AA.
+    case .charcoal: (0x59616D, 0x3B4049, 0xFFFFFF)
     }
   }
 

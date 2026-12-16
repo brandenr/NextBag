@@ -4,7 +4,10 @@ import SwiftUI
 struct ContentView: View {
   @Environment(\.modelContext) private var modelContext
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Query private var sets: [LegoSet]
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(SyncMonitor.self) private var syncMonitor: SyncMonitor?
+  /// Every set, including any waiting out its Undo window.
+  @Query private var allSets: [LegoSet]
   @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
   @AppStorage("setKindFilter") private var kindFilter: SetKindFilter = .all
   @State private var selection: LegoSet?
@@ -20,6 +23,19 @@ struct ContentView: View {
   /// Opens a just-added set after its brick lands; cancelled if the user
   /// picks or deletes something first.
   @State private var pendingSelection: Task<Void, Never>?
+  /// Sets the user asked to delete, waiting on the confirmation.
+  @State private var setsToConfirmDeleting: [LegoSet] = []
+  /// Kept apart from `setsToConfirmDeleting`, which empties as the dialog
+  /// closes, so the title doesn't change while it animates away.
+  @State private var deleteConfirmationTitle = ""
+  @State private var pendingDeletes = PendingDeletes()
+
+  /// The sets to show: all of them but any waiting out the Undo window.
+  private var sets: [LegoSet] {
+    allSets.filter { !pendingDeletes.isHidden($0.persistentModelID) }
+  }
+
+  private var syncActivity: SyncActivity? { syncMonitor?.activity }
 
   private var sections: [SetSection<LegoSet>] {
     SetOrganizer.sections(
@@ -77,10 +93,31 @@ struct ContentView: View {
     .sheet(item: $editingSet) { set in
       SetEditorView(mode: .edit(set))
     }
+    #if !os(macOS)
     .sheet(isPresented: $isShowingSettings) {
       SettingsView()
     }
+    #endif
+    .confirmationDialog(
+      deleteConfirmationTitle,
+      isPresented: isConfirmingDelete,
+      titleVisibility: .visible,
+      presenting: setsToConfirmDeleting
+    ) { doomed in
+      Button(doomed.count == 1 ? "Delete Set" : "Delete \(doomed.count) Sets", role: .destructive) {
+        delete(doomed)
+      }
+    } message: { doomed in
+      Text(deleteConfirmationMessage(doomed))
+    }
+    .undoToast(for: pendingDeletes, reduceMotion: reduceMotion)
+    .environment(pendingDeletes)
+    .focusedSceneValue(\.collectionActions, CollectionActions(addSet: { isAddingSet = true }))
     .onChange(of: selection) { oneSetFocus = nil }
+    .onChange(of: scenePhase) { _, phase in
+      // Don't leave a delete hanging while the app is away.
+      if phase != .active { pendingDeletes.commitNow() }
+    }
   }
 
   /// Pins the set a one-set posture opened on: the one already pinned
@@ -125,7 +162,7 @@ struct ContentView: View {
       // Mounted even when empty, so the first set added still drops in.
       if searchText.isEmpty {
         Section {
-          CollectionHeader(sets: sets)
+          CollectionHeader(sets: sets, syncSummary: syncActivity?.summary) { kindFilter = $0 }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
@@ -147,7 +184,7 @@ struct ContentView: View {
             .listRowBackground(BrickPalette.tile)
             .contextMenu {
               Button("Edit Details", systemImage: "pencil") { editingSet = set }
-              Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+              Button("Delete Set…", systemImage: "trash", role: .destructive) { confirmDeleting([set]) }
             }
             .swipeActions(edge: .leading) {
               Button("Edit", systemImage: "pencil") { editingSet = set }
@@ -155,11 +192,11 @@ struct ContentView: View {
             }
             // Custom swipe actions turn off the one .onDelete would add, so it's spelled out.
             .swipeActions(edge: .trailing) {
-              Button("Delete", systemImage: "trash", role: .destructive) { delete(set) }
+              Button("Delete", systemImage: "trash", role: .destructive) { confirmDeleting([set]) }
             }
           }
           .onDelete { offsets in
-            offsets.map { section.items[$0] }.forEach(delete)
+            confirmDeleting(offsets.map { section.items[$0] })
           }
         } header: {
           SectionHeader(title: section.title, count: section.items.count, isTheme: sortOrder == .theme)
@@ -169,7 +206,16 @@ struct ContentView: View {
     .scrollContentBackground(.hidden)
     .background(BrickPalette.baseplate)
     .overlay {
-      if sets.isEmpty {
+      if sets.isEmpty, syncActivity?.isFirstSyncRunning == true {
+        // A new device: the sets are on their way from iCloud.
+        ContentUnavailableView {
+          Label("Syncing Your Sets", systemImage: "icloud.and.arrow.down")
+        } description: {
+          Text("Your sets are coming from iCloud. They'll appear here as they arrive.")
+        } actions: {
+          BrickBuildingIndicator()
+        }
+      } else if sets.isEmpty {
         ContentUnavailableView {
           Label("No Sets Yet", systemImage: "square.stack.3d.up")
         } description: {
@@ -193,6 +239,11 @@ struct ContentView: View {
         }
       }
     }
+    #if os(macOS)
+    .onDeleteCommand {
+      if let selection { confirmDeleting([selection]) }
+    }
+    #endif
     .searchable(text: $searchText, prompt: "Name, number or theme")
     .navigationTitle(kindFilter == .all ? "My Sets" : kindFilter.title)
     .toolbar {
@@ -222,7 +273,13 @@ struct ContentView: View {
         Button("Add Set", systemImage: "plus") { isAddingSet = true }
       }
       ToolbarItem {
+        #if os(macOS)
+        SettingsLink {
+          Label("Settings", systemImage: "gearshape")
+        }
+        #else
         Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+        #endif
       }
     }
   }
@@ -231,6 +288,10 @@ struct ContentView: View {
   private var detail: some View {
     if let selection {
       SetDetailView(set: selection)
+    } else if !sections.isEmpty {
+      // With room beside the list (iPad, Mac, Duo book), the collection as
+      // cards with pictures, in the list's order, until a set is picked.
+      SetGridView(sets: sections.flatMap(\.items)) { selection = $0 }
     } else {
       ContentUnavailableView("Select a Set", systemImage: "shippingbox", description: Text("Pick a set to update its rebuild progress and photos."))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -256,11 +317,49 @@ struct ContentView: View {
     "\(filter.title) (\(SetOrganizer.filter(sets, by: filter).count))"
   }
 
-  private func delete(_ set: LegoSet) {
+  private var isConfirmingDelete: Binding<Bool> {
+    Binding(
+      get: { !setsToConfirmDeleting.isEmpty },
+      set: { if !$0 { setsToConfirmDeleting = [] } }
+    )
+  }
+
+  private static func confirmationTitle(for doomed: [LegoSet]) -> String {
+    if doomed.count == 1, let set = doomed.first {
+      return set.name.isEmpty ? "Delete this set?" : "Delete \u{201C}\(set.name)\u{201D}?"
+    }
+    return "Delete \(doomed.count) sets?"
+  }
+
+  private func deleteConfirmationMessage(_ doomed: [LegoSet]) -> String {
+    let photos = doomed.reduce(0) { $0 + ($1.photos?.count ?? 0) }
+    let photoNote = switch photos {
+    case 0: ""
+    case 1: doomed.count == 1 ? " Its photo goes too." : " Their 1 photo goes too."
+    default: doomed.count == 1 ? " Its \(photos) photos go too." : " Their \(photos) photos go too."
+    }
+    let them = doomed.count == 1 ? "it" : "them"
+    return "This removes \(them) from all your devices.\(photoNote)"
+  }
+
+  private func confirmDeleting(_ doomed: [LegoSet]) {
+    guard !doomed.isEmpty else { return }
+    deleteConfirmationTitle = Self.confirmationTitle(for: doomed)
+    setsToConfirmDeleting = doomed
+  }
+
+  /// Hides the sets with Undo offered for a few seconds, then deletes them.
+  private func delete(_ doomed: [LegoSet]) {
+    setsToConfirmDeleting = []
     pendingSelection?.cancel()
-    if editingSet == set { editingSet = nil }
-    if selection == set { selection = nil }
-    modelContext.delete(set)
+    if let editingSet, doomed.contains(editingSet) { self.editingSet = nil }
+    if let selection, doomed.contains(selection) { self.selection = nil }
+    if let oneSetFocus, doomed.contains(oneSetFocus) { self.oneSetFocus = nil }
+    let message = doomed.count == 1 && !doomed[0].name.isEmpty ? "\(doomed[0].name) deleted" : "\(doomed.count) sets deleted"
+    let context = modelContext
+    pendingDeletes.schedule(message, hiding: Set(doomed.map(\.persistentModelID))) {
+      context.deleteAndSave(doomed, describing: "sets")
+    }
   }
 }
 
@@ -268,6 +367,10 @@ struct ContentView: View {
 /// a brick on top.
 private struct CollectionHeader: View {
   let sets: [LegoSet]
+  /// How iCloud sync stands, when there's something to say.
+  let syncSummary: String?
+  /// Tapping a count shows just those sets.
+  var onFilter: (SetKindFilter) -> Void
 
   private var counts: CollectionCounts { CollectionCounts(sets) }
 
@@ -275,21 +378,41 @@ private struct CollectionHeader: View {
     HStack(alignment: .bottom, spacing: 16) {
       BrickStackView(count: sets.count, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
       VStack(alignment: .leading, spacing: 4) {
-        Text(sets.count == 1 ? "1 set" : "\(sets.count) sets")
-          .font(.brick(.title2))
-          .foregroundStyle(BrickPalette.ink)
-        Text(counts.rebuildSummary)
-          .font(.brick(.subheadline, weight: .semibold))
-          .foregroundStyle(BrickPalette.inkSecondary)
-        if let builtSummary = counts.builtSummary {
-          Text(builtSummary)
+        filterButton(.all, hint: "Shows all sets") {
+          Text(sets.count == 1 ? "1 set" : "\(sets.count) sets")
+            .font(.brick(.title2))
+            .foregroundStyle(BrickPalette.ink)
+        }
+        filterButton(.project, hint: "Shows only Project Sets") {
+          Text(counts.rebuildSummary)
             .font(.brick(.subheadline, weight: .semibold))
             .foregroundStyle(BrickPalette.inkSecondary)
         }
+        if let builtSummary = counts.builtSummary {
+          filterButton(.built, hint: "Shows only Built Sets") {
+            Text(builtSummary)
+              .font(.brick(.subheadline, weight: .semibold))
+              .foregroundStyle(BrickPalette.inkSecondary)
+          }
+        }
+        if let syncSummary {
+          Label(syncSummary, systemImage: "icloud")
+            .font(.caption)
+            .foregroundStyle(BrickPalette.inkSecondary)
+        }
       }
+      .multilineTextAlignment(.leading)
       Spacer(minLength: 0)
     }
     .padding(.vertical, 6)
+  }
+
+  /// Plain style, so each count takes only its own taps: buttons sharing
+  /// a list row with the default style all fire together.
+  private func filterButton<Label: View>(_ filter: SetKindFilter, hint: String, @ViewBuilder label: () -> Label) -> some View {
+    Button { onFilter(filter) } label: { label() }
+      .buttonStyle(.plain)
+      .accessibilityHint(hint)
   }
 }
 

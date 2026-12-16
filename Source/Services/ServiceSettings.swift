@@ -11,6 +11,9 @@ final class ServiceSettings {
   private(set) var rebrickableKey: String
   private(set) var services: AppServices
   @ObservationIgnored private let keychain: KeychainStore
+  /// The key in use couldn't be saved to the Keychain, so the Keychain
+  /// doesn't hold it and mustn't replace it.
+  @ObservationIgnored private var keyIsOnlyInMemory = false
 
   init(keychain: KeychainStore = KeychainStore()) {
     self.keychain = keychain
@@ -29,8 +32,22 @@ final class ServiceSettings {
     let saved = keychain.set(trimmed, for: Self.rebrickableAccount)
     // A key that couldn't be removed is still stored, so keep showing it.
     guard saved || !trimmed.isEmpty else { return false }
+    keyIsOnlyInMemory = !saved
     rebrickableKey = trimmed
     services = .live(rebrickableKey: trimmed)
     return saved
+  }
+
+  /// Picks up a key saved on another device, which arrives through iCloud
+  /// Keychain while the app is running. Call when the app becomes active.
+  /// A read that finds nothing changes nothing: the Keychain can refuse a
+  /// read for a moment, and that mustn't sign the catalog out.
+  func reloadFromKeychain() {
+    guard !keyIsOnlyInMemory,
+          let stored = keychain.string(for: Self.rebrickableAccount),
+          stored != rebrickableKey
+    else { return }
+    rebrickableKey = stored
+    services = .live(rebrickableKey: stored)
   }
 }

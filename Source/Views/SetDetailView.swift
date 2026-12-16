@@ -1,9 +1,11 @@
+import OSLog
 import PhotosUI
 import SwiftData
 import SwiftUI
 
 struct SetDetailView: View {
   @Environment(\.modelContext) private var modelContext
+  @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Bindable var set: LegoSet
   @State private var pickedPhotos: [PhotosPickerItem] = []
   @State private var photoError: String?
@@ -11,91 +13,42 @@ struct SetDetailView: View {
   /// Counts saves, so each one sets off a brick burst.
   @State private var photoSaves = 0
   @State private var isEditingDetails = false
+  @State private var viewingPhoto: SetPhoto?
+  /// Wide enough for the photos to get their own column, as on an iPad or Mac.
+  @State private var isWide = false
 
-  private var sortedPhotos: [SetPhoto] { self.set.sortedPhotos }
+  /// Room for two readable columns side by side.
+  nonisolated private static let twoColumnWidth: CGFloat = 720
+  private static let photoEdge: CGFloat = 110
+
+  /// Newest first, leaving out photos waiting to be deleted.
+  private var shownPhotos: [SetPhoto] {
+    self.set.sortedPhotos.filter { pendingDeletes?.isHidden($0.persistentModelID) != true }
+  }
 
   var body: some View {
-    Form {
-      Section {
-        SetProgressPanel(set: set)
-          .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-          .listRowBackground(Color.clear)
-      }
-
-      Section {
-        LabeledContent("Name", value: set.name)
-        LabeledContent("Set number") {
-          if set.setNumber.isEmpty {
-            Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
-          } else {
-            Text(set.setNumber).monospacedDigit()
+    Group {
+      if isWide {
+        HStack(alignment: .top, spacing: 0) {
+          form {
+            progressSection
+            detailsSection
+            notesSection
+          }
+          form {
+            photosSection
           }
         }
-        LabeledContent("Theme") {
-          if set.theme.isEmpty {
-            Text("None").foregroundStyle(BrickPalette.inkSecondary)
-          } else {
-            BrickTag(theme: set.theme)
-          }
+      } else {
+        form {
+          progressSection
+          detailsSection
+          notesSection
+          photosSection
         }
-        LabeledContent("Pieces") {
-          if let pieceCount = set.pieceCount {
-            Text(pieceCount, format: .number).monospacedDigit()
-          } else {
-            Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
-          }
-        }
-        LabeledContent("Kind", value: set.kind.title)
-        Button("Edit Details", systemImage: "pencil") { isEditingDetails = true }
-      } header: {
-        Text("Set")
-      }
-
-      Section("Notes") {
-        TextField("Missing pieces, bags done, where it's stored…", text: $set.notes, axis: .vertical)
-          .lineLimit(3...8)
-      }
-
-      Section {
-        if sortedPhotos.isEmpty {
-          Text("No photos yet.")
-            .foregroundStyle(BrickPalette.inkSecondary)
-        } else {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
-            ForEach(sortedPhotos) { photo in
-              SetPhotoImage(photo: photo)
-                .frame(width: 110, height: 110)
-                .contextMenu {
-                  Button("Delete Photo", systemImage: "trash", role: .destructive) {
-                    modelContext.delete(photo)
-                  }
-                }
-            }
-          }
-        }
-        HStack(spacing: 14) {
-          PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, matching: .images) {
-            Label("Add Photos", systemImage: "photo.badge.plus")
-          }
-          .buttonStyle(.brick(.blue))
-          .disabled(isLoadingPhotos)
-          .brickBurst(trigger: photoSaves)
-          if isLoadingPhotos {
-            BrickBuildingIndicator()
-          }
-        }
-        .padding(.vertical, 4)
-        if let photoError {
-          Text(photoError)
-            .foregroundStyle(BrickPalette.danger)
-            .font(.footnote)
-        }
-      } header: {
-        Text("Photos")
       }
     }
-    .formStyle(.grouped)
-    .scrollContentBackground(.hidden)
+    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.twoColumnWidth } action: { isWide = $0 }
     .background(BrickPalette.baseplate)
     .navigationTitle(set.name)
     .onChange(of: pickedPhotos) { _, items in
@@ -104,13 +57,158 @@ struct SetDetailView: View {
     }
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Button("Edit") { isEditingDetails = true }
+        Button("Edit", systemImage: "pencil") { isEditingDetails = true }
+          .help("Edit the set's name, number, theme and kind")
       }
     }
     .sheet(isPresented: $isEditingDetails) {
       SetEditorView(mode: .edit(set))
     }
+    .photoViewer(item: $viewingPhoto) { photo in
+      PhotoViewer(photo: photo, onToggleCover: { toggleCover(photo) }) {
+        viewingPhoto = nil
+        delete(photo)
+      }
+    }
     .onDisappear(perform: trimNotes)
+  }
+
+  private func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    Form { content() }
+      .formStyle(.grouped)
+      .scrollContentBackground(.hidden)
+  }
+
+  private var progressSection: some View {
+    Section {
+      SetProgressPanel(set: set)
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+        .listRowBackground(Color.clear)
+    }
+  }
+
+  private var detailsSection: some View {
+    Section {
+      LabeledContent("Name", value: set.name)
+      LabeledContent("Set number") {
+        if set.setNumber.isEmpty {
+          Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
+        } else {
+          Text(set.setNumber).monospacedDigit()
+        }
+      }
+      LabeledContent("Theme") {
+        if set.theme.isEmpty {
+          Text("None").foregroundStyle(BrickPalette.inkSecondary)
+        } else {
+          BrickTag(theme: set.theme)
+        }
+      }
+      LabeledContent("Pieces") {
+        if let pieceCount = set.pieceCount {
+          Text(pieceCount, format: .number).monospacedDigit()
+        } else {
+          Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
+        }
+      }
+      LabeledContent("Kind", value: set.kind.title)
+    } header: {
+      Text("Set")
+    }
+  }
+
+  private var notesSection: some View {
+    Section("Notes") {
+      TextField("Missing pieces, bags done, where it's stored…", text: $set.notes, axis: .vertical)
+        .lineLimit(3...8)
+    }
+  }
+
+  private var photosSection: some View {
+    Section {
+      let photos = shownPhotos
+      if photos.isEmpty {
+        Text("No photos yet.")
+          .foregroundStyle(BrickPalette.inkSecondary)
+      } else {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.photoEdge), spacing: 8)], spacing: 8) {
+          ForEach(photos) { photo in
+            photoTile(photo)
+          }
+        }
+      }
+      HStack(spacing: 14) {
+        PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, matching: .images) {
+          Label("Add Photos", systemImage: "photo.badge.plus")
+        }
+        .buttonStyle(.brick(.blue))
+        .disabled(isLoadingPhotos)
+        .brickBurst(trigger: photoSaves)
+        if isLoadingPhotos {
+          BrickBuildingIndicator()
+        }
+      }
+      .padding(.vertical, 4)
+      if let photoError {
+        Text(photoError)
+          .foregroundStyle(BrickPalette.danger)
+          .font(.footnote)
+      }
+    } header: {
+      Text("Photos")
+    } footer: {
+      if !shownPhotos.isEmpty {
+        Text("Tap a photo to see it full size, or to make it the set's cover.")
+      }
+    }
+  }
+
+  private func photoTile(_ photo: SetPhoto) -> some View {
+    // Plain style, so a tap opens only this photo: buttons sharing a form
+    // row with the default style all fire together.
+    Button { viewingPhoto = photo } label: {
+      SetPhotoImage(photo: photo, thumbnailEdge: Self.photoEdge)
+        .frame(width: Self.photoEdge, height: Self.photoEdge)
+        .overlay(alignment: .topLeading) {
+          if photo.isChosenCover {
+            BrickTag("Cover", color: .yellow)
+              .padding(6)
+              .accessibilityHidden(true)
+          }
+        }
+        .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Shows the photo full size")
+    .contextMenu {
+      Button(photo.isChosenCover ? "Stop Using as Cover" : "Use as Cover", systemImage: photo.isChosenCover ? "star.slash" : "star") {
+        toggleCover(photo)
+      }
+      Button("Delete Photo", systemImage: "trash", role: .destructive) { delete(photo) }
+    }
+  }
+
+  private func toggleCover(_ photo: SetPhoto) {
+    set.chooseCover(photo.isChosenCover ? nil : photo)
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving the cover photo failed: \(error.localizedDescription, privacy: .public)")
+      modelContext.rollback()
+      photoError = "The cover couldn't be saved. Try again."
+    }
+  }
+
+  /// Hides the photo with Undo offered for a few seconds, then deletes it.
+  private func delete(_ photo: SetPhoto) {
+    guard let pendingDeletes else {
+      modelContext.deleteAndSave([photo], describing: "a photo")
+      return
+    }
+    pendingDeletes.schedule("Photo deleted", hiding: [photo.persistentModelID]) {
+      modelContext.deleteAndSave([photo], describing: "a photo")
+    }
   }
 
   private func addPhotos(_ items: [PhotosPickerItem]) async {
@@ -122,8 +220,13 @@ struct SetDetailView: View {
     var saved = 0
     for item in items {
       do {
-        if let data = try await item.loadTransferable(type: Data.self) {
-          let photo = SetPhoto(imageData: data)
+        // Stored downscaled: a full-size camera photo is several MB that
+        // every device would download through iCloud.
+        if let data = try await item.loadTransferable(type: Data.self),
+           let stored = await Self.preparedForStorage(data) {
+          // Deleted (here, or on another device) while photos loaded.
+          guard !set.isDeleted else { return }
+          let photo = SetPhoto(imageData: stored)
           modelContext.insert(photo)
           photo.legoSet = set
           saved += 1
@@ -138,6 +241,11 @@ struct SetDetailView: View {
     if failures > 0 {
       photoError = failures == 1 ? "One photo couldn't be loaded." : "\(failures) photos couldn't be loaded."
     }
+  }
+
+  @concurrent
+  nonisolated private static func preparedForStorage(_ data: Data) async -> Data? {
+    ImageDownscaler.jpeg(from: data, maxEdge: ImageDownscaler.storageEdge)
   }
 
   private func trimNotes() {
@@ -156,4 +264,5 @@ struct SetDetailView: View {
     }
   }
   .modelContainer(container)
+  .environment(PendingDeletes())
 }

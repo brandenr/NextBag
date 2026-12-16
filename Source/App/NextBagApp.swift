@@ -5,11 +5,18 @@ import SwiftUI
 @main
 struct NextBagApp: App {
   @Environment(\.scenePhase) private var scenePhase
-  private let container = NextBagApp.makeContainer()
+  private let store: Store
   @State private var serviceSettings = ServiceSettings()
   @State private var motionMonitor = BrickMotionMonitor()
   /// App-wide so a picture fill keeps going after Settings closes.
   @State private var pictureBackfill = CatalogPictureBackfill()
+  @State private var syncMonitor: SyncMonitor
+
+  init() {
+    let store = Self.openStore()
+    self.store = store
+    _syncMonitor = State(initialValue: SyncMonitor(isEnabled: store.syncsWithICloud))
+  }
 
   var body: some Scene {
     WindowGroup {
@@ -20,31 +27,70 @@ struct NextBagApp: App {
         .environment(serviceSettings)
         .environment(motionMonitor)
         .environment(pictureBackfill)
+        .environment(syncMonitor)
     }
-    .modelContainer(container)
-    .commands { BrickSpillCommands() }
+    .modelContainer(store.container)
+    .commands {
+      CollectionCommands()
+      BrickSpillCommands()
+    }
     .onChange(of: scenePhase) { _, phase in
+      guard phase == .active else { return }
       // Sets that early builds seeded on two devices before their first sync
       // arrive as duplicates.
-      if phase == .active { SeedImporter.mergeSeededDuplicates(container.mainContext) }
+      SeedImporter.mergeSeededDuplicates(store.container.mainContext)
+      // A key entered on another device arrives through iCloud Keychain.
+      serviceSettings.reloadFromKeychain()
     }
+
+    #if os(macOS)
+    Settings {
+      SettingsView(showsDoneButton: false)
+        .environment(\.services, serviceSettings.services)
+        .environment(serviceSettings)
+        .environment(pictureBackfill)
+        .environment(syncMonitor)
+    }
+    .modelContainer(store.container)
+    #endif
+  }
+
+  private struct Store {
+    let container: ModelContainer
+    let syncsWithICloud: Bool
   }
 
   /// Syncs through the CloudKit container named in the entitlements, using the
   /// private database of the signed-in Apple ID. Builds without the iCloud
-  /// entitlement (CI, unsigned test runs) fall back to local-only storage.
-  private static func makeContainer() -> ModelContainer {
-    let schema = Schema([LegoSet.self, SetPhoto.self])
+  /// entitlement (CI, unsigned test runs) fall back to local-only storage,
+  /// and the sync status says so.
+  private static func openStore() -> Store {
+    if let container = openContainer(cloudKitDatabase: .automatic) {
+      return Store(container: container, syncsWithICloud: true)
+    }
+    if let container = openContainer(cloudKitDatabase: .none) {
+      return Store(container: container, syncsWithICloud: false)
+    }
+    fatalError("Could not open the local store")
+  }
+
+  /// Opens through the migration plan. If the plan can't open a store made
+  /// before it existed, opens the same models without it, so a launch never
+  /// fails over the plan alone.
+  private static func openContainer(cloudKitDatabase: ModelConfiguration.CloudKitDatabase) -> ModelContainer? {
+    let schema = NextBagStore.schema
+    let configuration = ModelConfiguration(schema: schema, cloudKitDatabase: cloudKitDatabase)
+    let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
     do {
-      return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .automatic))
+      return try ModelContainer(for: schema, migrationPlan: NextBagMigrationPlan.self, configurations: configuration)
     } catch {
-      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
-        .error("Synced store failed to open, using local storage: \(error.localizedDescription, privacy: .public)")
-      do {
-        return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .none))
-      } catch {
-        fatalError("Could not open the local store: \(error)")
-      }
+      logger.error("Store failed to open with the migration plan: \(error.localizedDescription, privacy: .public)")
+    }
+    do {
+      return try ModelContainer(for: schema, configurations: configuration)
+    } catch {
+      logger.error("Store failed to open: \(error.localizedDescription, privacy: .public)")
+      return nil
     }
   }
 }

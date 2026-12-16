@@ -31,6 +31,9 @@ struct SetEditorView: View {
   @State private var isFillingFromCatalog = false
   @State private var catalogMessage: String?
   @State private var catalogNeedsKey = false
+  @State private var isShowingCamera = false
+  /// The add form's offer to set up the catalog key, once turned down.
+  @AppStorage("rebrickableKeyTipDismissed") private var keyTipDismissed = false
 
   private enum Field: Hashable { case name, setNumber, theme, pieces }
 
@@ -68,24 +71,23 @@ struct SetEditorView: View {
   var body: some View {
     NavigationStack {
       Form {
+        if showsKeyTip {
+          keyTip
+        }
+
         if isAdding {
           PhotoLookupSection(
             lookup: photoLookup,
             selectedSetNumber: draft.setNumber,
             keepsPhoto: $keepsLookupPhoto,
             onPhoto: lookUp(photo:),
-            onPick: pick
+            onPick: pick,
+            onTakePhoto: { isShowingCamera = true }
           )
         }
 
         Section {
-          LabeledContent("Name") {
-            TextField("Name", text: $draft.name, prompt: Text("Required"))
-              .labelsHidden()
-              .focused($focusedField, equals: .name)
-              .submitLabel(.next)
-              .onSubmit { focusedField = .setNumber }
-          }
+          // The number comes first: with a catalog key, Return fills in the rest.
           LabeledContent("Set number") {
             TextField("Set number", text: $draft.setNumber, prompt: Text("e.g. 75316"))
               .labelsHidden()
@@ -96,12 +98,19 @@ struct SetEditorView: View {
               .textInputAutocapitalization(.never)
               #endif
               .submitLabel(.next)
-              .onSubmit { focusedField = .theme }
+              .onSubmit(setNumberSubmitted)
             Button("Fill from Catalog", systemImage: "text.magnifyingglass", action: fillFromCatalog)
               .labelStyle(.iconOnly)
               .buttonStyle(.borderless)
               .disabled(draft.cleaned.setNumber.isEmpty || isFillingFromCatalog)
               .help("Fill in the name, theme and pieces from the catalog")
+          }
+          LabeledContent("Name") {
+            TextField("Name", text: $draft.name, prompt: Text("Required"))
+              .labelsHidden()
+              .focused($focusedField, equals: .name)
+              .submitLabel(.next)
+              .onSubmit { focusedField = .theme }
           }
           LabeledContent("Theme") {
             HStack(spacing: 8) {
@@ -194,6 +203,14 @@ struct SetEditorView: View {
         }
       }
     }
+    #if os(iOS)
+    // Shown from here, not from the photo section's row: a full-screen view
+    // presented from inside a form row closes when the row redraws.
+    .fullScreenCover(isPresented: $isShowingCamera) {
+      CameraPicker(onCapture: lookUp(photo:)) { isShowingCamera = false }
+        .ignoresSafeArea()
+    }
+    #endif
     .onDisappear { lookupTask?.cancel() }
     .onChange(of: serviceSettings?.rebrickableKey) { _, key in
       // A key added mid-lookup: finish the lookup with the same photo.
@@ -203,6 +220,40 @@ struct SetEditorView: View {
     #if os(macOS)
     .frame(minWidth: 420, minHeight: 300)
     #endif
+  }
+
+  /// Offered once on the add form until there's a key or it's turned down.
+  private var showsKeyTip: Bool {
+    isAdding && !keyTipDismissed && serviceSettings?.hasRebrickableKey == false
+  }
+
+  private var keyTip: some View {
+    Section {
+      VStack(alignment: .leading, spacing: 6) {
+        Text("Fill in sets from the catalog")
+          .font(.brick(.headline))
+          .foregroundStyle(BrickPalette.ink)
+        Text("Add a free Rebrickable key once, and typing a set number fills in its name, theme and pieces. Finding a set from a photo of pieces needs it too.")
+          .font(.callout)
+          .foregroundStyle(BrickPalette.inkSecondary)
+      }
+      .multilineTextAlignment(.leading)
+      .padding(.vertical, 4)
+      NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+      Button("Not Now") { keyTipDismissed = true }
+    }
+  }
+
+  /// Return in the set number field: fills in the details from the catalog
+  /// when nothing's been typed yet, else moves on to the name.
+  private func setNumberSubmitted() {
+    if draft.cleaned.name.isEmpty, serviceSettings?.hasRebrickableKey == true, !draft.cleaned.setNumber.isEmpty {
+      // The fill writes the name and theme, so nothing typed meanwhile is lost.
+      focusedField = nil
+      fillFromCatalog()
+    } else {
+      focusedField = .name
+    }
   }
 
   private func save() {

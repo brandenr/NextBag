@@ -26,17 +26,19 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 | Path | What it holds |
 |---|---|
-| `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, duplicate merge on launch |
+| `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container opened through the migration plan, duplicate merge and Keychain reload on activation, Mac Settings window, menu commands |
+| `Source/Models/NextBagSchema.swift` | `NextBagSchemaV1`, `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
+| `Source/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
 | `Source/Models/SetKind.swift` | Project Set (rebuilding, tracks progress) or Built Set (still built when added, no progress), and the list's kind filter |
 | `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
-| `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
+| `Source/Views/` | Split-view list, set detail (two columns when wide), the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, `PhotoViewer` (zoom, cover, delete), `SetGridView` (cards beside the list), `PendingDeletes` and `UndoToast`, `CollectionCommands` (File > Add Set, Command-N), the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
 | `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
 | `Source/Features/CatalogPictures/` | Fill missing set pictures from the catalog: `CatalogPictureBackfill` (progress, Stop, rate pacing) and its Settings section. `CatalogPictureFetcher` (in `Services`) downloads and shrinks one picture |
-| `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), `LegoSet.coverPhoto` and `needsCatalogPicture` |
+| `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), the picked-cover mark, `LegoSet.coverPhoto`, `chooseCover` and `needsCatalogPicture` |
 | `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
 | `Source/Features/BrickSpill/` | Shake to spill bricks: `.brickSpill()` overlay, SpriteKit `BrickSpillScene`, shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules, View > Spill Bricks command |
 | `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
@@ -81,7 +83,7 @@ features. In this repo that means:
 
 - CloudKit model rules: every stored property is optional or has a default,
   every relationship is optional, and nothing is `@Attribute(.unique)`.
-  Breaking one makes the synced store fail to load; `makeContainer` then
+  Breaking one makes the synced store fail to load; the app then
   logs the error and opens a local-only store, so sync stops. Read `photos` through
   `LegoSet.sortedPhotos`.
 - Schema changes after the first TestFlight build must be additive (new
@@ -117,8 +119,26 @@ features. In this repo that means:
   "Catalog picture" on pictures it fetches and "Pieces photo" on the add-by-photo
   shot; anything else is the user's own. Cards and the Duo screens show
   `coverPhoto` (newest own photo, else the catalog picture, else the pieces
-  photo), never `sortedPhotos.first`. Catalog pictures are 1024 px JPEGs so
-  they sync cheaply, and need no schema change.
+  photo), never `sortedPhotos.first`. A cover the user picks is marked by a
+  "Cover photo · " prefix on its caption (`LegoSet.chooseCover`), which keeps
+  its role and needs no schema change; the picked cover beats the usual order.
+  Catalog pictures are 1024 px JPEGs, and photos the user adds or takes are
+  stored at most `ImageDownscaler.storageEdge` across, so they sync cheaply.
+- Stores open through `NextBagMigrationPlan` (`NextBagStore.schema`). To change
+  the models, freeze the current ones in `NextBagSchemaV1`, add a new version
+  and a lightweight stage, keep the change additive, update
+  `CloudKit/NextBag.ckdb`, and run the "CloudKit schema" workflow and the
+  Production deploy before the next TestFlight build.
+- Deletes go through the window's `PendingDeletes`: the items are hidden, an
+  Undo toast shows for a few seconds, then `ModelContext.deleteAndSave` deletes
+  and saves (rolling back on failure). Lists filter out `isHidden` items. A
+  set's delete asks for confirmation first.
+- Present sheets and full-screen views (such as the camera) from the form or
+  screen, never from inside a form or list row: a row that redraws closes
+  what it presented. Buttons that share a form or list row need a non-default
+  style (`.plain`, `.borderless`, `.brick`), or a tap fires all of them.
+- Large images decode off the main actor (`SetPhotoImage`, `CameraPicker`,
+  `ImageDownscaler`).
 - `NextBag-Info.plist` stays outside `Source/` so the synchronized group
   doesn't copy it as a resource.
 

@@ -10,9 +10,12 @@ struct PhotoLookupSection: View {
   @Binding var keepsPhoto: Bool
   var onPhoto: (Data) -> Void
   var onPick: (SetCandidate) -> Void
+  /// Opens the camera. The form shows it rather than this section: a
+  /// full-screen view presented from inside a form row closes as soon as
+  /// the row redraws, which closed the camera the moment it opened.
+  var onTakePhoto: () -> Void = {}
 
   @State private var pickerItem: PhotosPickerItem?
-  @State private var isShowingCamera = false
   @State private var loadFailed = false
 
   var body: some View {
@@ -48,19 +51,13 @@ struct PhotoLookupSection: View {
       guard let item else { return }
       Task { await load(item) }
     }
-    #if os(iOS)
-    .fullScreenCover(isPresented: $isShowingCamera) {
-      CameraPicker(onCapture: onPhoto) { isShowingCamera = false }
-        .ignoresSafeArea()
-    }
-    #endif
   }
 
   private var photoButtons: some View {
     HStack(spacing: 12) {
       #if os(iOS)
       if CameraPicker.isAvailable {
-        Button("Take Photo", systemImage: "camera") { isShowingCamera = true }
+        Button("Take Photo", systemImage: "camera", action: onTakePhoto)
           .buttonStyle(.brick(.blue))
       }
       #endif
