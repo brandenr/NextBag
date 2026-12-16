@@ -1,5 +1,4 @@
 import Foundation
-import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -18,11 +17,8 @@ struct PieceFinderView: View {
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
   @State private var model = PieceFinderModel()
   @State private var searchTask: Task<Void, Never>?
-  @State private var photoTask: Task<Void, Never>?
   @State private var partNumber = ""
-  @State private var pickerItem: PhotosPickerItem?
-  @State private var photoLoadFailed = false
-  @State private var isShowingCamera = false
+  @State private var photoInput = PhotoInput()
   @FocusState private var isTypingNumber: Bool
 
   init(onSelect: ((LegoSet) -> Void)? = nil) {
@@ -71,21 +67,16 @@ struct PieceFinderView: View {
         }
       }
     }
-    #if os(iOS)
-    // Shown from the screen, not from a form row: a full-screen view
-    // presented from inside a row closes when the row redraws.
-    .fullScreenCover(isPresented: $isShowingCamera) {
-      CameraPicker(onCapture: lookUp(photo:)) { isShowingCamera = false }
-        .ignoresSafeArea()
-    }
-    #endif
-    .onChange(of: pickerItem) { _, item in
-      guard let item else { return }
-      photoTask?.cancel()
-      photoTask = Task { await loadPicked(item) }
+    // On the screen, not a form row: a full-screen view presented from
+    // inside a row closes when the row redraws. A newer pick, a typed
+    // search or leaving the screen cancels a photo still loading, so a slow
+    // photo never replaces the search the person asked for since.
+    .photoInput(photoInput) { photo in
+      lookUp(photo: photo)
+      return .used
     }
     .onDisappear {
-      photoTask?.cancel()
+      photoInput.cancel()
       searchTask?.cancel()
     }
     #if os(macOS)
@@ -109,21 +100,10 @@ struct PieceFinderView: View {
       Text("Photograph one loose piece, close up on a plain background. Printed pieces and stickers narrow it down best.")
         .font(.callout)
         .foregroundStyle(BrickPalette.inkSecondary)
-      HStack(spacing: 12) {
-        #if os(iOS)
-        if CameraPicker.isAvailable {
-          Button("Take Photo", systemImage: "camera") { isShowingCamera = true }
-            .buttonStyle(.brick(.blue))
-        }
-        #endif
-        PhotosPicker(selection: $pickerItem, matching: .images) {
-          Label("Choose Photo", systemImage: "photo")
-        }
-        .buttonStyle(.brick(.yellow))
-      }
-      .disabled(isLooking || !hasKey)
-      .padding(.vertical, 4)
-      if photoLoadFailed {
+      PhotoSourceButtons(input: photoInput, libraryTitle: "Choose Photo")
+        .disabled(isLooking || !hasKey)
+        .padding(.vertical, 4)
+      if photoInput.loadFailed {
         Text("That photo couldn't be loaded.")
           .font(.footnote)
           .foregroundStyle(BrickPalette.danger)
@@ -240,24 +220,10 @@ struct PieceFinderView: View {
     let owned = ownedSetNumbers
     let current = currentServices
     isTypingNumber = false
-    photoTask?.cancel()
+    photoInput.cancel()
     searchTask?.cancel()
     searchTask = Task {
       await model.search(partNumber: text, services: current, ownedSetNumbers: owned)
-    }
-  }
-
-  private func loadPicked(_ item: PhotosPickerItem) async {
-    pickerItem = nil
-    photoLoadFailed = false
-    let data = await item.loadImageData()
-    // A newer pick, a typed search or leaving the screen cancels this load,
-    // so a slow photo never replaces the search the person asked for since.
-    guard !Task.isCancelled else { return }
-    if let data {
-      lookUp(photo: data)
-    } else {
-      photoLoadFailed = true
     }
   }
 }

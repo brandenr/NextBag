@@ -104,27 +104,6 @@ private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
 
 private let jpeg = Data("jpeg".utf8)
 
-/// A solid-color PNG, standing in for a catalog picture.
-private func pngData(width: Int, height: Int) -> Data {
-  let context = CGContext(
-    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-  )!
-  context.setFillColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1)
-  context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-  let output = NSMutableData()
-  let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.png.identifier as CFString, 1, nil)!
-  CGImageDestinationAddImage(destination, context.makeImage()!, nil)
-  CGImageDestinationFinalize(destination)
-  return output as Data
-}
-
-private func pixelSize(of data: Data) -> (width: Int, height: Int)? {
-  guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-  return (image.width, image.height)
-}
-
 // MARK: - Which photo shows
 
 struct SetPictureRulesTests {
@@ -162,10 +141,10 @@ struct CatalogPictureFetcherTests {
   private let url = URL(string: "https://cdn.rebrickable.com/media/sets/70708-1.jpg")!
 
   @Test func downloadsAndShrinksThePicture() async throws {
-    let http = ImageHTTPClient(body: pngData(width: 1600, height: 1200))
+    let http = ImageHTTPClient(body: TestImages.png(width: 1600, height: 1200))
     let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: http, maxEdge: 400)
     let data = try await fetcher.picture(forSetNumber: "70708")
-    let size = try #require(pixelSize(of: data))
+    let size = try #require(TestImages.pixelSize(of: data))
     #expect(max(size.width, size.height) == 400)
     #expect(http.requests.map(\.url) == [url])
     // The key belongs to the catalog's API, never the image download.
@@ -178,7 +157,7 @@ struct CatalogPictureFetcherTests {
   }
 
   @Test func onlySecureAddressesAreDownloaded() async {
-    let http = ImageHTTPClient(body: pngData(width: 10, height: 10))
+    let http = ImageHTTPClient(body: TestImages.png(width: 10, height: 10))
     let plain = URL(string: "http://example.com/70708.jpg")!
     let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": plain]), http: http)
     await #expect(throws: ServiceError.notFound) { try await fetcher.picture(forSetNumber: "70708") }

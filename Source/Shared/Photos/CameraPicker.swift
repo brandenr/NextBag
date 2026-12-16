@@ -3,8 +3,11 @@ import SwiftUI
 import UIKit
 
 /// The system camera, for photographing pieces. SwiftUI has no camera view
-/// of its own, so this wraps `UIImagePickerController`.
+/// of its own, so this wraps `UIImagePickerController`. Screens use it
+/// through `PhotoInput` and `.photoInput`, which present it.
 struct CameraPicker: UIViewControllerRepresentable {
+  /// Pixels across the longest edge of the photo handed back.
+  var maxEdge = ImageDownscaler.storageEdge
   /// Called with the photo as a JPEG, shortly after the camera closes.
   var onCapture: (Data) -> Void
   /// Called after a photo or a cancel, to close the camera.
@@ -38,18 +41,18 @@ struct CameraPicker: UIViewControllerRepresentable {
       parent.onFinish()
       guard let image else { return }
       let onCapture = parent.onCapture
+      let maxEdge = parent.maxEdge
       Task {
-        if let data = await Self.encode(image) { onCapture(data) }
+        if let data = await Self.encode(image, maxEdge: maxEdge) { onCapture(data) }
       }
     }
 
     /// A camera photo is 12 MP or more: encoding it at full size on the main
-    /// thread stalls the screen. This shrinks it to the size photos are
-    /// stored at, upright.
+    /// thread stalls the screen. This shrinks it to `maxEdge`, upright.
     @concurrent
-    nonisolated private static func encode(_ image: UIImage) async -> Data? {
+    nonisolated private static func encode(_ image: UIImage, maxEdge: Int) async -> Data? {
       guard let full = image.jpegData(compressionQuality: 0.9) else { return nil }
-      return ImageDownscaler.jpeg(from: full, maxEdge: ImageDownscaler.storageEdge) ?? full
+      return ImageDownscaler.jpeg(from: full, maxEdge: maxEdge) ?? full
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {

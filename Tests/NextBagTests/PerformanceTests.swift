@@ -265,24 +265,6 @@ struct BrickProgressBarTests {
   }
 }
 
-/// Test images drawn in code, so no picture files are needed.
-private enum TestImages {
-  static func png(width: Int, height: Int) -> Data {
-    let context = CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )!
-    context.setFillColor(CGColor(red: 0.9, green: 0.2, blue: 0.1, alpha: 1))
-    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-    let image = context.makeImage()!
-    let output = NSMutableData()
-    let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.png.identifier as CFString, 1, nil)!
-    CGImageDestinationAddImage(destination, image, nil)
-    CGImageDestinationFinalize(destination)
-    return output as Data
-  }
-}
-
 struct ImageDownscalerTests {
   @Test func shrinksTheLongestEdgeKeepingTheShape() throws {
     let image = try #require(ImageDownscaler.image(from: TestImages.png(width: 400, height: 200), maxEdge: 100))

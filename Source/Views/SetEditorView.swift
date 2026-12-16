@@ -32,7 +32,7 @@ struct SetEditorView: View {
   @State private var isFillingFromCatalog = false
   @State private var catalogMessage: String?
   @State private var catalogNeedsKey = false
-  @State private var isShowingCamera = false
+  @State private var photoInput = PhotoInput()
   @State private var isScanningBox = false
   /// The add form's offer to set up the catalog key, once turned down.
   @AppStorage(SettingsKey.rebrickableKeyTipDismissed) private var keyTipDismissed = false
@@ -82,9 +82,8 @@ struct SetEditorView: View {
             lookup: photoLookup,
             selectedSetNumber: draft.setNumber,
             keepsPhoto: $keepsLookupPhoto,
-            onPhoto: lookUp(photo:),
-            onPick: pick,
-            onTakePhoto: { isShowingCamera = true }
+            photoInput: photoInput,
+            onPick: pick
           )
         }
 
@@ -226,13 +225,13 @@ struct SetEditorView: View {
         }
       }
     }
-    #if os(iOS)
-    // Shown from here, not from the photo section's row: a full-screen view
+    // On the form, not the photo section's row: a full-screen view
     // presented from inside a form row closes when the row redraws.
-    .fullScreenCover(isPresented: $isShowingCamera) {
-      CameraPicker(onCapture: lookUp(photo:)) { isShowingCamera = false }
-        .ignoresSafeArea()
+    .photoInput(photoInput) { photo in
+      lookUp(photo: photo)
+      return .used
     }
+    #if os(iOS)
     .fullScreenCover(isPresented: $isScanningBox) {
       BoxNumberScanner { number in
         isScanningBox = false

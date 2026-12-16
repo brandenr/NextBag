@@ -1,5 +1,4 @@
 import OSLog
-import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -7,9 +6,10 @@ struct SetDetailView: View {
   @Environment(\.modelContext) private var modelContext
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Bindable var set: LegoSet
-  @State private var pickedPhotos: [PhotosPickerItem] = []
+  /// Up to ten at once, stored downscaled: a full-size camera photo is
+  /// several MB that every device would download through iCloud.
+  @State private var photoInput = PhotoInput(maxSelectionCount: 10, maxEdge: ImageDownscaler.storageEdge)
   @State private var photoError: String?
-  @State private var isLoadingPhotos = false
   /// Counts saves, so each one sets off a brick burst.
   @State private var photoSaves = 0
   @State private var isEditingDetails = false
@@ -59,10 +59,7 @@ struct SetDetailView: View {
     .onGeometryChange(for: Bool.self) { $0.size.width >= Self.twoColumnWidth } action: { isWide = $0 }
     .background(BrickPalette.baseplate)
     .navigationTitle(set.name)
-    .onChange(of: pickedPhotos) { _, items in
-      guard !items.isEmpty else { return }
-      Task { await addPhotos(items) }
-    }
+    .photoInput(photoInput, onStart: { photoError = nil }, onPhoto: addPhoto, onFinish: photosAdded)
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("Edit", systemImage: "pencil") { isEditingDetails = true }
@@ -196,13 +193,11 @@ struct SetDetailView: View {
         }
       }
       HStack(spacing: 14) {
-        PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 10, matching: .images) {
-          Label("Add Photos", systemImage: "photo.badge.plus")
-        }
-        .buttonStyle(.brick(.blue))
-        .disabled(isLoadingPhotos)
-        .brickBurst(trigger: photoSaves)
-        if isLoadingPhotos {
+        PhotoLibraryButton(input: photoInput, title: "Add Photos", systemImage: "photo.badge.plus")
+          .buttonStyle(.brick(.blue))
+          .disabled(photoInput.isLoading)
+          .brickBurst(trigger: photoSaves)
+        if photoInput.isLoading {
           BrickBuildingIndicator()
         }
       }
@@ -270,42 +265,23 @@ struct SetDetailView: View {
     }
   }
 
-  private func addPhotos(_ items: [PhotosPickerItem]) async {
-    pickedPhotos = []
-    photoError = nil
-    isLoadingPhotos = true
-    defer { isLoadingPhotos = false }
-    var failures = 0
-    var saved = 0
-    var saveFailed = false
-    for item in items {
-      do {
-        // Stored downscaled: a full-size camera photo is several MB that
-        // every device would download through iCloud.
-        if let data = try await item.loadTransferable(type: Data.self),
-           let stored = await Self.preparedForStorage(data) {
-          // Saved before the next photo loads, so it has its lasting ID
-          // while it's on screen. Nil when the set was deleted meanwhile.
-          do {
-            guard try set.addPhoto(stored) != nil else { break }
-            saved += 1
-          } catch {
-            saveFailed = true
-            break
-          }
-        } else {
-          failures += 1
-        }
-      } catch {
-        failures += 1
-      }
-    }
-    // One brick burst for the batch.
-    if saved > 0 { photoSaves += 1 }
-    if saveFailed {
+  /// Saves each photo before the next one loads, so it has its lasting ID
+  /// while it's on screen. Stops when the set was deleted meanwhile.
+  private func addPhoto(_ stored: Data) -> PhotoInput.Outcome {
+    do {
+      return try set.addPhoto(stored) != nil ? .used : .stop
+    } catch {
       photoError = "The photos couldn't be saved. Try again."
-    } else if failures > 0 {
-      reportPhotoFailures(failures)
+      return .stop
+    }
+  }
+
+  private func photosAdded(_ summary: PhotoInput.Summary) {
+    // One brick burst for the batch.
+    if summary.used > 0 { photoSaves += 1 }
+    // A failed save already said so.
+    if photoError == nil, summary.failed > 0 {
+      reportPhotoFailures(summary.failed)
     }
   }
 
@@ -314,11 +290,6 @@ struct SetDetailView: View {
 
   private func reportPhotoFailures(_ failures: Int) {
     photoError = failures == 1 ? "One photo couldn't be loaded." : "\(failures) photos couldn't be loaded."
-  }
-
-  @concurrent
-  nonisolated private static func preparedForStorage(_ data: Data) async -> Data? {
-    ImageDownscaler.jpeg(from: data, maxEdge: ImageDownscaler.storageEdge)
   }
 
   private func trimNotes() {
