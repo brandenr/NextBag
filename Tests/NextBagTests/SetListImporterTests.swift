@@ -18,6 +18,23 @@ private struct ImportCatalog: SetCatalog {
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
 }
 
+/// A catalog that, while it looks a set up, has the set added elsewhere, as
+/// another window or iCloud sync would.
+private struct SyncingCatalog: SetCatalog {
+  let container: ModelContainer
+  let arriving: String
+
+  func set(number: String) async throws -> CatalogSet {
+    let other = ModelContext(container)
+    other.insert(LegoSet(setNumber: arriving, name: "From iCloud", theme: ""))
+    try other.save()
+    throw ServiceError.notFound
+  }
+
+  func parts(inSet setNumber: String) async throws -> [CatalogPart] { [] }
+  func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
+}
+
 @MainActor
 struct SetListImporterTests {
   private func makeContainer() throws -> ModelContainer {
@@ -74,6 +91,26 @@ struct SetListImporterTests {
     #expect(importer.phase == .finished(.init(added: 2, skipped: 0, withoutDetails: 2)))
     let names = try container.mainContext.fetch(FetchDescriptor<LegoSet>()).map(\.name).sorted()
     #expect(names == ["Galaxy Explorer", "Set 21335"])
+  }
+
+  @Test func aSetAddedDuringTheLookupsIsNotAddedTwice() async throws {
+    let container = try makeContainer()
+    let importer = SetListImporter(pace: .zero)
+    await importer.importSets(
+      SetListParser.parse("21335"),
+      kind: .project,
+      catalog: SyncingCatalog(container: container, arriving: "21335"),
+      into: container.mainContext
+    )
+
+    let numbers = try container.mainContext.fetch(FetchDescriptor<LegoSet>()).map(\.setNumber)
+    #expect(numbers == ["21335"])
+    if case .finished(let summary) = importer.phase {
+      #expect(summary.added == 0)
+      #expect(summary.skipped == 1)
+    } else {
+      Issue.record("The import didn't finish: \(importer.phase)")
+    }
   }
 
   @Test func summariesReadAsOneLine() {

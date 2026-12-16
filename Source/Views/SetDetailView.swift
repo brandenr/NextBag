@@ -156,14 +156,16 @@ struct SetDetailView: View {
     InstructionsSection(
       setNumber: set.setNumber,
       saved: set.savedBooklets,
-      onFound: saveBooklets,
+      onFound: { saveBooklets($0, forSetNumber: $1) },
       onOpen: { openBooklet = $0 }
     )
   }
 
   /// Keeps booklets a lookup found, so they show next time without one.
-  private func saveBooklets(_ booklets: [InstructionBooklet]) {
+  private func saveBooklets(_ booklets: [InstructionBooklet], forSetNumber number: String) {
     guard isSetStillHere, !booklets.isEmpty else { return }
+    // The number was changed while the lookup ran: these are another set's.
+    guard OwnedSetMatcher.normalized(number) == OwnedSetMatcher.normalized(set.setNumber) else { return }
     let rawBefore = set.instructionsRaw
     let checkedBefore = set.instructionsCheckedAt
     set.savedBooklets = booklets

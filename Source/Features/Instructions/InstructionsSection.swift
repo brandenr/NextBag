@@ -20,7 +20,9 @@ struct InstructionsSection: View {
   var saved: [InstructionBooklet]
   var onOpen: ((InstructionBooklet) -> Void)?
   /// Called with what a lookup found, so the page can save it with the set.
-  var onFound: (([InstructionBooklet]) -> Void)?
+  /// Gets the booklets found and the set number they were found for, so a
+  /// lookup that finishes after the number changed can be ignored.
+  var onFound: (([InstructionBooklet], String) -> Void)?
 
   @Environment(\.services) private var services
   @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
@@ -30,7 +32,7 @@ struct InstructionsSection: View {
   init(
     setNumber: String,
     saved: [InstructionBooklet] = [],
-    onFound: (([InstructionBooklet]) -> Void)? = nil,
+    onFound: (([InstructionBooklet], String) -> Void)? = nil,
     onOpen: ((InstructionBooklet) -> Void)? = nil
   ) {
     self.setNumber = setNumber
@@ -116,7 +118,7 @@ struct InstructionsSection: View {
       Task {
         await lookup.load(setNumber: number, from: provider)
         if case .loaded(let booklets) = lookup.currentPhase(for: number) {
-          onFound?(booklets)
+          onFound?(booklets, number)
         }
       }
     }

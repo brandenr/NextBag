@@ -104,6 +104,14 @@ final class SetListImporter {
     }
 
     guard !Task.isCancelled else { return stopEarly() }
+    // Sets may have arrived during the lookups, from another window or
+    // through iCloud: check again so none is added twice.
+    if let current = try? context.fetch(FetchDescriptor<LegoSet>()) {
+      let owned = Set(current.map { OwnedSetMatcher.normalized($0.setNumber) })
+      let before = drafts.count
+      drafts.removeAll { owned.contains(OwnedSetMatcher.normalized($0.setNumber)) }
+      summary.skipped += before - drafts.count
+    }
     let now = Date.now
     var inserted: [LegoSet] = []
     for (index, draft) in drafts.enumerated() {
