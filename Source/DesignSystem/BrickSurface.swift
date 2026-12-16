@@ -6,7 +6,11 @@ enum BrickMetrics {
   static let studHeight: CGFloat = 6
   /// Distance between stud centers when a brick fits studs to its width.
   static let studPitch: CGFloat = 28
-  /// Widest a single stud is drawn, so wide bricks keep round-looking studs.
+  /// A stud's width as a share of the distance between studs. Real bricks
+  /// sit near 0.6, which leaves a clear gap between neighbors.
+  static let studWidthRatio: CGFloat = 0.55
+  /// Widest a single stud is drawn when a set number of studs shares a
+  /// brick's width, so a wide brick with few studs keeps round-looking ones.
   static let maximumStudWidth: CGFloat = 18
   /// Height of the shaded side under the face of a resting brick.
   static let sideDepth: CGFloat = 6
@@ -28,7 +32,8 @@ extension Font {
 /// which `brickBackground` does for you.
 struct BrickSurface: View {
   var color: BrickColor
-  /// `nil` fits studs to the width.
+  /// `nil` fits as many studs as the width holds at `BrickMetrics.studPitch`,
+  /// like a real brick. A number spreads exactly that many across the width.
   var studCount: Int? = nil
   /// Sinks the face into its side, for pressed buttons.
   var isPressed = false
@@ -66,15 +71,43 @@ struct BrickSurface: View {
 enum BrickGeometry {
   /// Where studs go on a brick of the given width. Studs overlap the face
   /// a little so no seam shows between them.
+  ///
+  /// With `count` set, exactly that many studs share the width evenly, for
+  /// bricks drawn at a fixed size. With `count` `nil`, studs keep one size
+  /// and one pitch whatever the width, and the row sits centered, so a wide
+  /// brick gains studs instead of stretching two far apart.
   nonisolated static func studRects(width: CGFloat, top: CGFloat, count: Int?) -> [CGRect] {
-    guard width > 0 else { return [] }
-    let studs = max(1, count ?? Int(width / BrickMetrics.studPitch))
-    let pitch = width / CGFloat(studs)
-    let studWidth = min(pitch * 0.55, BrickMetrics.maximumStudWidth)
+    guard width > 0, width.isFinite else { return [] }
+    let studs: Int
+    let studPitch: CGFloat
+    let firstCenter: CGFloat
+    if let count {
+      studs = max(1, count)
+      studPitch = width / CGFloat(studs)
+      firstCenter = studPitch / 2
+    } else {
+      studs = fittedStudCount(width: width)
+      studPitch = BrickMetrics.studPitch
+      // Center the row; a brick narrower than one pitch gets one middle stud.
+      firstCenter = (width - studPitch * CGFloat(studs - 1)) / 2
+    }
+    let studWidth = min(
+      studPitch * BrickMetrics.studWidthRatio,
+      BrickMetrics.maximumStudWidth,
+      width * BrickMetrics.studWidthRatio
+    )
     return (0..<studs).map { index in
-      let centerX = pitch * (CGFloat(index) + 0.5)
+      let centerX = firstCenter + studPitch * CGFloat(index)
       return CGRect(x: centerX - studWidth / 2, y: top, width: studWidth, height: BrickMetrics.studHeight + 2)
     }
+  }
+
+  /// How many studs a brick of the given width holds at
+  /// `BrickMetrics.studPitch`, never fewer than one.
+  nonisolated static func fittedStudCount(width: CGFloat) -> Int {
+    guard width.isFinite, width > 0 else { return 1 }
+    // The cap keeps an absurd width from overflowing `Int`.
+    return max(1, Int(min(width / BrickMetrics.studPitch, 10_000).rounded(.down)))
   }
 }
 

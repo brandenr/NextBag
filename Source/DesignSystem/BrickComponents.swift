@@ -62,7 +62,8 @@ struct BrickCard<Content: View>: View {
 // MARK: - Tag
 
 /// A small brick naming a theme or status. Theme tags take their color from
-/// `BrickColor.forTheme`, so a theme looks the same everywhere.
+/// `BrickColor.forTheme`, so a theme looks the same everywhere. Studs follow
+/// the tag's width, so a long name gets more studs rather than wider gaps.
 struct BrickTag: View {
   var text: String
   var color: BrickColor
@@ -83,7 +84,7 @@ struct BrickTag: View {
       .lineLimit(1)
       .padding(.horizontal, 10)
       .padding(.vertical, 3)
-      .brickBackground(color, studCount: 2)
+      .brickBackground(color)
   }
 }
 
@@ -171,4 +172,16 @@ struct BrickProgressBar: View {
     .accessibilityLabel("Rebuild progress")
     .accessibilityValue("\(BrickProgressMath.percent(progress)) percent")
   }
+}
+
+#Preview("Theme tags") {
+  VStack(alignment: .leading, spacing: 16) {
+    ForEach(["City", "Creator", "Star Wars", "Marvel Super Heroes", "DC Comics Super Heroes"], id: \.self) { theme in
+      BrickTag(theme: theme)
+    }
+    BrickTag("DC Comics Super Heroes", color: .yellow)
+      .dynamicTypeSize(.accessibility2)
+  }
+  .padding()
+  .background(BrickPalette.baseplate)
 }
