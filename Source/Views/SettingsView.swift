@@ -40,9 +40,12 @@ struct RebrickableKeyForm: View {
           .disabled(trimmedKey.isEmpty || trimmedKey == settings?.rebrickableKey)
         if settings?.hasRebrickableKey == true {
           Button("Remove Key", role: .destructive) {
-            key = ""
-            settings?.setRebrickableKey("")
-            status = "Key removed."
+            if settings?.setRebrickableKey("") == true {
+              key = ""
+              status = "Key removed."
+            } else {
+              status = "The key couldn't be removed from the Keychain. Try again."
+            }
           }
         }
         if let status {

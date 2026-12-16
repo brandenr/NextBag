@@ -74,6 +74,18 @@ struct RebrickableCatalogTests {
     #expect(!http.requests.contains { $0.url?.absoluteString.contains("/colors/7/") == true })
   }
 
+  @Test func longPartListsFollowTheNextPage() async throws {
+    func line(_ part: String) -> String {
+      #"{"part": {"part_num": "\#(part)", "name": "Brick \#(part)"}, "color": {"name": "Red"}, "quantity": 1, "is_spare": false}"#
+    }
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets/10294-1/parts?page_size=1000": [.init(status: 200, body: #"{"next": "https://rebrickable.com/api/v3/lego/sets/10294-1/parts/?page=2&page_size=1000", "results": [\#(line("a"))]}"#)],
+      "/api/v3/lego/sets/10294-1/parts?page_size=1000&page=2": [.init(status: 200, body: #"{"next": null, "results": [\#(line("b"))]}"#)],
+    ])
+    let parts = try await RebrickableCatalog(apiKey: "k", http: http, retryDelay: .zero).parts(inSet: "10294")
+    #expect(parts.map(\.partNumber) == ["a", "b"])
+  }
+
   @Test func themesRollUpToTheirTopLevel() {
     let names = RebrickableCatalog.topLevelThemeNames([
       RBTheme(id: 1, parentId: nil, name: "Star Wars"),

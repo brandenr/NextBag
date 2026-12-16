@@ -49,8 +49,8 @@ actor RebrickableCatalog: SetCatalog {
 
   func parts(inSet setNumber: String) async throws -> [CatalogPart] {
     let number = setNumber.contains("-") ? setNumber : "\(setNumber)-1"
-    let page: RBPage<RBSetPart> = try await get("sets/\(number)/parts/", query: [URLQueryItem(name: "page_size", value: "1000")])
-    return page.results.filter { !$0.isSpare }.map { line in
+    let lines: [RBSetPart] = try await allPages("sets/\(number)/parts/", maxPages: 5)
+    return lines.filter { !$0.isSpare }.map { line in
       CatalogPart(
         partNumber: line.part.partNum,
         name: line.part.name,
@@ -64,16 +64,15 @@ actor RebrickableCatalog: SetCatalog {
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     let partNum = try await rebrickablePartNumber(for: partNumber)
-    let colors: RBPage<RBPartColor> = try await get("parts/\(partNum)/colors/", query: [URLQueryItem(name: "page_size", value: "1000")])
-    let topColors = colors.results.sorted { $0.numSets > $1.numSets }.prefix(colorsPerPart)
+    let colors: [RBPartColor] = try await allPages("parts/\(partNum)/colors/", maxPages: 2)
+    let topColors = colors.sorted { $0.numSets > $1.numSets }.prefix(colorsPerPart)
     var seen = Set<String>()
     var found: [CatalogSet] = []
     for color in topColors {
-      let page: RBPage<RBSet> = try await get(
-        "parts/\(partNum)/colors/\(color.colorId)/sets/",
-        query: [URLQueryItem(name: "page_size", value: "1000")]
-      )
-      for set in page.results where seen.insert(set.setNum).inserted {
+      // A very common piece can be in thousands of sets; a few pages are
+      // plenty to rank by, and each page costs a rate-limited request.
+      let sets: [RBSet] = try await allPages("parts/\(partNum)/colors/\(color.colorId)/sets/", maxPages: 3)
+      for set in sets where seen.insert(set.setNum).inserted {
         found.append(try await catalogSet(set))
       }
     }
@@ -111,8 +110,8 @@ actor RebrickableCatalog: SetCatalog {
   private func themeName(_ themeID: Int?) async throws -> String {
     guard let themeID else { return "" }
     if themeNames == nil {
-      let page: RBPage<RBTheme> = try await get("themes/", query: [URLQueryItem(name: "page_size", value: "1000")])
-      themeNames = Self.topLevelThemeNames(page.results)
+      let themes: [RBTheme] = try await allPages("themes/", maxPages: 3)
+      themeNames = Self.topLevelThemeNames(themes)
     }
     return themeNames?[themeID] ?? ""
   }
@@ -138,6 +137,21 @@ actor RebrickableCatalog: SetCatalog {
     if printOf != nil || lowered.contains("print") { return .printed }
     if lowered.hasPrefix("minifig") { return .minifigure }
     return .brick
+  }
+
+  /// Reads a list, following Rebrickable's `next` page up to `maxPages`
+  /// pages of 1,000, so long lists aren't cut off at the first page.
+  private func allPages<Item: Decodable & Sendable>(_ path: String, maxPages: Int) async throws -> [Item] {
+    let size = URLQueryItem(name: "page_size", value: "1000")
+    var page: RBPage<Item> = try await get(path, query: [size])
+    var items = page.results
+    var number = 1
+    while page.next != nil, number < maxPages {
+      number += 1
+      page = try await get(path, query: [size, URLQueryItem(name: "page", value: String(number))])
+      items += page.results
+    }
+    return items
   }
 
   private func get<Response: Decodable & Sendable>(_ path: String, query: [URLQueryItem] = []) async throws -> Response {
@@ -172,6 +186,8 @@ actor RebrickableCatalog: SetCatalog {
 
 struct RBPage<Item: Decodable & Sendable>: Decodable, Sendable {
   var results: [Item]
+  /// The next page's address, when there is one.
+  var next: String?
 }
 
 struct RBSet: Decodable, Sendable {

@@ -27,6 +27,8 @@ final class ServiceSettings {
   func setRebrickableKey(_ key: String) -> Bool {
     let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
     let saved = keychain.set(trimmed, for: Self.rebrickableAccount)
+    // A key that couldn't be removed is still stored, so keep showing it.
+    guard saved || !trimmed.isEmpty else { return false }
     rebrickableKey = trimmed
     services = .live(rebrickableKey: trimmed)
     return saved
