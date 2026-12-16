@@ -85,13 +85,26 @@ struct DuoPostureReader<Content: View>: View {
   @Environment(\.duoPostureOverride) private var postureOverride
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var hinge: HingeStatus = .unavailable
+  /// The area's size with the keyboard ignored. The keyboard shrinks the
+  /// layout area but doesn't change how the phone is held, so the posture
+  /// comes from this. Without it, raising the keyboard on the closed cover
+  /// screen read as landscape and switched to the tented screen.
+  @State private var keyboardFreeSize: CGSize?
 
   var body: some View {
     GeometryReader { proxy in
       let posture = postureOverride
-        ?? DuoPosture.resolve(hinge: hinge, activeFolds: activeFolds(proxy), windowSize: proxy.size)
+        ?? DuoPosture.resolve(hinge: hinge, activeFolds: activeFolds(proxy), windowSize: keyboardFreeSize ?? proxy.size)
       content(DuoLayoutContext(posture: posture, size: proxy.size))
         .animation(reduceMotion ? BrickMotion.fade : BrickMotion.posture, value: posture)
+    }
+    .background {
+      GeometryReader { screen in
+        Color.clear.onChange(of: screen.size, initial: true) { _, size in keyboardFreeSize = size }
+      }
+      .ignoresSafeArea(.keyboard)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
     }
     #if os(iOS)
     // Fold regions alone don't always trigger layout; hinge updates do.

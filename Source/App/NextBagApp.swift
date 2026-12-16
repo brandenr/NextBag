@@ -6,11 +6,13 @@ import SwiftUI
 struct NextBagApp: App {
   @Environment(\.scenePhase) private var scenePhase
   private let container = NextBagApp.makeContainer()
+  @State private var serviceSettings = ServiceSettings()
 
   var body: some Scene {
     WindowGroup {
       ContentView()
-        .environment(\.services, AppServices.current)
+        .environment(\.services, serviceSettings.services)
+        .environment(serviceSettings)
     }
     .modelContainer(container)
     .onChange(of: scenePhase) { _, phase in

@@ -59,6 +59,13 @@ enum SetOrganizer {
     items.count(where: { BuildStatus(progress: $0.buildProgress) == status })
   }
 
+  /// The first candidate still in `items`, else the first item. Picks the
+  /// set a one-set screen (Duo tented or tabletop) shows; a candidate that
+  /// was deleted drops out of `items` and is skipped.
+  static func focus<Item: Equatable>(preferring candidates: Item?..., in items: [Item]) -> Item? {
+    candidates.lazy.compactMap { $0 }.first { items.contains($0) } ?? items.first
+  }
+
   static func matches(_ item: some SetSortable, query: String) -> Bool {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return true }

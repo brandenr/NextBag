@@ -17,9 +17,10 @@ protocol InstructionsProvider: Sendable {
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet]
 }
 
-/// Identifies parts in a photo (planned source: Brickognize).
+/// Identifies what a photo shows: single parts, a whole set or a minifigure
+/// (source: Brickognize). Results come most likely first.
 protocol PartRecognizer: Sendable {
-  func recognizeParts(inImage imageData: Data) async throws -> [PartMatch]
+  func recognize(imageData: Data) async throws -> [RecognizedItem]
 }
 
 /// The network seam every web-backed service uses, so tests never go online.

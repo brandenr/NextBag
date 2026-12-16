@@ -7,8 +7,15 @@ struct ContentView: View {
   @Query private var sets: [LegoSet]
   @AppStorage("setSortOrder") private var sortOrder: SetSortOrder = .theme
   @State private var selection: LegoSet?
+  /// The set the one-set postures (tented, tabletop) show. Kept apart from
+  /// `selection` so a posture change never opens a set in the list, and
+  /// cleared when the list's selection changes so a new pick wins.
+  @State private var oneSetFocus: LegoSet?
   @State private var searchText = ""
   @State private var isAddingSet = false
+  /// The set whose details sheet is open from the list.
+  @State private var editingSet: LegoSet?
+  @State private var isShowingSettings = false
   /// Opens a just-added set after its brick lands; cancelled if the user
   /// picks or deletes something first.
   @State private var pendingSelection: Task<Void, Never>?
@@ -25,10 +32,10 @@ struct ContentView: View {
     SetOrganizer.sections(for: sets, order: .progress).flatMap(\.items)
   }
 
-  /// What the one-set postures (tented, tabletop) show: the selected set,
-  /// or else the first rebuild under way.
+  /// What the one-set postures (tented, tabletop) show: the set they
+  /// pinned, else the selected set, else the first rebuild under way.
   private var focusedSet: LegoSet? {
-    selection ?? setsByProgress.first
+    SetOrganizer.focus(preferring: oneSetFocus, selection, in: setsByProgress)
   }
 
   var body: some View {
@@ -38,10 +45,13 @@ struct ContentView: View {
         // Standing on the table: a hands-free view of one rebuild.
         TentedSetView(set: focusedSet)
           .onAppear(perform: pinFocusedSet)
+          // Re-pin if the pinned set goes away (deleted here or by sync).
+          .onChange(of: focusedSet, pinFocusedSet)
       case .tabletop:
         if let focusedSet, context.panes.secondary != nil {
-          TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $selection)
+          TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $oneSetFocus)
             .onAppear(perform: pinFocusedSet)
+            .onChange(of: focusedSet, pinFocusedSet)
         } else {
           clearOfHinge(context)
         }
@@ -61,15 +71,27 @@ struct ContentView: View {
       }
     }
     .sheet(isPresented: $isAddingSet) {
-      AddSetView { newSet in select(added: newSet) }
+      SetEditorView(mode: .add) { newSet in select(added: newSet) }
     }
+    .sheet(item: $editingSet) { set in
+      SetEditorView(mode: .edit(set))
+    }
+    .sheet(isPresented: $isShowingSettings) {
+      SettingsView()
+    }
+    .onChange(of: selection) { oneSetFocus = nil }
   }
 
-  /// Selects the set a one-set posture opened on. Otherwise placing its
-  /// last brick moves it down the progress order and the screen would
-  /// switch to a different set mid-tap.
+  /// Pins the set a one-set posture opened on: the one already pinned
+  /// (kept between tented and tabletop), else the list's selection.
+  /// Otherwise placing its last brick moves it down the progress order and
+  /// the screen would switch to a different set mid-tap.
+  ///
+  /// Pins to `oneSetFocus`, never `selection`: on iPhone a selection pushes
+  /// the set's page, so pinning there opened a set the user never picked
+  /// once the phone left the posture.
   private func pinFocusedSet() {
-    if selection == nil { selection = setsByProgress.first }
+    oneSetFocus = focusedSet
   }
 
   /// The usual layout, kept to one side of a hinge too close to an edge
@@ -96,7 +118,7 @@ struct ContentView: View {
   private var setList: some View { setList(selectsOnTap: false) }
 
   /// - Parameter selectsOnTap: Outside a split view's sidebar, iPhone lists
-  ///   don't reliably select rows on tap, so the book layout selects by hand.
+  ///   don't select rows on tap, so the book layout's rows are buttons.
   private func setList(selectsOnTap: Bool) -> some View {
     List(selection: $selection) {
       // Mounted even when empty, so the first set added still drops in.
@@ -110,15 +132,30 @@ struct ContentView: View {
       ForEach(sections) { section in
         Section {
           ForEach(section.items) { set in
-            SetRow(set: set)
-              .tag(set)
-              .contentShape(.rect)
-              // Simultaneous, so it never takes the tap from the list's own selection.
-              .simultaneousGesture(TapGesture().onEnded { if selectsOnTap { selection = set } })
-              .listRowBackground(BrickPalette.tile)
-              .contextMenu {
-                Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+            // No tap gesture on a selectable row: even a simultaneous one
+            // cancels the list's own touch, so the row never gets selected.
+            Group {
+              if selectsOnTap {
+                Button { selection = set } label: { SetRow(set: set).contentShape(.rect) }
+                  .buttonStyle(.plain)
+              } else {
+                SetRow(set: set)
               }
+            }
+            .tag(set)
+            .listRowBackground(BrickPalette.tile)
+            .contextMenu {
+              Button("Edit Details", systemImage: "pencil") { editingSet = set }
+              Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+            }
+            .swipeActions(edge: .leading) {
+              Button("Edit", systemImage: "pencil") { editingSet = set }
+                .tint(BrickColor.blue.fill)
+            }
+            // Custom swipe actions turn off the one .onDelete would add, so it's spelled out.
+            .swipeActions(edge: .trailing) {
+              Button("Delete", systemImage: "trash", role: .destructive) { delete(set) }
+            }
           }
           .onDelete { offsets in
             offsets.map { section.items[$0] }.forEach(delete)
@@ -159,6 +196,9 @@ struct ContentView: View {
       ToolbarItem(placement: .primaryAction) {
         Button("Add Set", systemImage: "plus") { isAddingSet = true }
       }
+      ToolbarItem {
+        Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+      }
     }
   }
 
@@ -188,6 +228,7 @@ struct ContentView: View {
 
   private func delete(_ set: LegoSet) {
     pendingSelection?.cancel()
+    if editingSet == set { editingSet = nil }
     if selection == set { selection = nil }
     modelContext.delete(set)
   }

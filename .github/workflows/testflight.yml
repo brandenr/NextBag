@@ -1,19 +1,14 @@
 name: TestFlight upload
 
 # Archives NextBag for iOS and macOS and uploads both to TestFlight.
-# Runs only on merges to main (and by hand) to keep Mac runner minutes low.
+# Runs only by hand (Actions → TestFlight upload → Run workflow, on main),
+# never on merges, to keep Mac runner minutes low.
 # Signing is manual and short-lived: each run makes its own distribution
 # certificates and App Store profiles through the App Store Connect API key,
 # signs with them, then deletes them. Nothing signing-related lives in the
 # repo, and cloud-managed signing (which Apple refuses for some keys) isn't
 # used. The key needs the Admin role to manage certificates and profiles.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.github/instructions/**'
   workflow_dispatch:
 
 permissions:

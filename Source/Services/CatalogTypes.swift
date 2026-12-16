@@ -30,10 +30,21 @@ struct InstructionBooklet: Hashable, Sendable {
   var pdfURL: URL
 }
 
-/// A part a photo might show, with how sure the recognizer is (0...1).
-struct PartMatch: Hashable, Sendable {
-  var part: CatalogPart
+/// Something a photo might show (a part, a whole set or a minifigure), with
+/// how sure the recognizer is (0...1). IDs are the recognizer's own, which
+/// for Brickognize are BrickLink numbers.
+struct RecognizedItem: Hashable, Sendable, Identifiable {
+  enum Kind: String, Hashable, Sendable {
+    case part, set, minifigure, other
+  }
+
+  var kind: Kind
+  var itemID: String
+  var name: String
+  var imageURL: URL?
   var confidence: Double
+
+  var id: String { "\(kind.rawValue)|\(itemID)" }
 }
 
 enum ServiceError: Error, Equatable, Sendable {
@@ -41,4 +52,13 @@ enum ServiceError: Error, Equatable, Sendable {
   case notConfigured(feature: String)
   case notFound
   case badResponse(statusCode: Int)
+  /// The service answered with something the app couldn't read.
+  case unreadableResponse
+}
+
+extension ServiceError {
+  var isNotConfigured: Bool {
+    if case .notConfigured = self { return true }
+    return false
+  }
 }

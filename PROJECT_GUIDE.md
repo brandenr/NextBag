@@ -29,9 +29,13 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container, duplicate merge on launch |
 | `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models |
 | `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number) and search |
+| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme and pieces; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
-| `Source/Views/` | Split-view list, set detail, add-set sheet, the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
-| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher` |
+| `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
+| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
+| `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
+| `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
+| `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
 | `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
 | `CloudKit/NextBag.ckdb` | CloudKit schema for the models; checked by `CloudKitSchemaTests` (generator in `CloudKitSchemaFile.swift`), loaded by `.github/workflows/cloudkit-schema.yml` |
@@ -48,7 +52,8 @@ features. In this repo that means:
   `@Environment(\.services)`, never construct a client. Web services take an
   `HTTPClient`, so tests never go online.
 - **Adding an integration:** write the live type conforming to its protocol,
-  set it in `AppServices.current`, and test against a fake (see
+  build it in `AppServices.live(rebrickableKey:)`, and test against a fake
+  (`FakeHTTPClient` for web services) (see
   `Tests/NextBagTests/ServiceTests.swift`). Until then
   `UnconfiguredService` throws `ServiceError.notConfigured`, which a view can
   show as "coming soon".
@@ -64,6 +69,11 @@ features. In this repo that means:
   holds only UI, and widgets or a watch app can reuse the core.
 
 ## Invariants
+
+- API keys are the user's own, typed in Settings and kept in the Keychain
+  (`KeychainStore`, synced with iCloud Keychain). Never commit a key or put
+  one in the Info.plist. `ServiceSettings` rebuilds `AppServices` when the
+  key changes; views read `@Environment(\.services)`.
 
 - CloudKit model rules: every stored property is optional or has a default,
   every relationship is optional, and nothing is `@Attribute(.unique)`.
@@ -86,6 +96,9 @@ features. In this repo that means:
   before their first sync; `SeedImporter.mergeSeededDuplicates` keeps the copy with the
   most progress (then photos, then oldest) and moves the rest onto it. Sets
   added by hand have no `seedKey` and are never merged.
+- A set's name, number, theme and pieces are added and edited through `SetEditorView` and
+  `SetDetailsDraft`, never with text fields bound straight to the model, so
+  Cancel works and every save is cleaned the same way.
 - Sorting and grouping rules live in `SetOrganizer` and are tested through
   `SetSortable`, never re-implemented in views.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
@@ -117,7 +130,14 @@ by hand, so the look and motion stay consistent:
   keeps content off the hinge. Postures: `.cover`, `.tented`, `.book`,
   `.tabletop`, `.flat`, and `.standard` on every other device. Set
   `\.duoPostureOverride` to preview or UI-test a posture. Posture and pane
-  math is pure and tested in `DuoPostureTests`.
+  math is pure and tested in `DuoPostureTests`. The reader resolves the
+  posture from the size with the keyboard ignored, since the keyboard
+  changes the layout area but not how the phone is held. One-set screens
+  (tented, tabletop) keep their own focus (`SetOrganizer.focus`) and never
+  write the list's selection: on iPhone a selection pushes the set's page.
+- **Selectable lists:** never put a tap gesture on a row of a `List(selection:)`,
+  not even `simultaneousGesture`; it cancels the list's own touch and the row
+  can't be selected. Where a list must select by hand, make the row a button.
 - **Pure logic stays testable:** layout and step math live in
   `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,
   `DuoPosture.resolve`, `DuoPanes`) with Swift Testing suites; grouping and
@@ -129,7 +149,8 @@ by hand, so the look and motion stay consistent:
   builds for macOS on every PR. Its job name, `NextBag build and tests`,
   is the required check in `.github/repo-governance.json`.
 - TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
-  macOS on merges to `main` and uploads both with an Admin-role App Store
+  macOS when run by hand from the Actions tab (never on merges, to save Mac
+  minutes) and uploads both with an Admin-role App Store
   Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`
   secrets. Build number = run number and attempt (`12.1`). Signing is manual
   and per run: `.github/scripts/asc_signing.rb` makes an Apple Distribution
@@ -152,7 +173,8 @@ by hand, so the look and motion stay consistent:
 
 1. Parts and stickers per set from Rebrickable (inventory API, needs a key).
 2. Instruction PDFs per set from Brickset.
-3. Photo lookup: identify a single part with Brickognize, then list owned sets
-   that contain it (Rebrickable "sets containing part"). Whole chunks are
-   unreliable; start with single parts and printed or sticker pieces.
+3. Photo lookup: done for adding a set (Brickognize finds pieces, Rebrickable
+   lists sets that contain them, `SetFinder` ranks them). Next: a standalone
+   "which of my sets is this piece from" screen. Whole chunks are unreliable;
+   single parts and printed or sticker pieces work best.
 4. Camera capture straight into a set's photos.
