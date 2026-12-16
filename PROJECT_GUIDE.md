@@ -36,6 +36,7 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
 | `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
 | `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
+| `Source/Features/BrickSpill/` | Shake to spill bricks: `.brickSpill()` overlay, SpriteKit `BrickSpillScene`, shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules, View > Spill Bricks command |
 | `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
 | `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
@@ -148,6 +149,17 @@ by hand, so the look and motion stay consistent:
 - **Selectable lists:** never put a tap gesture on a row of a `List(selection:)`,
   not even `simultaneousGesture`; it cancels the list's own touch and the row
   can't be selected. Where a list must select by hand, make the row a button.
+- **Brick spill:** `.brickSpill()` sits once at the window root, inside the
+  environment that carries the app's one `BrickMotionMonitor`. A shake (or
+  View > Spill Bricks, Shift-Command-B) pours bricks over the window in a
+  SpriteKit scene. Gravity comes from the tilt, mapped to the interface
+  orientation; a wall opens once gravity pulls hard toward it, so upright
+  bricks fall away and flat ones stay to be pushed and flicked. While bricks
+  are out the overlay takes every touch, then removes itself when they've
+  gone (fallen out, 20 s untouched, or Clear Bricks). Sensors run only
+  while a window needs them. Off with Reduce Motion or the Settings switch.
+  The rules (gravity mapping, wall gate, shake detection) are pure and
+  tested in `BrickSpillTests`; new brick shapes go in `SpillBrickKind.all`.
 - **Pure logic stays testable:** layout and step math live in
   `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,
   `DuoPosture.resolve`, `DuoPanes`) with Swift Testing suites; grouping and
