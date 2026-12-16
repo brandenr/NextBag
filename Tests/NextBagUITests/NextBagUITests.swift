@@ -84,9 +84,10 @@ final class NextBagUITests: XCTestCase {
     expectValue(of: bar, "30 percent")
   }
 
-  /// Adding a set from the list saves it and opens it once its brick lands.
+  /// Adding a set saves it and closes the form. Build 16.2 had the form
+  /// close early when the camera opened; this checks the plain add path.
   @MainActor
-  func testAddingASetOpensIt() {
+  func testAddingASetSavesIt() {
     let app = launch()
     waitFor(row("Galaxy Rover", in: app), "The fixture sets should be listed")
     app.buttons["Add Set"].firstMatch.tap()
@@ -97,7 +98,17 @@ final class NextBagUITests: XCTestCase {
     name.typeText("Moon Base")
     app.buttons["Add"].tap()
 
-    waitFor(app.navigationBars["Moon Base"], "The new set should open")
+    let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: name)
+    XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed, "Adding should close the form")
+    // On iPhone the new set may open on its own page; otherwise it's listed.
+    let opened = app.navigationBars["Moon Base"]
+    let listed = row("Moon Base", in: app)
+    let wasOpened = opened.waitForExistence(timeout: 5)
+    if !(wasOpened || listed.waitForExistence(timeout: 5)) {
+      print(app.debugDescription)
+      XCTFail("The new set should be saved and shown")
+    }
+    print("NextBagUITests: new set \(wasOpened ? "opened" : "listed")")
   }
 
   @MainActor

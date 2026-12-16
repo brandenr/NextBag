@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 /// How the UI tests launch the app: with a fresh in-memory store holding a
@@ -22,12 +23,13 @@ enum UITestingLaunch {
     #endif
   }
 
-  /// An in-memory store with the fixture sets, or nil when it can't open.
+  /// An in-memory store with the fixture sets. Throws rather than falling
+  /// back, so a UI-test launch never opens the real store or iCloud.
   @MainActor
-  static func makeContainer() -> ModelContainer? {
+  static func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema
     let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-    guard let container = try? ModelContainer(for: schema, configurations: configuration) else { return nil }
+    let container = try ModelContainer(for: schema, configurations: configuration)
     let context = container.mainContext
     for fixture in fixtures {
       context.insert(LegoSet(
@@ -38,7 +40,14 @@ enum UITestingLaunch {
         kind: fixture.kind
       ))
     }
-    try? context.save()
+    do {
+      try context.save()
+    } catch {
+      context.rollback()
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("UI test sets failed to save: \(error.localizedDescription, privacy: .public)")
+      throw error
+    }
     return container
   }
 }
