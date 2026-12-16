@@ -11,7 +11,7 @@ name: Signing certificate
 # public. The built-in GITHUB_TOKEN can't write secrets, so before a run that
 # makes certificates, add SECRETS_WRITE_TOKEN: a fine-grained personal access
 # token for this repository only, with "Secrets: Read and write" and a 1-day
-# expiry. The run deletes that secret when it's done.
+# expiry. The run deletes that secret when it's done, even if it fails.
 #
 # Apple Distribution signs the iOS and macOS apps; Mac Installer Distribution
 # signs the macOS package. Both come from the same key. Replacing revokes only
@@ -26,6 +26,8 @@ on:
 
 permissions:
   contents: read
+  # To read this run's start time (stale-run check below).
+  actions: read
 
 # Shared with "TestFlight upload", so a replacement can't happen mid-upload.
 concurrency:
@@ -57,8 +59,10 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
           SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
+          GITHUB_API_TOKEN: ${{ github.token }}
           REPLACE: ${{ inputs.replace }}
           REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
           umask 077
@@ -68,13 +72,6 @@ jobs:
           types=(DISTRIBUTION MAC_INSTALLER_DISTRIBUTION)
           created=()
           saved=false
-
-          # Deletes SECRETS_WRITE_TOKEN, which is only needed for one run.
-          forget_write_token() {
-            [[ -n "$SECRETS_WRITE_TOKEN" ]] || return 0
-            GH_TOKEN="$SECRETS_WRITE_TOKEN" gh secret delete SECRETS_WRITE_TOKEN --repo "$REPO" \
-              || echo "::warning::Couldn't delete the SECRETS_WRITE_TOKEN secret; delete it in Settings → Secrets and variables → Actions."
-          }
 
           # Revokes what this run made if it can't save the key, so no
           # certificate is left without a stored key.
@@ -86,11 +83,11 @@ jobs:
             done
           }
 
-          # However the run ends (failure or cancel included): undo unsaved
-          # certificates, drop the one-time token and the key files.
+          # However the step ends (failure or cancel included): undo unsaved
+          # certificates and drop the key files. The last step deletes the
+          # one-time token.
           finish() {
             [[ $saved == true ]] || undo
-            forget_write_token
             rm -rf "$work"
           }
           trap finish EXIT
@@ -146,6 +143,16 @@ jobs:
             echo "::error::SECRETS_WRITE_TOKEN can't manage this repository's secrets. Give the token Secrets: Read and write on $REPO."
             exit 1
           fi
+          # A run's secrets can be read before it waits its turn, so a run
+          # queued behind another could hold an outdated key. Stop if the key
+          # changed after this run started, rather than overwrite it and
+          # strand the certificates made for it.
+          run_created="$(GH_TOKEN="$GITHUB_API_TOKEN" gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .created_at)"
+          key_updated="$(gh api "repos/$REPO/actions/secrets/SIGNING_PRIVATE_KEY" --jq .updated_at 2> /dev/null || true)"
+          if [[ -n "$key_updated" && $(date -d "$key_updated" +%s) -ge $(date -d "$run_created" +%s) ]]; then
+            echo "::error::SIGNING_PRIVATE_KEY changed after this run started (another run saved it), so nothing changed. Run again if you still need to."
+            exit 1
+          fi
 
           # PKCS#1 ("BEGIN RSA PRIVATE KEY"), the form the Mac runner's keychain
           # import was proven with.
@@ -181,3 +188,15 @@ jobs:
             echo "Made Apple Distribution and Mac Installer Distribution certificates"
             echo "(${created[*]}). TestFlight uploads now reuse them; they expire in a year."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Separate and always-run, so the one-time token goes even when an
+      # earlier step fails or the run is cancelled.
+      - name: Delete the one-time SECRETS_WRITE_TOKEN
+        if: always()
+        env:
+          SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ -n "$SECRETS_WRITE_TOKEN" ]] || exit 0
+          GH_TOKEN="$SECRETS_WRITE_TOKEN" gh secret delete SECRETS_WRITE_TOKEN --repo "$REPO" \
+            || echo "::warning::Couldn't delete the SECRETS_WRITE_TOKEN secret; delete it in Settings → Secrets and variables → Actions."
