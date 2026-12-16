@@ -26,9 +26,9 @@ One-time setup:
 2. **Web:** in App Store Connect, create the app with iOS and macOS, that
    bundle ID, and any SKU.
 3. **Web:** in App Store Connect → Users and Access → Integrations → App Store
-   Connect API, create a **team** key with the **Admin** role (App Manager
-   and Developer keys can't use cloud-managed signing). Download the `.p8`
-   once.
+   Connect API, create a **team** key with the **Admin** role (each run
+   makes and then deletes its own signing certificates and profiles, which
+   needs Admin). Download the `.p8` once.
 4. **Web:** in this repo's Settings → Secrets and variables → Actions, add
    three repository secrets: `ASC_KEY_ID` (the key ID), `ASC_ISSUER_ID` (the
    issuer ID shown above the keys list) and `ASC_KEY_P8` (the whole text of
