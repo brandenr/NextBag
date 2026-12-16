@@ -13,8 +13,8 @@ protocol CatalogPictureTarget: AnyObject {
   func attachCatalogPicture(_ jpeg: Data) throws -> Bool
 }
 
-/// Fills in missing set pictures from the catalog, one set at a time, with
-/// progress and a way to stop. Lives for the whole app, so it keeps going
+/// Fills in missing set pictures from the catalog, several downloads at a
+/// time, with progress and a way to stop. Lives for the whole app, so it keeps going
 /// when Settings closes.
 @MainActor
 @Observable
@@ -45,13 +45,18 @@ final class CatalogPictureBackfill {
   }
 
   private(set) var phase = Phase.idle
-  /// Pause between lookups. Rebrickable allows about one request a second,
-  /// and each set is one or two; its client retries a 429 on top of this.
+  /// Pause between starting lookups. Rebrickable allows about one request a
+  /// second; its client retries a 429 on top of this. The picture downloads
+  /// come from its image server and overlap, so a slow one doesn't hold up
+  /// the next lookup.
   private let pace: Duration
+  /// Most sets fetched at once.
+  private let maxConcurrent: Int
   @ObservationIgnored private var task: Task<Void, Never>?
 
-  init(pace: Duration = .seconds(1)) {
+  init(pace: Duration = .seconds(1), maxConcurrent: Int = 4) {
     self.pace = pace
+    self.maxConcurrent = max(1, maxConcurrent)
   }
 
   var isRunning: Bool {
@@ -82,39 +87,97 @@ final class CatalogPictureBackfill {
     await task?.value
   }
 
+  /// One set's lookup and download, done away from the main actor.
+  private struct Fetched: Sendable {
+    let index: Int
+    /// The set number the picture was fetched for.
+    let requested: String
+    let result: Result<Data, any Error>
+  }
+
   private func run(_ queue: [any CatalogPictureTarget], source: any SetPictureSource) async {
     var summary = Summary()
-    var lookedUpBefore = false
-    for (index, target) in queue.enumerated() {
-      guard !Task.isCancelled else { return stop(summary, .cancelled) }
-      // Skip sets that got a photo meanwhile, without spending a lookup.
-      if target.needsCatalogPicture {
-        if lookedUpBefore, pace > .zero {
-          do { try await Task.sleep(for: pace) } catch { return stop(summary, .cancelled) }
-        }
-        lookedUpBefore = true
-        do {
-          let requested = target.setNumber
-          let jpeg = try await source.picture(forSetNumber: requested)
-          // Keep a picture that arrived even if the run was cancelled meanwhile,
-          // but not one for a number the set no longer has. A later fill
-          // fetches the picture for the new number.
-          if target.setNumber == requested, target.needsCatalogPicture,
-             try target.attachCatalogPicture(jpeg) {
-            summary.added += 1
+    var done = 0
+    var stopReason: StopReason?
+
+    await withTaskGroup(of: Fetched.self) { group in
+      var nextIndex = 0
+      var running = 0
+      var startedOne = false
+
+      while stopReason == nil {
+        // Start lookups while there's room, paced for the catalog.
+        while running < maxConcurrent, nextIndex < queue.count {
+          if Task.isCancelled { stopReason = .cancelled; break }
+          let index = nextIndex
+          nextIndex += 1
+          let target = queue[index]
+          // Skip sets that got a photo meanwhile, without spending a lookup.
+          guard target.needsCatalogPicture else {
+            done += 1
+            phase = .running(done: done, total: queue.count)
+            continue
           }
-        } catch {
-          if let reason = Self.stopReason(for: error) { return stop(summary, reason) }
-          if error as? ServiceError == .notFound {
+          if startedOne, pace > .zero {
+            do { try await Task.sleep(for: pace) } catch { stopReason = .cancelled; break }
+          }
+          startedOne = true
+          let requested = target.setNumber
+          group.addTask {
+            do {
+              return Fetched(index: index, requested: requested, result: .success(try await source.picture(forSetNumber: requested)))
+            } catch {
+              return Fetched(index: index, requested: requested, result: .failure(error))
+            }
+          }
+          running += 1
+        }
+        guard stopReason == nil, let fetched = await group.next() else { break }
+        running -= 1
+        switch fetched.result {
+        case .success(let jpeg):
+          keep(jpeg, for: queue[fetched.index], requested: fetched.requested, in: &summary)
+        case .failure(let error):
+          if let reason = Self.stopReason(for: error) {
+            stopReason = reason
+          } else if error as? ServiceError == .notFound {
             summary.notFound += 1
           } else {
             summary.failed += 1
           }
         }
+        done += 1
+        phase = .running(done: done, total: queue.count)
       }
-      phase = .running(done: index + 1, total: queue.count)
+
+      guard stopReason != nil else { return }
+      // Stopping: cancel what's still downloading, but keep any picture
+      // that arrives anyway.
+      group.cancelAll()
+      for await fetched in group {
+        if case .success(let jpeg) = fetched.result {
+          keep(jpeg, for: queue[fetched.index], requested: fetched.requested, in: &summary)
+        }
+      }
     }
-    phase = .finished(summary)
+
+    if let stopReason {
+      stop(summary, stopReason)
+    } else {
+      phase = .finished(summary)
+    }
+  }
+
+  /// Saves a picture that arrived, even if the run was cancelled meanwhile,
+  /// but not one for a number the set no longer has. A later fill fetches
+  /// the picture for the new number.
+  private func keep(_ jpeg: Data, for target: any CatalogPictureTarget, requested: String, in summary: inout Summary) {
+    guard target.setNumber == requested, target.needsCatalogPicture else { return }
+    do {
+      if try target.attachCatalogPicture(jpeg) { summary.added += 1 }
+    } catch {
+      summary.failed += 1
+    }
   }
 
   private func stop(_ summary: Summary, _ reason: StopReason) {

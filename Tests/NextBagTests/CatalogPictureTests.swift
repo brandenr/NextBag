@@ -57,6 +57,19 @@ private struct FakePictureSource: SetPictureSource {
   }
 }
 
+/// Counts how many lookups run at once.
+private actor ConcurrencyGauge {
+  private var current = 0
+  private(set) var peak = 0
+
+  func enter() {
+    current += 1
+    peak = max(peak, current)
+  }
+
+  func leave() { current -= 1 }
+}
+
 /// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
 /// state is only ever touched from there.
 private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
@@ -193,7 +206,7 @@ struct CatalogPictureBackfillTests {
       "70708": .success(jpeg),
       "21129": .failure(.unreadableResponse),
     ])
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start(targets, source: source)
     #expect(backfill.phase == .running(done: 0, total: 3))
     await backfill.waitUntilDone()
@@ -211,7 +224,7 @@ struct CatalogPictureBackfillTests {
       // The user adds a photo to the second set while the first downloads.
       if number == "70708" { second.hasPicture = true }
     }
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start([first, second], source: source)
     await backfill.waitUntilDone()
 
@@ -225,7 +238,7 @@ struct CatalogPictureBackfillTests {
       // Edit Details or iCloud changes the number while the old one downloads.
       target.setNumber = "70705"
     }
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start([target], source: source)
     await backfill.waitUntilDone()
 
@@ -239,7 +252,7 @@ struct CatalogPictureBackfillTests {
     full.saveFails = true
     let next = FakeTarget("75316")
     let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)])
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start([full, next], source: source)
     await backfill.waitUntilDone()
 
@@ -251,7 +264,7 @@ struct CatalogPictureBackfillTests {
   @Test func aDeletedSetIsntCounted() async {
     let gone = FakeTarget("70708")
     gone.isGone = true
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start([gone], source: FakePictureSource(answers: ["70708": .success(jpeg)]))
     await backfill.waitUntilDone()
     #expect(backfill.phase == .finished(.init()))
@@ -263,7 +276,7 @@ struct CatalogPictureBackfillTests {
       "70708": .failure(.notConfigured(feature: "Set catalog")),
       "75316": .success(jpeg),
     ])
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start(targets, source: source)
     await backfill.waitUntilDone()
 
@@ -278,7 +291,7 @@ struct CatalogPictureBackfillTests {
       "75316": .failure(.badResponse(statusCode: 429)),
       "6038": .success(jpeg),
     ])
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start(targets, source: source)
     await backfill.waitUntilDone()
 
@@ -288,7 +301,7 @@ struct CatalogPictureBackfillTests {
 
   @Test func stopKeepsWhatArrivedAndEndsTheRun() async {
     let targets = [FakeTarget("70708"), FakeTarget("75316")]
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)]) { _ in
       await backfill.cancel()
     }
@@ -302,13 +315,50 @@ struct CatalogPictureBackfillTests {
 
   @Test func startingAgainWhileRunningDoesNothing() async {
     let target = FakeTarget("70708")
-    let backfill = CatalogPictureBackfill(pace: .zero)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     let source = FakePictureSource(answers: ["70708": .success(jpeg)])
     backfill.start([target], source: source)
     backfill.start([FakeTarget("75316"), FakeTarget("6038")], source: source)
     #expect(backfill.phase == .running(done: 0, total: 1))
     await backfill.waitUntilDone()
     #expect(backfill.phase == .finished(.init(added: 1)))
+  }
+
+  @Test func severalPicturesDownloadAtOnce() async {
+    let numbers = ["70708", "75316", "6038", "21129", "10669", "40466"]
+    let targets = numbers.map { FakeTarget($0) }
+    let gauge = ConcurrencyGauge()
+    let source = FakePictureSource(answers: Dictionary(uniqueKeysWithValues: numbers.map { ($0, Result<Data, ServiceError>.success(jpeg)) })) { _ in
+      await gauge.enter()
+      try? await Task.sleep(for: .milliseconds(50))
+      await gauge.leave()
+    }
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 3)
+    backfill.start(targets, source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .finished(.init(added: 6)))
+    #expect(targets.allSatisfy { $0.attached == jpeg })
+    let peak = await gauge.peak
+    #expect(peak > 1)
+    #expect(peak <= 3)
+  }
+
+  @Test func aStopKeepsPicturesStillDownloading() async {
+    let targets = [FakeTarget("70708"), FakeTarget("75316")]
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 2)
+    let source = FakePictureSource(answers: [
+      "70708": .failure(.badResponse(statusCode: 429)),
+      "75316": .success(jpeg),
+    ]) { number in
+      // The good picture arrives after the busy answer.
+      if number == "75316" { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+    backfill.start(targets, source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .stopped(.init(added: 1), .busy))
+    #expect(targets[1].attached == jpeg)
   }
 
   @Test func errorsThatWouldFailEverySetEndTheRun() {
