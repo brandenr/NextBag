@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 
 /// One guess for what a loose piece is: the part number to look up and a
 /// name to show for it.

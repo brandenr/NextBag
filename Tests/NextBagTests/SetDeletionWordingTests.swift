@@ -23,7 +23,7 @@ struct SetDeletionWordingTests {
 
   @Test func undoToastNamesOneSetOrCountsSeveral() {
     #expect(SetDeletionWording.undoMessage(count: 1, name: "Green Hill") == "Green Hill deleted")
-    #expect(SetDeletionWording.undoMessage(count: 1, name: "") == "1 sets deleted")
+    #expect(SetDeletionWording.undoMessage(count: 1, name: "") == "1 set deleted")
     #expect(SetDeletionWording.undoMessage(count: 2, name: "Green Hill") == "2 sets deleted")
   }
 }

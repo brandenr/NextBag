@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import NextBagKit
 import SwiftData
 import SwiftUI
 

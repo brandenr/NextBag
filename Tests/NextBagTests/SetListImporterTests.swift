@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// A catalog that knows a few sets, or fails every lookup with one error.
 private nonisolated struct ImportCatalog: SetCatalog {

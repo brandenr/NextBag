@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 private nonisolated struct PieceCatalog: SetCatalog {
   var setsByPart: [String: [CatalogSet]] = [:]

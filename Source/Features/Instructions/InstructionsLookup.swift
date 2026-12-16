@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Finds a set's instruction booklets for `InstructionsSection`. Holds where

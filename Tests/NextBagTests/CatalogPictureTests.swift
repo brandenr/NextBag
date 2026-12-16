@@ -5,6 +5,7 @@ import SwiftData
 import Testing
 import UniformTypeIdentifiers
 @testable import NextBag
+@testable import NextBagKit
 
 // MARK: - Fakes
 

@@ -1,3 +1,4 @@
+import NextBagKit
 import SwiftUI
 
 /// The editor's text fields, in the order Return moves through them.
@@ -159,7 +160,7 @@ struct CatalogKeyTip: View {
       }
       .multilineTextAlignment(.leading)
       .padding(.vertical, 4)
-      NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+      NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
       Button("Not Now", action: onDismiss)
     }
   }

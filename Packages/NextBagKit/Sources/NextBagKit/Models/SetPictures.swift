@@ -5,7 +5,7 @@ import SwiftData
 /// What a set's photo shows. Read from the caption, so telling the kinds
 /// apart needs no new stored property (and no CloudKit schema change). A
 /// photo picked as the cover keeps its role: the cover mark is a prefix.
-nonisolated enum SetPhotoRole: Sendable, Equatable {
+public nonisolated enum SetPhotoRole: Sendable, Equatable {
   /// A photo the user took or picked.
   case own
   /// The catalog's picture of the set, fetched to fill a gap.
@@ -16,16 +16,16 @@ nonisolated enum SetPhotoRole: Sendable, Equatable {
 
 /// Which photo stands for a set on its card, and whether the set still
 /// needs the catalog's picture. Pure, so it's tested without a store.
-nonisolated enum SetPictureRules {
+public nonisolated enum SetPictureRules {
   /// Captions the app writes on photos it adds itself.
-  static let catalogCaption = "Catalog picture"
-  static let piecesCaption = "Pieces photo"
+  public static let catalogCaption = "Catalog picture"
+  public static let piecesCaption = "Pieces photo"
   /// Marks the photo the user picked as the set's cover. It leads the
   /// caption, so it reads well to VoiceOver and keeps any role after it.
-  static let coverCaption = "Cover photo"
+  public static let coverCaption = "Cover photo"
   private static let coverSeparator = " · "
 
-  static func role(ofCaption caption: String) -> SetPhotoRole {
+  public static func role(ofCaption caption: String) -> SetPhotoRole {
     switch withoutCoverMark(caption) {
     case catalogCaption: .catalog
     case piecesCaption: .pieces
@@ -34,13 +34,13 @@ nonisolated enum SetPictureRules {
   }
 
   /// True for a photo the user picked as the set's cover.
-  static func isCover(caption: String) -> Bool {
+  public static func isCover(caption: String) -> Bool {
     caption == coverCaption || caption.hasPrefix(coverCaption + coverSeparator)
   }
 
   /// The caption with the cover mark added or taken off, keeping the rest:
   /// "Catalog picture" becomes "Cover photo · Catalog picture" and back.
-  static func caption(_ caption: String, markedAsCover: Bool) -> String {
+  public static func caption(_ caption: String, markedAsCover: Bool) -> String {
     let base = withoutCoverMark(caption)
     guard markedAsCover else { return base }
     return base.isEmpty ? coverCaption : coverCaption + coverSeparator + base
@@ -55,27 +55,27 @@ nonisolated enum SetPictureRules {
   /// The photo to show for a set, given its photos' roles newest first:
   /// the newest of the user's own, else the catalog picture, else the
   /// pieces photo. Nil when there are no photos.
-  static func coverIndex(roles: [SetPhotoRole]) -> Int? {
+  public static func coverIndex(roles: [SetPhotoRole]) -> Int? {
     // `min(by:)` keeps the first of equal ranks, which is the newest.
     roles.indices.min { rank(roles[$0]) < rank(roles[$1]) }
   }
 
   /// The photo the user picked as the cover, else the one `coverIndex(roles:)`
   /// picks. `captions` are the photos' captions, newest first.
-  static func coverIndex(captions: [String]) -> Int? {
+  public static func coverIndex(captions: [String]) -> Int? {
     captions.firstIndex(where: isCover(caption:)) ?? coverIndex(roles: captions.map(role(ofCaption:)))
   }
 
   /// True when a catalog lookup could find the set and it has neither a
   /// photo of the user's own nor a catalog picture. A pieces photo alone
   /// doesn't count: loose bricks don't show what the set looks like.
-  static func needsCatalogPicture(setNumber: String, roles: [SetPhotoRole]) -> Bool {
+  public static func needsCatalogPicture(setNumber: String, roles: [SetPhotoRole]) -> Bool {
     hasCatalogNumber(setNumber) && !roles.contains(.own) && !roles.contains(.catalog)
   }
 
   /// Set numbers have digits; a name typed in the number field ("Mixels")
   /// would only cost a lookup that can't succeed.
-  static func hasCatalogNumber(_ setNumber: String) -> Bool {
+  public static func hasCatalogNumber(_ setNumber: String) -> Bool {
     setNumber.contains(where: \.isNumber)
   }
 
@@ -88,13 +88,13 @@ nonisolated enum SetPictureRules {
   }
 }
 
-extension SetPhoto {
+public extension SetPhoto {
   var role: SetPhotoRole { SetPictureRules.role(ofCaption: caption) }
   /// The user picked this photo as the set's cover.
   var isChosenCover: Bool { SetPictureRules.isCover(caption: caption) }
 }
 
-extension LegoSet {
+public extension LegoSet {
   /// The photo that stands for the set on cards and the Duo screens.
   var coverPhoto: SetPhoto? {
     let photos = sortedPhotos
@@ -125,7 +125,7 @@ extension LegoSet {
 extension LegoSet: CatalogPictureTarget {
   /// Pictures for sets without one, details where the piece count, name or
   /// theme is empty, and instructions not yet looked up.
-  var catalogNeeds: CatalogNeeds {
+  public var catalogNeeds: CatalogNeeds {
     guard SetPictureRules.hasCatalogNumber(setNumber) else { return [] }
     var needs: CatalogNeeds = []
     if needsCatalogPicture { needs.insert(.picture) }
@@ -144,7 +144,7 @@ extension LegoSet: CatalogPictureTarget {
   }
 
   /// Fills only what's still empty, so your own edits stay as they are.
-  func applyCatalogFill(_ fill: CatalogFill) throws -> Bool {
+  public func applyCatalogFill(_ fill: CatalogFill) throws -> Bool {
     guard !isDeleted, let modelContext else { return false }
     // Kept to put back on a failed save. A rollback would also throw away
     // edits made elsewhere in the app that aren't saved yet.
@@ -195,7 +195,7 @@ extension LegoSet: CatalogPictureTarget {
     return changed
   }
 
-  func attachCatalogPicture(_ jpeg: Data) throws -> Bool {
+  public func attachCatalogPicture(_ jpeg: Data) throws -> Bool {
     try addPhoto(jpeg, caption: SetPictureRules.catalogCaption) != nil
   }
 
@@ -205,7 +205,7 @@ extension LegoSet: CatalogPictureTarget {
   /// the save fails, after taking the unsaved photo back out, so a later
   /// save elsewhere doesn't write it.
   @discardableResult
-  func addPhoto(_ jpeg: Data, caption: String = "") throws -> SetPhoto? {
+  public func addPhoto(_ jpeg: Data, caption: String = "") throws -> SetPhoto? {
     guard !isDeleted, let modelContext else { return nil }
     let photo = SetPhoto(imageData: jpeg, caption: caption)
     modelContext.insert(photo)
@@ -223,7 +223,7 @@ extension LegoSet: CatalogPictureTarget {
 
   /// Makes the photo the cover, or stops using it as the cover when it is
   /// one, and saves. Throws when the save fails, after rolling back.
-  func toggleCover(_ photo: SetPhoto) throws {
+  public func toggleCover(_ photo: SetPhoto) throws {
     chooseCover(isChosenCover(photo) ? nil : photo)
     guard let modelContext else { return }
     do {

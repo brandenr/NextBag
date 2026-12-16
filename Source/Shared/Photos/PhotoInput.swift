@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 import PhotosUI
 import SwiftUI

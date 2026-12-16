@@ -1,3 +1,4 @@
+import NextBagKit
 import SwiftUI
 
 /// The collection as a stack of bricks with its totals. Adding a set drops

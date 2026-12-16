@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// Answers every request with the HTTP status named by the URL's last path
 /// component ("https://stub.invalid/status/429"), so `URLSession`'s own

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The fields the set list sorts and groups by, so the rules can be tested without SwiftData.
-nonisolated protocol SetSortable {
+public nonisolated protocol SetSortable {
   var setNumber: String { get }
   var name: String { get }
   var theme: String { get }
@@ -13,27 +13,27 @@ nonisolated protocol SetSortable {
   var lastWorkedOn: Date? { get }
 }
 
-nonisolated extension SetSortable {
+public nonisolated extension SetSortable {
   var storageSpot: String { "" }
   var dateAdded: Date { .distantPast }
   var lastWorkedOn: Date? { nil }
 }
 
-nonisolated enum BuildStatus: String, CaseIterable, Sendable {
+public nonisolated enum BuildStatus: String, CaseIterable, Sendable {
   case inProgress = "In progress"
   case notStarted = "Not started"
   case complete = "Rebuilt"
 
   /// The stage's name, as a section title and on the set's page.
-  var title: String {
+  public var title: String {
     switch self {
-    case .inProgress: String(localized: "In progress")
-    case .notStarted: String(localized: "Not started")
-    case .complete: String(localized: "Rebuilt")
+    case .inProgress: String(localized: "In progress", bundle: .module)
+    case .notStarted: String(localized: "Not started", bundle: .module)
+    case .complete: String(localized: "Rebuilt", bundle: .module)
     }
   }
 
-  init(progress: Double) {
+  public init(progress: Double) {
     switch progress {
     case ..<0.005: self = .notStarted
     case 0.995...: self = .complete
@@ -42,22 +42,22 @@ nonisolated enum BuildStatus: String, CaseIterable, Sendable {
   }
 }
 
-nonisolated enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
+public nonisolated enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
   case theme
   case progress
   case name
   case setNumber
   case recentlyWorkedOn
 
-  var id: Self { self }
+  public var id: Self { self }
 
-  var title: String {
+  public var title: String {
     switch self {
-    case .theme: String(localized: "Theme")
-    case .progress: String(localized: "Progress")
-    case .name: String(localized: "Name")
-    case .setNumber: String(localized: "Set number")
-    case .recentlyWorkedOn: String(localized: "Recently worked on")
+    case .theme: String(localized: "Theme", bundle: .module)
+    case .progress: String(localized: "Progress", bundle: .module)
+    case .name: String(localized: "Name", bundle: .module)
+    case .setNumber: String(localized: "Set number", bundle: .module)
+    case .recentlyWorkedOn: String(localized: "Recently worked on", bundle: .module)
     }
   }
 }
@@ -65,14 +65,14 @@ nonisolated enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
 /// How the collection splits between rebuilds, new builds and sets that
 /// were still built. Each count matches the list filter its line opens, so
 /// new builds are counted on their own line, not among the rebuilds.
-nonisolated struct CollectionCounts: Equatable, Sendable {
-  var rebuilt = 0
-  var inProgress = 0
-  var notStarted = 0
-  var stillBuilt = 0
-  var newBuilds = 0
+public nonisolated struct CollectionCounts: Equatable, Sendable {
+  public var rebuilt = 0
+  public var inProgress = 0
+  public var notStarted = 0
+  public var stillBuilt = 0
+  public var newBuilds = 0
 
-  init(rebuilt: Int = 0, inProgress: Int = 0, notStarted: Int = 0, stillBuilt: Int = 0, newBuilds: Int = 0) {
+  public init(rebuilt: Int = 0, inProgress: Int = 0, notStarted: Int = 0, stillBuilt: Int = 0, newBuilds: Int = 0) {
     self.rebuilt = rebuilt
     self.inProgress = inProgress
     self.notStarted = notStarted
@@ -80,7 +80,7 @@ nonisolated struct CollectionCounts: Equatable, Sendable {
     self.newBuilds = newBuilds
   }
 
-  init(_ items: [some SetSortable]) {
+  public init(_ items: [some SetSortable]) {
     for item in items {
       if item.kind == .newBuild {
         newBuilds += 1
@@ -96,63 +96,63 @@ nonisolated struct CollectionCounts: Equatable, Sendable {
   }
 
   /// Project sets: the ones that needed rebuilding.
-  var projects: Int { rebuilt + inProgress + notStarted }
+  public var projects: Int { rebuilt + inProgress + notStarted }
 
   /// "3 rebuilt, 1 in progress", for the collection header.
-  var rebuildSummary: String { String(localized: "\(rebuilt) rebuilt, \(inProgress) in progress") }
+  public var rebuildSummary: String { String(localized: "\(rebuilt) rebuilt, \(inProgress) in progress", bundle: .module) }
 
   /// "5 still built", or nil when every set is a project set.
-  var builtSummary: String? { stillBuilt > 0 ? String(localized: "\(stillBuilt) still built") : nil }
+  public var builtSummary: String? { stillBuilt > 0 ? String(localized: "\(stillBuilt) still built", bundle: .module) : nil }
 
   /// "2 new builds", or nil when there are none.
-  var newBuildSummary: String? {
-    newBuilds > 0 ? String(localized: "\(newBuilds) new builds") : nil
+  public var newBuildSummary: String? {
+    newBuilds > 0 ? String(localized: "\(newBuilds) new builds", bundle: .module) : nil
   }
 }
 
-nonisolated struct SetSection<Item>: Identifiable {
-  let title: String
-  let items: [Item]
-  var id: String { title }
+public nonisolated struct SetSection<Item>: Identifiable {
+  public let title: String
+  public let items: [Item]
+  public var id: String { title }
 }
 
-nonisolated enum SetOrganizer {
-  static let noTheme = "No theme"
+public nonisolated enum SetOrganizer {
+  public static let noTheme = "No theme"
 
-  static func displayTheme(_ theme: String) -> String {
+  public static func displayTheme(_ theme: String) -> String {
     let trimmed = theme.trimmingCharacters(in: .whitespacesAndNewlines)
     return trimmed.isEmpty ? noTheme : trimmed
   }
 
   /// Where a project set's rebuild stands; nil for a built set, which has
   /// no rebuild (its saved progress is ignored until it's a project again).
-  static func stage(of item: some SetSortable) -> BuildStatus? {
+  public static func stage(of item: some SetSortable) -> BuildStatus? {
     item.kind.tracksProgress ? BuildStatus(progress: item.buildProgress) : nil
   }
 
   /// How many project sets are at the given stage of their rebuild.
-  static func count<Item: SetSortable>(_ items: [Item], status: BuildStatus) -> Int {
+  public static func count<Item: SetSortable>(_ items: [Item], status: BuildStatus) -> Int {
     items.count(where: { stage(of: $0) == status })
   }
 
   /// How many items are of the given kind.
-  static func count<Item: SetSortable>(_ items: [Item], kind: SetKind) -> Int {
+  public static func count<Item: SetSortable>(_ items: [Item], kind: SetKind) -> Int {
     items.count(where: { $0.kind == kind })
   }
 
   /// The items a list filter keeps.
-  static func filter<Item: SetSortable>(_ items: [Item], by filter: SetKindFilter) -> [Item] {
+  public static func filter<Item: SetSortable>(_ items: [Item], by filter: SetKindFilter) -> [Item] {
     filter == .all ? items : items.filter { filter.includes($0.kind) }
   }
 
   /// The first candidate still in `items`, else the first item. Picks the
   /// set a one-set screen (Duo tented or tabletop) shows; a candidate that
   /// was deleted drops out of `items` and is skipped.
-  static func focus<Item: Equatable>(preferring candidates: Item?..., in items: [Item]) -> Item? {
+  public static func focus<Item: Equatable>(preferring candidates: Item?..., in items: [Item]) -> Item? {
     candidates.lazy.compactMap { $0 }.first { items.contains($0) } ?? items.first
   }
 
-  static func matches(_ item: some SetSortable, query: String) -> Bool {
+  public static func matches(_ item: some SetSortable, query: String) -> Bool {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return true }
     return matchesTrimmed(item, query: query)
@@ -160,7 +160,7 @@ nonisolated enum SetOrganizer {
 
   /// The items a search keeps. Trims the query once for the whole list
   /// rather than once per item, and skips the work for an empty search.
-  static func search<Item: SetSortable>(_ items: [Item], query: String) -> [Item] {
+  public static func search<Item: SetSortable>(_ items: [Item], query: String) -> [Item] {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return items }
     return items.filter { matchesTrimmed($0, query: query) }
@@ -173,7 +173,7 @@ nonisolated enum SetOrganizer {
       || item.storageSpot.localizedStandardContains(query)
   }
 
-  static func sections<Item: SetSortable>(for items: [Item], order: SetSortOrder) -> [SetSection<Item>] {
+  public static func sections<Item: SetSortable>(for items: [Item], order: SetSortOrder) -> [SetSection<Item>] {
     switch order {
     case .theme:
       let grouped = Dictionary(grouping: items) { displayTheme($0.theme) }
@@ -193,16 +193,16 @@ nonisolated enum SetOrganizer {
       guard let built = grouped[BuildStatus?.none], !built.isEmpty else { return stages }
       return stages + [SetSection(title: SetKind.built.statusTitle, items: built.sorted { byName($0, $1) })]
     case .name:
-      return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets"), items: items.sorted { byName($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets", bundle: .module), items: items.sorted { byName($0, $1) })]
     case .setNumber:
-      return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets"), items: items.sorted { bySetNumber($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets", bundle: .module), items: items.sorted { bySetNumber($0, $1) })]
     case .recentlyWorkedOn:
-      return items.isEmpty ? [] : [SetSection(title: String(localized: "Recently worked on"), items: items.sorted { byRecentWork($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "Recently worked on", bundle: .module), items: items.sorted { byRecentWork($0, $1) })]
     }
   }
 
   /// When a set was last worked on, or added if it never was.
-  static func lastActivity(of item: some SetSortable) -> Date {
+  public static func lastActivity(of item: some SetSortable) -> Date {
     item.lastWorkedOn ?? item.dateAdded
   }
 
@@ -234,16 +234,16 @@ nonisolated enum SetOrganizer {
 /// one pass. The list, its header, the sort menu and the card grid all read
 /// from it, so a redraw (a progress tap, a sync event) filters, searches,
 /// sorts and counts the collection once instead of once for each of them.
-nonisolated struct CollectionSnapshot<Item: SetSortable> {
+public nonisolated struct CollectionSnapshot<Item: SetSortable> {
   /// Every set shown in the collection, before the filter and search.
-  let all: [Item]
+  public let all: [Item]
   /// The sets the filter and search keep, grouped and sorted.
-  let sections: [SetSection<Item>]
+  public let sections: [SetSection<Item>]
   /// How the whole collection splits, for the header.
-  let counts: CollectionCounts
+  public let counts: CollectionCounts
   private let kindCounts: [SetKind: Int]
 
-  init(_ items: [Item], filter: SetKindFilter, query: String, order: SetSortOrder) {
+  public init(_ items: [Item], filter: SetKindFilter, query: String, order: SetSortOrder) {
     all = items
     counts = CollectionCounts(items)
     var kinds: [SetKind: Int] = [:]
@@ -255,13 +255,13 @@ nonisolated struct CollectionSnapshot<Item: SetSortable> {
     )
   }
 
-  var isEmpty: Bool { all.isEmpty }
+  public var isEmpty: Bool { all.isEmpty }
 
   /// The shown sets in list order, for the card grid.
-  var orderedItems: [Item] { sections.flatMap(\.items) }
+  public var orderedItems: [Item] { sections.flatMap(\.items) }
 
   /// How many sets a filter keeps, for the sort menu ("Built Sets (8)").
-  func count(for filter: SetKindFilter) -> Int {
+  public func count(for filter: SetKindFilter) -> Int {
     filter == .all ? all.count : kindCounts.reduce(0) { $0 + (filter.includes($1.key) ? $1.value : 0) }
   }
 }

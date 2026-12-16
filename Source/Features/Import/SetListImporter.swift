@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 import OSLog
 import SwiftData

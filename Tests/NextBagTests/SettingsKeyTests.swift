@@ -1,5 +1,6 @@
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// Saved settings are found by these exact strings, so changing one would
 /// lose what people already chose.

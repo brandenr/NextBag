@@ -1,5 +1,6 @@
 import Foundation
 @testable import NextBag
+@testable import NextBagKit
 
 /// Answers requests from a table of canned responses, and records them.
 final nonisolated class FakeHTTPClient: HTTPClient, @unchecked Sendable {

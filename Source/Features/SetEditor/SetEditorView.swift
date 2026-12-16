@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import OSLog
 import SwiftData
 import SwiftUI
@@ -99,7 +100,7 @@ struct SetEditorView: View {
 
         if catalogFill.needsKey {
           Section {
-            NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+            NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
           }
         }
       }

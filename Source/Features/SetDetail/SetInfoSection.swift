@@ -1,3 +1,4 @@
+import NextBagKit
 import SwiftUI
 
 /// The set page's facts: name, number, theme, pieces, kind, bags and where

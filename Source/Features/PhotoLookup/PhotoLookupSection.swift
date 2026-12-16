@@ -1,3 +1,4 @@
+import NextBagKit
 import SwiftUI
 
 /// The "start from a photo" part of the add-set form: take or choose a photo
@@ -64,7 +65,7 @@ struct PhotoLookupSection: View {
         .font(.callout)
         .foregroundStyle(BrickPalette.inkSecondary)
       if lookup.needsCatalogKey {
-        NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+        NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
       }
     }
     ForEach(lookup.candidates) { candidate in

@@ -6,7 +6,28 @@
     "%@ is busy. Try again in a minute." : {},
     "%@, %lld already added" : {},
     "%@. Undo is available." : {},
-    "%lld bags" : {},
+    "%lld bags" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bags"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld have only their number; edit them to fill in the rest." : {
       "localizations" : {
         "en" : {
@@ -22,28 +43,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld have only their number; edit them to fill in the rest."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld new builds" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld new build"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld new builds"
                 }
               }
             }
@@ -119,7 +118,6 @@
         }
       }
     },
-    "%lld rebuilt, %lld in progress" : {},
     "%lld sets" : {
       "localizations" : {
         "en" : {
@@ -164,7 +162,28 @@
         }
       }
     },
-    "%lld sets deleted" : {},
+    "%lld sets deleted" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets deleted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld sets filled in so far." : {
       "localizations" : {
         "en" : {
@@ -307,7 +326,6 @@
         }
       }
     },
-    "%lld still built" : {},
     "%lld were already in your sets." : {
       "localizations" : {
         "en" : {
@@ -331,9 +349,6 @@
       }
     },
     "75316 Mandalorian Starfighter\n10497\n21335-1" : {},
-    "A new set you're building from its numbered bags. It tracks which bag you're on." : {},
-    "A set that's still built, so it has no rebuild progress. Any progress it had is kept if you switch it back." : {},
-    "A set you're rebuilding from loose pieces. It tracks progress in percent." : {},
     "API key" : {},
     "Add" : {},
     "Add Brickset Key" : {},
@@ -382,9 +397,7 @@
       }
     },
     "Adding sets" : {},
-    "All Sets" : {},
     "All bags built" : {},
-    "All sets" : {},
     "Already added" : {},
     "Another Photo" : {},
     "Anything else about this set…" : {},
@@ -399,10 +412,7 @@
     "Brickset turned down the key. Check your Brickset key in Settings." : {},
     "Brickset's daily limit for your key is used up. Try again tomorrow." : {},
     "Build Log" : {},
-    "Building" : {},
     "Building instructions come from Brickset, which needs a free API key from brickset.com. Keys are kept in the Keychain on this device and sync through iCloud Keychain." : {},
-    "Built Set" : {},
-    "Built Sets" : {},
     "Cancel" : {},
     "Catalog" : {},
     "Catalog Key" : {},
@@ -527,7 +537,6 @@
     "Import Sets" : {},
     "Import Sets…" : {},
     "Import as" : {},
-    "In progress" : {},
     "In your sets" : {},
     "Instruction booklets come from Brickset, which needs a free API key. Sign in at brickset.com and request a key; the API page below explains how. The key is kept in the Keychain on this device and syncs to your other devices through iCloud Keychain." : {},
     "Instruction links come from Brickset." : {},
@@ -579,8 +588,6 @@
     "Name" : {},
     "Name, number, theme or bin" : {},
     "New" : {},
-    "New Build" : {},
-    "New Builds" : {},
     "No %@" : {},
     "No Rebuilds Yet" : {},
     "No Sets Yet" : {},
@@ -596,8 +603,6 @@
     "Not Now" : {},
     "Not Set" : {},
     "Not counted" : {},
-    "Not started" : {},
-    "Not syncing with iCloud" : {},
     "Notes" : {},
     "Nothing was recognized. Try one piece at a time, close up, on a plain background." : {},
     "Off" : {},
@@ -630,8 +635,6 @@
     "Point the camera at the set number on the box" : {},
     "Printed parts" : {},
     "Progress" : {},
-    "Project Set" : {},
-    "Project Sets" : {},
     "Read the set number from the box with the camera" : {},
     "Rebrickable" : {},
     "Rebrickable Key" : {},
@@ -642,7 +645,6 @@
     "Rebrickable is busy. Try again in a minute." : {},
     "Rebrickable lists no parts for this set." : {},
     "Rebuild progress" : {},
-    "Rebuilding" : {},
     "Rebuilt" : {},
     "Recently worked on" : {},
     "Recognizing pieces in a photo uses Brickognize, which needs no key." : {},
@@ -684,7 +686,6 @@
     "Start from a photo" : {},
     "Status" : {},
     "Stickers" : {},
-    "Still built" : {},
     "Still built, nothing to rebuild" : {},
     "Stop" : {},
     "Stop Using as Cover" : {},
@@ -692,7 +693,6 @@
     "Stored in" : {},
     "Switch Set" : {},
     "Syncing Your Sets" : {},
-    "Syncing with iCloud…" : {},
     "Syncing…" : {},
     "Tabletop" : {},
     "Take Photo" : {},
@@ -762,8 +762,7 @@
     "Your sets couldn't be read, so nothing was imported. Try again." : {},
     "e.g. Blue bin 3" : {},
     "e.g. Star Wars" : {},
-    "iCloud" : {},
-    "iCloud sync didn't finish. It will try again." : {}
+    "iCloud" : {}
   },
   "version" : "1.0"
 }

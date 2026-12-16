@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Looks a typed set number up in the catalog for the editor, and says how

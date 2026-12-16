@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct PhotoInputTests {
   /// Records what a screen would be handed.

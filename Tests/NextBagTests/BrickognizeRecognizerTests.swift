@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct BrickognizeRecognizerTests {
   private let body = """

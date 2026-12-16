@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import NextBag
+@testable import NextBagKit
 
 private nonisolated struct Item: SetSortable, Equatable {
   var setNumber: String

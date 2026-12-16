@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import SwiftData
 import SwiftUI
 
@@ -91,7 +92,7 @@ struct PieceFinderView: View {
       Text("Add your Rebrickable key in Settings to look up which of your sets have a piece.")
         .font(.callout)
         .foregroundStyle(BrickPalette.inkSecondary)
-      NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+      NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
     }
   }
 
@@ -171,7 +172,7 @@ struct PieceFinderView: View {
         .foregroundStyle(BrickPalette.inkSecondary)
       if model.needsCatalogKey, hasKey {
         // A key is saved but Rebrickable turned it down.
-        NavigationLink("Check Rebrickable Key") { RebrickableKeyForm() }
+        NavigationLink("Check Rebrickable Key") { ServiceKeyForm(.rebrickable) }
       }
     }
     ForEach(model.matches) { match in

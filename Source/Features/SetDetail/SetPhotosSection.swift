@@ -1,3 +1,4 @@
+import NextBagKit
 import SwiftUI
 
 /// The set page's photos: a grid of tiles (tap for full size, context menu

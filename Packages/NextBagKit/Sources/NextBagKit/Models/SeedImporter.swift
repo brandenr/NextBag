@@ -16,12 +16,12 @@ extension LegoSet: SeedMergeCandidate {
 /// Early builds imported a starting set list on first launch. The app now
 /// starts empty, but libraries that two devices both seeded can still hold
 /// duplicates (marked by `LegoSet.seedKey`), so this merges them.
-enum SeedImporter {
+public enum SeedImporter {
   private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Seed")
 
   /// Merges seeded sets that exist more than once, keeping the copy with the most
   /// work in it and moving the other copies' photos and notes onto it.
-  static func mergeSeededDuplicates(_ context: ModelContext) {
+  public static func mergeSeededDuplicates(_ context: ModelContext) {
     do {
       let seeded = try context.fetch(FetchDescriptor<LegoSet>(predicate: #Predicate { $0.seedKey != nil }))
       let groups = Dictionary(grouping: seeded) { $0.seedKey ?? "" }.values.filter { $0.count > 1 }

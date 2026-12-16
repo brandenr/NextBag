@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import PDFKit
 import SwiftUI
 #if os(macOS)

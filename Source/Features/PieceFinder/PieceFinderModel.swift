@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Runs "which of my sets is this piece from?" for `PieceFinderView`: from a

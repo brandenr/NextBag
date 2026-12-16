@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Runs a photo lookup for the add-set form: recognize what the photo shows,

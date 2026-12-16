@@ -1,9 +1,6 @@
 import Foundation
+import NextBagKit
 import SwiftUI
-
-extension InstructionBooklet: Identifiable {
-  var id: URL { pdfURL }
-}
 
 /// The set page's instructions: find the set's booklets on Brickset, then
 /// open one to read it in the app.
@@ -89,7 +86,7 @@ struct InstructionsSection: View {
       Text("Brickset turned down the key. Check your Brickset key in Settings.")
         .font(.callout)
         .foregroundStyle(BrickPalette.inkSecondary)
-      NavigationLink("Check Brickset Key") { BricksetKeyForm() }
+      NavigationLink("Check Brickset Key") { ServiceKeyForm(.brickset) }
       findButton(title: "Try Again")
     }
   }
@@ -108,7 +105,7 @@ struct InstructionsSection: View {
     Text("Add a Brickset key in Settings to find this set's instructions.")
       .font(.callout)
       .foregroundStyle(BrickPalette.inkSecondary)
-    NavigationLink("Add Brickset Key") { BricksetKeyForm() }
+    NavigationLink("Add Brickset Key") { ServiceKeyForm(.brickset) }
   }
 
   private func findButton(title: LocalizedStringKey) -> some View {

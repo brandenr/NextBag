@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct SavedSetStateTests {
   @Test func restorePutsBackEverythingASaveCanChange() throws {

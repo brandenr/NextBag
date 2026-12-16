@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Loads one set's parts list from the catalog when asked, for

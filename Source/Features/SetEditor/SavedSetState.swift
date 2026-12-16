@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 
 /// What saving the editor can change on a set, kept so a failed save can
 /// put it back exactly.

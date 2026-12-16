@@ -4,8 +4,8 @@ import Observation
 
 /// What iCloud sync is doing, worked out from the sync events the store
 /// posts. Pure, so it's tested without a store.
-nonisolated struct SyncActivity: Equatable, Sendable {
-  nonisolated enum State: Equatable, Sendable {
+public nonisolated struct SyncActivity: Equatable, Sendable {
+  public nonisolated enum State: Equatable, Sendable {
     /// The store opened without iCloud (no iCloud entitlement, or the
     /// synced store failed to open), so nothing leaves this device.
     case off
@@ -19,13 +19,13 @@ nonisolated struct SyncActivity: Equatable, Sendable {
   }
 
   /// The kinds of sync work the store reports.
-  nonisolated enum Operation: Hashable, Sendable {
+  public nonisolated enum Operation: Hashable, Sendable {
     case setup
     case download
     case upload
   }
 
-  let isEnabled: Bool
+  public let isEnabled: Bool
   private(set) var running: Set<UUID> = []
   private(set) var hasImported = false
   /// Kinds of work whose last try failed. Each clears only when that kind
@@ -34,13 +34,13 @@ nonisolated struct SyncActivity: Equatable, Sendable {
 
   /// - Parameter hasImported: A download from iCloud finished on an
   ///   earlier launch, so an empty collection really is empty.
-  init(isEnabled: Bool, hasImported: Bool = false) {
+  public init(isEnabled: Bool, hasImported: Bool = false) {
     self.isEnabled = isEnabled
     self.hasImported = hasImported
   }
 
   /// Records an event starting (`finished` false) or ending.
-  mutating func record(id: UUID, operation: Operation, finished: Bool, succeeded: Bool) {
+  public mutating func record(id: UUID, operation: Operation, finished: Bool, succeeded: Bool) {
     guard isEnabled else { return }
     if finished {
       running.remove(id)
@@ -57,7 +57,7 @@ nonisolated struct SyncActivity: Equatable, Sendable {
     }
   }
 
-  var state: State {
+  public var state: State {
     guard isEnabled else { return .off }
     if !running.isEmpty { return .syncing }
     if !failing.isEmpty { return .failed }
@@ -67,27 +67,27 @@ nonisolated struct SyncActivity: Equatable, Sendable {
   /// What the screens show about sync. Sync events come in bursts, often
   /// changing only which operations are running, so views watch this
   /// instead of every event.
-  nonisolated struct Status: Equatable, Sendable {
-    var state: State
-    var isFirstSyncRunning: Bool
-    var summary: String?
+  public nonisolated struct Status: Equatable, Sendable {
+    public var state: State
+    public var isFirstSyncRunning: Bool
+    public var summary: String?
   }
 
-  var status: Status {
+  public var status: Status {
     Status(state: state, isFirstSyncRunning: isFirstSyncRunning, summary: summary)
   }
 
   /// True while the first download from iCloud is under way, when an empty
   /// store may only mean the sets haven't arrived yet.
-  var isFirstSyncRunning: Bool { isEnabled && !hasImported && !running.isEmpty }
+  public var isFirstSyncRunning: Bool { isEnabled && !hasImported && !running.isEmpty }
 
   /// A short line for the collection header and Settings, or nil when
   /// there's nothing worth saying.
-  var summary: String? {
+  public var summary: String? {
     switch state {
-    case .off: String(localized: "Not syncing with iCloud")
-    case .syncing: String(localized: "Syncing with iCloud…")
-    case .failed: String(localized: "iCloud sync didn't finish. It will try again.")
+    case .off: String(localized: "Not syncing with iCloud", bundle: .module)
+    case .syncing: String(localized: "Syncing with iCloud…", bundle: .module)
+    case .failed: String(localized: "iCloud sync didn't finish. It will try again.", bundle: .module)
     case .waiting, .upToDate: nil
     }
   }
@@ -95,11 +95,11 @@ nonisolated struct SyncActivity: Equatable, Sendable {
 
 /// Watches the store's iCloud sync events. One per app, in the environment.
 @Observable
-final class SyncMonitor {
+public final class SyncMonitor {
   /// Every event lands here; views watch `status`, which changes only when
   /// what they show does, so a burst of sync events doesn't redraw the list.
   @ObservationIgnored private var activity: SyncActivity
-  private(set) var status: SyncActivity.Status
+  public private(set) var status: SyncActivity.Status
   /// Reads the store's sync events while the monitor lives.
   @ObservationIgnored private var observation: Task<Void, Never>?
   private let defaults: UserDefaults
@@ -110,7 +110,7 @@ final class SyncMonitor {
   ///     their own, so they leave the app's alone.
   ///   - observesStore: Listens for the store's sync events. Tests turn it
   ///     off and call `record` themselves.
-  init(isEnabled: Bool, defaults: UserDefaults = .standard, observesStore: Bool = true) {
+  public init(isEnabled: Bool, defaults: UserDefaults = .standard, observesStore: Bool = true) {
     self.defaults = defaults
     let activity = SyncActivity(isEnabled: isEnabled, hasImported: defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
     self.activity = activity
@@ -142,7 +142,7 @@ final class SyncMonitor {
 
   /// Folds in one sync event. Saves that a download finished only the first
   /// time, and publishes a new status only when it differs.
-  func record(id: UUID, operation: SyncActivity.Operation, finished: Bool, succeeded: Bool) {
+  public func record(id: UUID, operation: SyncActivity.Operation, finished: Bool, succeeded: Bool) {
     let hadImported = activity.hasImported
     activity.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
     if activity.hasImported, !hadImported { defaults.set(true, forKey: SettingsKey.hasImportedFromICloud) }

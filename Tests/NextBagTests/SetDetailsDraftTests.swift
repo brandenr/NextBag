@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 private final nonisolated class EditableSet: SetDetailsEditable {
   var setNumber: String

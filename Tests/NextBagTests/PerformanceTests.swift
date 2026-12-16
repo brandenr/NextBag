@@ -6,6 +6,7 @@ import SwiftData
 import Testing
 import UniformTypeIdentifiers
 @testable import NextBag
+@testable import NextBagKit
 
 private nonisolated struct Item: SetSortable, Equatable {
   var setNumber: String

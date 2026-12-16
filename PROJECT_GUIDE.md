@@ -9,7 +9,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
   concurrency, main-actor default isolation and member import visibility
   on, as new Xcode projects have. SwiftUI, SwiftData, PhotosUI.
 - Dependencies come only through Swift Package Manager. No CocoaPods or
-  Carthage. There are no packages yet.
+  Carthage. The one package is local: `Packages/NextBagKit` (models and
+  services, no remote dependencies), linked to the app target.
 - iCloud sync: SwiftData with CloudKit, private database, container
   `iCloud.com.goplaysoftware.nextbag.app`. Entitlements:
   `NextBag-iOS.entitlements` and `NextBag-macOS.entitlements`
@@ -28,33 +29,37 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 
 ## File map
 
+`Kit/` below is short for `Packages/NextBagKit/Sources/NextBagKit/`, the
+`NextBagKit` package's one target.
+
 | Path | What it holds |
 |---|---|
+| `Packages/NextBagKit/Package.swift` | The local package: library `NextBagKit` (iOS and macOS 26), the app's Swift settings, its own `Resources/Localizable.xcstrings` |
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container opened through the migration plan, duplicate merge and Keychain reload on activation, Mac Settings window, menu commands |
-| `Source/Models/NextBagSchema.swift` | `NextBagSchemaV1` (frozen), `NextBagSchemaV2` (current: bags, storage spot, missing parts, build log, saved instructions), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
-| `Source/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events and publishes `status` only when what's shown changes |
-| `Source/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models; bag counting (`setBagCount`, `setBagsDone`), `missingParts`, `savedBooklets`, `lastWorkedOn` |
-| `Source/Models/BuildLogEntry.swift`, `MissingParts.swift` | Build log entries (dated note and optional photo) and the missing-pieces list stored as text on the set |
-| `Source/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number, recently worked on) and search (also the storage spot) |
-| `Source/Models/SetKind.swift` | Project Set (rebuilding from loose pieces, percent progress), New Build (numbered bags, "Bag 3 of 8") or Built Set (still built, no progress), and the list's kind filter |
-| `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
-| `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
+| `Kit/Models/NextBagSchema.swift` | `NextBagSchemaV1` (frozen), `NextBagSchemaV2` (current: bags, storage spot, missing parts, build log, saved instructions), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
+| `Kit/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events and publishes `status` only when what's shown changes |
+| `Kit/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models; bag counting (`setBagCount`, `setBagsDone`), `missingParts`, `savedBooklets`, `lastWorkedOn` |
+| `Kit/Models/BuildLogEntry.swift`, `MissingParts.swift` | Build log entries (dated note and optional photo) and the missing-pieces list stored as text on the set |
+| `Kit/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number, recently worked on) and search (also the storage spot) |
+| `Kit/Models/SetKind.swift` | Project Set (rebuilding from loose pieces, percent progress), New Build (numbered bags, "Bag 3 of 8") or Built Set (still built, no progress), and the list's kind filter |
+| `Kit/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
+| `Kit/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
 | `Source/Features/Collection/` | The window's root `ContentView` (posture layouts, sheets, deletes), `SetListView` (list, empty states, toolbar), `CollectionRows` (header brick stack, section headers, `SetRow`), `SetGridView` (cards beside the list), `SetDeletionWording`, `CollectionCommands` (File > Add Set, Command-N) |
 | `Source/Features/SetDetail/` | The set page (`SetDetailView`, two columns when wide) and its `SetInfoSection` and `SetPhotosSection`, the shared `SetProgressPanel`, `PhotoViewer` (zoom, cover, delete) |
 | `Source/Features/SetEditor/` | The add and edit sheet (`SetEditorView`), its field sections (`SetEditorFields`), `CatalogDetailsFill` (fill from the catalog) and `SavedSetState` (undoes a failed save) |
-| `Source/Features/Settings/` | Settings sheet and `RebrickableKeyForm` |
-| `Source/Shared/` | Pieces several features use: `PendingDeletes`, `UndoToast` and `ModelContext.deleteWithUndo`, preview sample data (`SampleData`, used as `#Preview(traits: .sampleData)`) |
+| `Source/Features/Settings/` | Settings sheet and `ServiceKeyForm` (one form for each `ServiceKey`: Rebrickable, Brickset) |
+| `Source/Shared/` | Pieces several features use: `PendingDeletes`, `UndoToast` and `ModelContext.deleteWithUndo`, preview sample data (`SampleData`, used as `#Preview(traits: .sampleData)`), `ServicesEnvironment` (the `\.services` environment value) |
 | `Source/Shared/Photos/` | `PhotoInput` and its buttons and `.photoInput` modifier (library, iOS camera through `CameraPicker`, loading, limits, downscale), `SetPhotoImage` and `StoredImage`, `SetThumbnail` |
-| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `ServiceError` and `ServiceFailure` (`CatalogTypes.swift`), `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable and Brickset keys), `SettingsKey` (every `@AppStorage`/`UserDefaults` key), `ImageDownscaler` |
-| `Source/Services/Rebrickable/`, `Source/Services/Brickognize/`, `Source/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
-| `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogPictureFetcher` (in `Services`) looks one set up |
+| `Kit/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` (read through `\.services`), `ServiceError` and `ServiceFailure` (`CatalogTypes.swift`), `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings`, `ServiceKey` and `KeychainStore` (the Rebrickable and Brickset keys), `SettingsKey` (every `@AppStorage`/`UserDefaults` key), `ImageDownscaler` |
+| `Kit/Services/Rebrickable/`, `Kit/Services/Brickognize/`, `Kit/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
+| `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogPictureFetcher` and `CatalogPictureTarget` (in `Kit/Services/`) look one set up |
 | `Source/Features/PartsList/` | The set page's parts list with stickers and printed parts, and missing-piece counts |
 | `Source/Features/PieceFinder/` | "Which of my sets is this piece from": photo or part number, owned sets only |
 | `Source/Features/Instructions/` | The set page's instruction booklets and the in-app PDF reader |
 | `Source/Features/Import/` | Import sets from a pasted list or a Rebrickable CSV |
 | `Source/Features/BoxScan/` | Read a set number off a box with the camera (iOS, Live Text) |
 | `Source/Features/BuildLog/` | The set page's build log and the entry composer |
-| `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), the picked-cover mark, `LegoSet.coverPhoto`, `chooseCover` and `needsCatalogPicture` |
+| `Kit/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), the picked-cover mark, `LegoSet.coverPhoto`, `chooseCover` and `needsCatalogPicture` |
 | `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection` |
 | `Source/Features/BrickSpill/` | Spill a set's bricks from its context menu: `.brickSpill()` overlay and `SpillBricksButton`, optional shake for a random handful, SpriteKit `BrickSpillScene`, `SpillPalette` (shapes and colors from the parts list), shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
@@ -69,7 +74,7 @@ features. In this repo that means:
 
 - **Outside data sits behind a protocol.** `SetCatalog` (Rebrickable),
   `InstructionsProvider` (Brickset) and `PartRecognizer` (Brickognize) live
-  in `Source/Services/ServiceProtocols.swift`. Views read them from
+  in `Kit/Services/ServiceProtocols.swift` (see the file map for `Kit/`). Views read them from
   `@Environment(\.services)`, never construct a client. Web services take an
   `HTTPClient`, so tests never go online. `AppServices.http` is the one
   client for keyless downloads (set pictures, instruction PDFs), and
@@ -96,12 +101,24 @@ features. In this repo that means:
   (pieces two or more features use). Keep a view file under about 250
   lines: give a big screen's sections their own subview files, and move
   logic into a plain or observable type that tests can reach.
-- **Next step:** once the brick UI pull request lands, move `Models` and
-  `Services` into a local Swift package (`NextBagKit`) so the app target
-  holds only UI, and widgets or a watch app can reuse the core.
+- **Models and services live in the `NextBagKit` package**, so a later
+  target (a widget extension, a watch app) can link the same core. The app
+  target holds the UI: views, view models, the design system and anything
+  that needs SwiftUI (the `\.services` environment value stays in the app).
+  To add a model or service file, put it under
+  `Packages/NextBagKit/Sources/NextBagKit/` (the package picks up every file
+  there; there's no project file to edit). Access control: whatever the app
+  uses is `public` (types, their members, and a `public init` for a struct
+  the app builds, since memberwise inits are internal); everything else
+  stays internal, such as the web clients `AppServices.live` builds, their
+  JSON types and `KeychainStore`. Unit tests reach internals with
+  `@testable import NextBagKit`. App and test files `import NextBagKit`
+  wherever they use it (member import visibility is on). Package code never
+  imports SwiftUI. A new target links the `NextBagKit` product.
 
 - **Concurrency: main actor by default.** The app and unit-test targets
-  set `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, so views, view models
+  set `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and the package sets
+  `.defaultIsolation(MainActor.self)` (with the same upcoming features), so views, view models
   and `@Model` types need no `@MainActor`. Mark a type `nonisolated` when
   it is used off the main actor: service protocols and their live clients,
   `Decodable` response types, value types passed between actors, parsers,
@@ -113,7 +130,9 @@ features. In this repo that means:
 - **User-facing text is localizable.** Strings live in
   `Source/Localizable.xcstrings` (English source). SwiftUI literals are
   keys already; code that returns a `String` for the screen uses
-  `String(localized:)`. Counts use one interpolated string with plural
+  `String(localized:)`. The package has its own catalog
+  (`Kit/Resources/Localizable.xcstrings`), and its code passes
+  `bundle: .module`; a key the app also shows is in both. Counts use one interpolated string with plural
   variations in the catalog (`String(localized: "\(count) sets found")`),
   never a hand-built `count == 1 ? ... : ...`.
 

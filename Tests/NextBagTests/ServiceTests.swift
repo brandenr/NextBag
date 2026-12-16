@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// A catalog with fixed answers, the pattern every service test follows.
 private nonisolated struct FakeCatalog: SetCatalog {

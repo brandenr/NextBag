@@ -1,17 +1,17 @@
 import Foundation
 
 /// A set a photo may have come from, with why it was picked.
-nonisolated struct SetCandidate: Identifiable, Hashable, Sendable {
-  var set: CatalogSet
+public nonisolated struct SetCandidate: Identifiable, Hashable, Sendable {
+  public var set: CatalogSet
   /// The recognizer's guesses for the piece that this set contains, best first.
-  var matchedPieces: [String]
+  public var matchedPieces: [String]
   /// The recognizer named this set itself, as for a photo of a whole build.
-  var matchedWholeSet: Bool
+  public var matchedWholeSet: Bool
   /// Already in the collection.
-  var isOwned: Bool
-  var score: Double
+  public var isOwned: Bool
+  public var score: Double
 
-  var id: String { self.set.setNumber }
+  public var id: String { self.set.setNumber }
 }
 
 /// Turns what a photo shows into a ranked list of sets it could be from:
@@ -23,23 +23,30 @@ nonisolated struct SetCandidate: Identifiable, Hashable, Sendable {
 /// common ones, since a printed tile narrows things down far more than a 2x4
 /// brick.
 /// Works over the service protocols, so it is tested with fakes.
-nonisolated struct SetFinder: Sendable {
-  var catalog: any SetCatalog
+public nonisolated struct SetFinder: Sendable {
+  public var catalog: any SetCatalog
   /// How many guesses for the piece to look up. Each costs catalog requests.
-  var maximumPieces = 3
+  public var maximumPieces = 3
   /// Pieces the recognizer is less sure of than this are skipped.
-  var minimumConfidence = 0.25
-  var maximumCandidates = 30
+  public var minimumConfidence = 0.25
+  public var maximumCandidates = 30
 
-  /// What the photo was found to show, and the sets it could be from.
-  nonisolated struct Result: Sendable {
-    var recognized: [RecognizedItem]
-    var candidates: [SetCandidate]
-    /// The catalog isn't set up (no key), so pieces couldn't be looked up.
-    var needsCatalog = false
+  public init(catalog: any SetCatalog, maximumPieces: Int = 3, minimumConfidence: Double = 0.25, maximumCandidates: Int = 30) {
+    self.catalog = catalog
+    self.maximumPieces = maximumPieces
+    self.minimumConfidence = minimumConfidence
+    self.maximumCandidates = maximumCandidates
   }
 
-  func candidates(for recognized: [RecognizedItem], ownedSetNumbers: Set<String>) async throws -> Result {
+  /// What the photo was found to show, and the sets it could be from.
+  public nonisolated struct Result: Sendable {
+    public var recognized: [RecognizedItem]
+    public var candidates: [SetCandidate]
+    /// The catalog isn't set up (no key), so pieces couldn't be looked up.
+    public var needsCatalog = false
+  }
+
+  public func candidates(for recognized: [RecognizedItem], ownedSetNumbers: Set<String>) async throws -> Result {
     let wholeSets = recognized.filter { $0.kind == .set && $0.confidence >= minimumConfidence }
     let pieces = Array(recognized.filter { $0.kind == .part && $0.confidence >= minimumConfidence }.prefix(maximumPieces))
 
@@ -93,7 +100,7 @@ nonisolated struct SetFinder: Sendable {
   }
 
   /// Pure ranking, split out for tests.
-  static func rank(
+  public static func rank(
     namedSets: [(item: RecognizedItem, set: CatalogSet)],
     setsByPiece: [(item: RecognizedItem, sets: [CatalogSet])],
     ownedSetNumbers: Set<String>,
@@ -144,16 +151,16 @@ nonisolated struct SetFinder: Sendable {
   /// likely came from a set in it, so an owned set wins a near tie, but a
   /// clearly better match elsewhere still comes first. Too small to lift a
   /// piece match above a set named outright, which scores 10 or more.
-  static let ownedBoost = 1.25
+  public static let ownedBoost = 1.25
 
   /// The score candidates are sorted by: the match score, raised for sets
   /// in the collection.
-  static func rankingScore(_ candidate: SetCandidate) -> Double {
+  public static func rankingScore(_ candidate: SetCandidate) -> Double {
     candidate.isOwned ? candidate.score * ownedBoost : candidate.score
   }
 
   /// 1 for a piece found in a single set, falling slowly for pieces found in many.
-  static func specificity(setCount: Int) -> Double {
+  public static func specificity(setCount: Int) -> Double {
     guard setCount > 0 else { return 0 }
     return 1 / log2(Double(setCount) + 1)
   }

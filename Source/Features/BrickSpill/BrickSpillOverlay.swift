@@ -1,3 +1,4 @@
+import NextBagKit
 import SpriteKit
 import SwiftUI
 #if os(iOS)

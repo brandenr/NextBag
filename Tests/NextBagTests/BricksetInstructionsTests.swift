@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct BricksetInstructionsTests {
   private let path = "/api/v3.asmx/getInstructions2"

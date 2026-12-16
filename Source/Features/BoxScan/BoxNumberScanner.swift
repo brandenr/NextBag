@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import SwiftUI
 
 #if os(iOS)

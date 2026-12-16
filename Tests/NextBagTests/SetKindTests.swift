@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct SetKindTests {
   @Test func newSetsAreProjects() {

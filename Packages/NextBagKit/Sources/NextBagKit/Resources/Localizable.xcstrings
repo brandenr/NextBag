@@ -1,0 +1,55 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld new builds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new build"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new builds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld rebuilt, %lld in progress" : {},
+    "%lld still built" : {},
+    "A new set you're building from its numbered bags. It tracks which bag you're on." : {},
+    "A set that's still built, so it has no rebuild progress. Any progress it had is kept if you switch it back." : {},
+    "A set you're rebuilding from loose pieces. It tracks progress in percent." : {},
+    "All Sets" : {},
+    "All sets" : {},
+    "Building" : {},
+    "Built Set" : {},
+    "Built Sets" : {},
+    "In progress" : {},
+    "Name" : {},
+    "New Build" : {},
+    "New Builds" : {},
+    "Not started" : {},
+    "Not syncing with iCloud" : {},
+    "Progress" : {},
+    "Project Set" : {},
+    "Project Sets" : {},
+    "Rebuilding" : {},
+    "Rebuilt" : {},
+    "Recently worked on" : {},
+    "Set number" : {},
+    "Still built" : {},
+    "Syncing with iCloud…" : {},
+    "Theme" : {},
+    "iCloud sync didn't finish. It will try again." : {}
+  },
+  "version" : "1.0"
+}

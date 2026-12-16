@@ -5,7 +5,7 @@ import Foundation
 // in tests and previews without touching its views.
 
 /// Set details, parts lists and themes (planned source: Rebrickable).
-nonisolated protocol SetCatalog: Sendable {
+public nonisolated protocol SetCatalog: Sendable {
   func set(number: String) async throws -> CatalogSet
   func parts(inSet setNumber: String) async throws -> [CatalogPart]
   /// Sets that contain a part, for "which of my sets is this piece from?".
@@ -13,25 +13,25 @@ nonisolated protocol SetCatalog: Sendable {
 }
 
 /// Instruction booklets (planned source: Brickset).
-nonisolated protocol InstructionsProvider: Sendable {
+public nonisolated protocol InstructionsProvider: Sendable {
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet]
 }
 
 /// Identifies what a photo shows: single parts, a whole set or a minifigure
 /// (source: Brickognize). Results come most likely first.
-nonisolated protocol PartRecognizer: Sendable {
+public nonisolated protocol PartRecognizer: Sendable {
   func recognize(imageData: Data) async throws -> [RecognizedItem]
 }
 
 /// The network seam every web-backed service uses, so tests never go online.
-nonisolated protocol HTTPClient: Sendable {
+public nonisolated protocol HTTPClient: Sendable {
   /// Sends the request and returns the body of a 2xx response. Any other
   /// status throws the `ServiceError` that `ServiceError(httpStatus:)` names.
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
 nonisolated extension URLSession: HTTPClient {
-  func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+  public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
     let (data, response) = try await data(for: request)
     guard let httpResponse = response as? HTTPURLResponse else {
       throw ServiceError.badResponse(statusCode: -1)

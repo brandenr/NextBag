@@ -1,4 +1,5 @@
 #if os(iOS)
+import NextBagKit
 import SwiftUI
 import UIKit
 

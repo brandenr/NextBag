@@ -6,6 +6,10 @@
 	objectVersion = 100;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A10000000000000000000031 /* NextBagKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000032 /* NextBagKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		B10000000000000000000B0B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -54,6 +58,7 @@
 		A10000000000000000000008 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				A10000000000000000000031 /* NextBagKit in Frameworks */,
 			);
 		};
 		B10000000000000000000B04 /* Frameworks */ = {
@@ -113,6 +118,9 @@
 				A10000000000000000000020 /* Source */,
 			);
 			name = NextBag;
+			packageProductDependencies = (
+				A10000000000000000000032 /* NextBagKit */,
+			);
 			productName = NextBag;
 			productReference = A10000000000000000000006 /* NextBag.app */;
 			productType = "com.apple.product-type.application";
@@ -186,6 +194,9 @@
 				Base,
 			);
 			mainGroup = A10000000000000000000002;
+			packageReferences = (
+				A10000000000000000000030 /* XCLocalSwiftPackageReference "Packages/NextBagKit" */,
+			);
 			preferredProjectObjectVersion = 100;
 			productRefGroup = A10000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -575,6 +586,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000030 /* XCLocalSwiftPackageReference "Packages/NextBagKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/NextBagKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000032 /* NextBagKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NextBagKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A10000000000000000000001 /* Project object */;
 }

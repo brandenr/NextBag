@@ -1,6 +1,7 @@
 import CoreGraphics
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct BrickProgressMathTests {
   @Test(arguments: [

@@ -4,6 +4,7 @@ import SwiftData
 import SwiftUI
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// Store behavior checked against a real (in-memory) SwiftData store.
 struct StoreTests {

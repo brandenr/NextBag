@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 
 /// The groups a set's parts list is shown in, in this order.
 nonisolated enum PartsListGroupKind: String, CaseIterable, Identifiable, Hashable, Sendable {

@@ -1,32 +1,6 @@
 import Foundation
+import NextBagKit
 import Observation
-
-/// A set the backfill can give a picture: `LegoSet` in the app, a plain
-/// class in tests.
-protocol CatalogPictureTarget: AnyObject {
-  var setNumber: String { get }
-  /// Read again just before each lookup, since sync or the user may have
-  /// added a photo while the backfill ran.
-  var needsCatalogPicture: Bool { get }
-  /// Saves the picture with the set. False when the set is gone; throws
-  /// when the save fails, so the run counts only pictures that were kept.
-  func attachCatalogPicture(_ jpeg: Data) throws -> Bool
-  /// Everything the set could still get. Read again before each lookup.
-  var catalogNeeds: CatalogNeeds { get }
-  /// Saves what a lookup found, filling only what's still empty. False when
-  /// the set is gone or nothing was new; throws when the save fails.
-  func applyCatalogFill(_ fill: CatalogFill) throws -> Bool
-}
-
-extension CatalogPictureTarget {
-  /// A target that only takes pictures.
-  var catalogNeeds: CatalogNeeds { needsCatalogPicture ? .picture : [] }
-
-  func applyCatalogFill(_ fill: CatalogFill) throws -> Bool {
-    guard let picture = fill.picture, needsCatalogPicture else { return false }
-    return try attachCatalogPicture(picture)
-  }
-}
 
 /// Fills in what sets are missing from the catalogs (pictures, empty details
 /// such as the piece count, and instruction links), several sets at a time,
