@@ -742,28 +742,8 @@
     },
     "Theme" : {},
     "Theme brick" : {},
-    "This removes %lld sets from all your devices." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "This removes it from all your devices."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "This removes them from all your devices."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
+    "This removes it from all your devices." : {},
+    "This removes them from all your devices." : {},
     "To track a rebuild, tap Edit and make it a Project Set or a New Build." : {},
     "Try Again" : {},
     "Type a part number, like 3001 or 3069bpr0099." : {},

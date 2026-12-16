@@ -18,7 +18,10 @@ enum SetDeletionWording {
 
   /// Says the delete reaches every device, and how many photos go too.
   static func confirmationMessage(setCount: Int, photoCount: Int) -> String {
-    let removes = String(localized: "This removes \(setCount) sets from all your devices.")
+    // The count isn't shown, so these are two strings, not a plural.
+    let removes = setCount == 1
+      ? String(localized: "This removes it from all your devices.")
+      : String(localized: "This removes them from all your devices.")
     guard photoCount > 0 else { return removes }
     let photos = setCount == 1
       ? String(localized: "Its \(photoCount) photos go too.")
