@@ -118,6 +118,9 @@ by hand, so the look and motion stay consistent:
 - **Shapes and type:** `.brickBackground(_:)` puts any content on a drawn
   brick; `BrickCard`, `BrickTag` and `.buttonStyle(.brick(_:))` cover cards,
   labels and buttons. `Font.brick(_:weight:)` is the rounded heavy type.
+  Bricks whose width follows their content (tags, cards, buttons) leave
+  `studCount` out, so studs keep one size and spacing and a wider brick gets
+  more of them; pass a count only for bricks drawn at a fixed size.
   Bricks are drawn from scratch: no maker's logo, figures or artwork.
 - **Motion:** take timings from `BrickMotion` and transitions from
   `.brickDrop(reduceMotion:)`. Reusable effects: `BrickProgressBar` (bricks
