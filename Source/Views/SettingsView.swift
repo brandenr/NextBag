@@ -10,6 +10,7 @@ struct SettingsView: View {
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
   @Environment(SyncMonitor.self) private var syncMonitor: SyncMonitor?
   @AppStorage(BrickSpillSettings.enabledKey) private var spillEnabled = true
+  @AppStorage(BrickSpillSettings.shakeKey) private var spillsOnShake = false
 
   var body: some View {
     NavigationStack {
@@ -36,6 +37,10 @@ struct SettingsView: View {
 
         Section {
           Toggle(spillToggleTitle, isOn: $spillEnabled)
+          #if os(iOS)
+          Toggle("Shake to Spill Random Bricks", isOn: $spillsOnShake)
+            .disabled(!spillEnabled)
+          #endif
         } header: {
           Text("Play")
         } footer: {
@@ -80,19 +85,13 @@ struct SettingsView: View {
     }
   }
 
-  private var spillToggleTitle: String {
-    #if os(macOS)
-    "Spill Bricks"
-    #else
-    "Shake to Spill Bricks"
-    #endif
-  }
+  private var spillToggleTitle: String { "Spill Bricks" }
 
   private var spillFooter: String {
     #if os(macOS)
-    "Choose View > Spill Bricks to tip a handful of bricks onto the window. Drag them around and fling them. Off while Reduce Motion is on."
+    "Right-click a set and choose Spill Bricks to tip its bricks onto the window, in the set's own colors when a Rebrickable key is saved. Drag them around and fling them. Off while Reduce Motion is on."
     #else
-    "Shake your device to tip a handful of bricks onto the screen. Tilt to roll them, and drag or flick them with your finger. Held upright, they fall away. Off while Reduce Motion is on."
+    "Touch and hold a set and choose Spill Bricks to tip its bricks onto the screen, in the set's own colors when a Rebrickable key is saved. With Shake to Spill on, a shake tips out a random handful. Tilt to roll them, and drag or flick them with your finger. Held upright, they fall away. Off while Reduce Motion is on."
     #endif
   }
 }

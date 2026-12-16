@@ -25,6 +25,10 @@ struct TentedSetView: View {
           }
         }
         .padding(20)
+        .contentShape(.rect)
+        .contextMenu {
+          SpillBricksButton(source: SpillSource(set))
+        }
       } else {
         ContentUnavailableView("No Rebuilds Yet", systemImage: "square.stack.3d.up", description: Text("Open the phone to add a set."))
       }
@@ -76,6 +80,8 @@ struct TabletopSetView: View {
           }
           .menuStyle(.button)
           .buttonStyle(.brick(.yellow))
+          SpillBricksButton(source: SpillSource(set))
+            .buttonStyle(.brick(.forTheme(set.theme)))
         }
         .padding(20)
       }

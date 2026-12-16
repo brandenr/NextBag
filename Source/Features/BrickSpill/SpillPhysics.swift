@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-// Pure rules for the shake-to-spill bricks, kept apart from SpriteKit and
+// Pure rules for spilled bricks, kept apart from SpriteKit and
 // Core Motion so they can be tested on every platform. Screen vectors use
 // SpriteKit's axes: x to the right, y up, in units of g.
 
@@ -224,6 +224,8 @@ struct ShakeDetector: Sendable {
 
 /// Numbers that set how the spill feels.
 enum SpillTuning {
+  /// Longest a spill waits for the tilt sensor's first reading, in seconds.
+  static let sensorWait = 0.3
   static let bricksPerSpill = 14
   /// Most bricks on screen at once, to keep the physics cheap.
   static let maximumBricks = 60

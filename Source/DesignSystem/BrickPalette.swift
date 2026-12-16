@@ -25,6 +25,9 @@ enum BrickColor: String, CaseIterable, Identifiable, Sendable {
   /// dark on yellow, orange and white, white on the rest.
   var label: Color { Color(rgb: values.label) }
 
+  /// The face as 0xRRGGBB, for drawing outside SwiftUI.
+  var rgb: UInt32 { values.fill }
+
   private var values: (fill: UInt32, shade: UInt32, label: UInt32) {
     switch self {
     case .red:      (0xE3242B, 0xA3161C, 0xFFFFFF)

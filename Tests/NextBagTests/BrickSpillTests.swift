@@ -178,6 +178,112 @@ struct SpillEdgeGateTests {
   }
 }
 
+struct SpillShapeTests {
+  @Test func bricksPlatesAndTilesReadFromPartNames() {
+    #expect(SpillShape.parse(partName: "Brick 1 x 4") == SpillShape(profile: .brick, studs: 4))
+    #expect(SpillShape.parse(partName: "Plate 2 x 3") == SpillShape(profile: .plate, studs: 3))
+    #expect(SpillShape.parse(partName: "Tile 1 x 2 with Groove") == SpillShape(profile: .tile, studs: 2))
+    #expect(SpillShape.parse(partName: "Slope 45 2 x 1") == SpillShape(profile: .brick, studs: 2))
+  }
+
+  @Test func partsWithoutASizeAreLeftOut() {
+    #expect(SpillShape.parse(partName: "Technic Pin with Friction Ridges") == nil)
+    #expect(SpillShape.parse(partName: "Minifig Head") == nil)
+    #expect(SpillShape.parse(partName: "Brick Round") == nil)
+  }
+
+  @Test func otherFamiliesAreLeftOutEvenWithASize() {
+    #expect(SpillShape.parse(partName: "Tyre 14 x 6") == nil)
+    #expect(SpillShape.parse(partName: "Wheel 11 x 6") == nil)
+    #expect(SpillShape.parse(partName: "Wedge 2 x 3 Right") == SpillShape(profile: .brick, studs: 3))
+  }
+
+  @Test func longSidesRoundToADrawnLength() {
+    #expect(SpillShape(profile: .brick, studs: 5).studs == 4 || SpillShape(profile: .brick, studs: 5).studs == 6)
+    #expect(SpillShape(profile: .plate, studs: 16).studs == 6)
+    #expect(SpillShape(profile: .plate, studs: 0).studs == 1)
+  }
+
+  @Test func tilesCollideWithTheirWholeHeight() {
+    let tile = SpillShape(profile: .tile, studs: 2)
+    #expect(!tile.hasStuds)
+    #expect(tile.bodySize == tile.size)
+    let brick = SpillShape(profile: .brick, studs: 2)
+    #expect(brick.bodySize.height < brick.size.height)
+  }
+}
+
+struct SpillColorTests {
+  @Test func hexReadsWithOrWithoutAHash() {
+    #expect(SpillColor(hex: "C91A09")?.rgb == 0xC91A09)
+    #expect(SpillColor(hex: "#c91a09")?.rgb == 0xC91A09)
+    #expect(SpillColor(hex: "C91A0") == nil)
+    #expect(SpillColor(hex: "GGGGGG") == nil)
+  }
+
+  @Test func shadeIsDarkerOnEveryChannel() {
+    #expect(SpillColor(rgb: 0xFFFFFF).shadeRGB == 0xB8B8B8)
+    #expect(SpillColor(rgb: 0x000000).shadeRGB == 0)
+  }
+}
+
+struct SpillPaletteTests {
+  private func part(_ name: String, hex: String?, quantity: Int = 1, kind: CatalogPart.Kind = .brick, clear: Bool = false) -> CatalogPart {
+    CatalogPart(partNumber: name, name: name, color: nil, quantity: quantity, kind: kind, colorHex: hex, isTransparent: clear)
+  }
+
+  @Test func usesTheSetsBricksWeightedByCount() throws {
+    let palette = try #require(SpillPalette.from(parts: [
+      part("Brick 2 x 4", hex: "C91A09", quantity: 6),
+      part("Brick 4 x 2", hex: "C91A09", quantity: 2),
+      part("Plate 1 x 2", hex: "05131D", quantity: 3),
+      part("Tile 1 x 1", hex: "FCFCFC", clear: true),
+    ]))
+    #expect(palette.pieces.count == 3)
+    #expect(palette.pieces.first == SpillPiece(shape: SpillShape(profile: .brick, studs: 4), color: SpillColor(rgb: 0xC91A09), weight: 8))
+    #expect(palette.pieces.contains { $0.color.isTranslucent && $0.shape.profile == .tile })
+  }
+
+  @Test func leavesOutStickersFiguresAndUnsizedParts() {
+    let palette = SpillPalette.from(parts: [
+      part("Sticker Sheet for Set 6000", hex: "FFFFFF", kind: .sticker),
+      part("Minifig Torso 1 x 1", hex: "FFFFFF", kind: .minifigure),
+      part("Technic Pin", hex: "05131D"),
+      part("Brick 1 x 2", hex: nil),
+    ])
+    #expect(palette == nil)
+  }
+
+  @Test func keepsAtMostFortyPieces() throws {
+    let parts = (0..<60).map { part("Brick 1 x 2", hex: String(format: "%06lX", $0 * 1000)) }
+    let palette = try #require(SpillPalette.from(parts: parts))
+    #expect(palette.pieces.count == SpillPalette.maximumPieces)
+  }
+
+  @Test func fallbackLeansOnTheThemeColor() {
+    let palette = SpillPalette.fallback(themeColor: .blue)
+    let blue = palette.pieces.filter { $0.color.rgb == BrickColor.blue.rgb }.reduce(0) { $0 + $1.weight }
+    let total = palette.pieces.reduce(0) { $0 + $1.weight }
+    #expect(blue * 3 >= total * 2)
+  }
+
+  @Test func shakesSpillTheAppsBrightColors() {
+    let colors = Set(SpillPalette.playful.pieces.map(\.color.rgb))
+    #expect(colors == Set(BrickColor.playful.map(\.rgb)))
+  }
+
+  @Test func rollsPickPiecesByWeight() {
+    let common = SpillPiece(shape: SpillShape(profile: .brick, studs: 2), color: SpillColor(rgb: 1), weight: 3)
+    let rare = SpillPiece(shape: SpillShape(profile: .plate, studs: 2), color: SpillColor(rgb: 2), weight: 1)
+    let palette = SpillPalette(pieces: [common, rare])
+    #expect(palette.piece(at: 0) == common)
+    #expect(palette.piece(at: 0.74) == common)
+    #expect(palette.piece(at: 0.76) == rare)
+    #expect(palette.piece(at: 1) == rare)
+    #expect(SpillPalette(pieces: []).piece(at: 0.5) == nil)
+  }
+}
+
 struct ShakeDetectorTests {
   /// Feeds alternating jolts and rests, a sample every 50 ms, and returns
   /// how many shakes were seen.

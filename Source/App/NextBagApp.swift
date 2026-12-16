@@ -21,7 +21,7 @@ struct NextBagApp: App {
   var body: some Scene {
     WindowGroup {
       ContentView()
-        // Inside the environment below, which it reads the motion monitor from.
+        // Inside the environment below, which it reads services and the motion monitor from.
         .brickSpill()
         .environment(\.services, serviceSettings.services)
         .environment(serviceSettings)
@@ -30,10 +30,7 @@ struct NextBagApp: App {
         .environment(syncMonitor)
     }
     .modelContainer(store.container)
-    .commands {
-      CollectionCommands()
-      BrickSpillCommands()
-    }
+    .commands { CollectionCommands() }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .active else { return }
       // Sets that early builds seeded on two devices before their first sync

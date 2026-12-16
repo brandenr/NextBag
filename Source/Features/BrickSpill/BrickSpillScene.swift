@@ -4,25 +4,6 @@ import SwiftUI
 import UIKit
 #endif
 
-/// A brick shape that can spill, drawn by `BrickSurface`.
-struct SpillBrickKind: Equatable, Sendable {
-  var studs: Int
-  var size: CGSize
-  var cornerRadius: CGFloat
-
-  /// Collisions use the face and side; the studs poke out above them, the
-  /// way they rest on a real brick's underside.
-  var bodySize: CGSize { CGSize(width: size.width, height: size.height - BrickMetrics.studHeight) }
-  var bodyCenter: CGPoint { CGPoint(x: 0, y: -BrickMetrics.studHeight / 2) }
-
-  static let all: [SpillBrickKind] = [
-    SpillBrickKind(studs: 1, size: CGSize(width: 24, height: 28), cornerRadius: 4),
-    SpillBrickKind(studs: 2, size: CGSize(width: 44, height: 30), cornerRadius: 5),
-    SpillBrickKind(studs: 3, size: CGSize(width: 62, height: 30), cornerRadius: 6),
-    SpillBrickKind(studs: 4, size: CGSize(width: 82, height: 30), cornerRadius: 6),
-  ]
-}
-
 /// One spilled brick: a physics body carrying the drawn brick. The drawing
 /// is a child so it can scale as it drops in without resizing the body.
 /// Remembers last frame's velocity, so a sudden change shows a knock.
@@ -31,8 +12,17 @@ final class SpillBrickNode: SKNode {
   let sprite: SKSpriteNode
   var lastVelocity = CGVector.zero
 
-  init(kind: SpillBrickKind, texture: SKTexture?, fallbackColor: SKColor) {
-    sprite = SKSpriteNode(texture: texture, color: texture == nil ? fallbackColor : .clear, size: kind.size)
+  /// Full opacity, or less for translucent parts.
+  let opacity: CGFloat
+
+  init(piece: SpillPiece, texture: SKTexture?) {
+    let size = piece.shape.size
+    sprite = SKSpriteNode(
+      texture: texture,
+      color: texture == nil ? SKColor(Color(rgb: piece.color.rgb)) : .clear,
+      size: size
+    )
+    opacity = piece.color.isTranslucent ? 0.72 : 1
     super.init()
     addChild(sprite)
   }
@@ -88,8 +78,8 @@ final class BrickSpillScene: SKScene {
   }
 
   private struct TextureKey: Hashable {
-    var studs: Int
-    var color: BrickColor
+    var shape: SpillShape
+    var rgb: UInt32
   }
 
   /// Drawn once per app run and shared by every spill.
@@ -101,8 +91,11 @@ final class BrickSpillScene: SKScene {
   private var gate = SpillEdgeGate()
   private var openEdges: SpillEdges = []
   private var pointers: [AnyHashable: Pointer] = [:]
-  private var pendingBricks = 0
+  /// Bricks still to pour, chosen when the spill began.
+  private var pendingPieces: [SpillPiece] = []
   private var nextSpawnTime: TimeInterval?
+  /// When pouring began waiting for the sensor's first reading.
+  private var sensorWaitStart: TimeInterval?
   private var lastUpdate: TimeInterval?
   /// `nil` means "just now": stamped with the next frame's time.
   private var lastInteraction: TimeInterval?
@@ -148,17 +141,20 @@ final class BrickSpillScene: SKScene {
 
   // MARK: Spilling and clearing
 
-  /// Pours in another handful of bricks, up to the cap.
-  func spill() {
+  /// Pours in another handful of bricks from a palette, up to the cap.
+  func spill(_ palette: SpillPalette) {
     isClearing = false
     lastInteraction = nil
-    pendingBricks += SpillGravity.bricksToAdd(current: brickLayer.children.count + pendingBricks)
+    let count = SpillGravity.bricksToAdd(current: brickLayer.children.count + pendingPieces.count)
+    for _ in 0..<count {
+      if let piece = palette.piece(at: .random(in: 0..<1)) { pendingPieces.append(piece) }
+    }
   }
 
   /// Fades every brick away; `onEmpty` follows.
   func clear() {
     isClearing = true
-    pendingBricks = 0
+    pendingPieces.removeAll()
     nextSpawnTime = nil
     for pointer in pointers.values { pointer.finger?.removeFromParent() }
     pointers.removeAll()
@@ -192,9 +188,11 @@ final class BrickSpillScene: SKScene {
     }
     // Also when cleared before the first brick arrived, so an empty
     // overlay never sits over the app taking touches.
-    if hasBricks || isClearing, brickLayer.children.isEmpty, pendingBricks == 0 {
+    if hasBricks || isClearing, brickLayer.children.isEmpty, pendingPieces.isEmpty {
       hasBricks = false
       isClearing = false
+      // Each set brings its own colors, so drawn bricks aren't kept between spills.
+      Self.textures.removeAll()
       onEmpty?()
     }
   }
@@ -268,27 +266,33 @@ final class BrickSpillScene: SKScene {
   }
 
   private func releasePendingBricks(at time: TimeInterval, field: SpillField) {
-    guard pendingBricks > 0 else {
+    guard !pendingPieces.isEmpty else {
       nextSpawnTime = nil
+      sensorWaitStart = nil
       return
+    }
+    // The sensor starts with the first spill, so give it a moment: without
+    // a reading, an upright phone would pour as if it lay flat.
+    if gravityMode == .sensor, motion?.gravity == nil {
+      let start = sensorWaitStart ?? time
+      sensorWaitStart = start
+      if time - start < SpillTuning.sensorWait { return }
     }
     var spawnTime = nextSpawnTime ?? time
     // A short stagger, so the bricks pour rather than appear at once.
-    while pendingBricks > 0, time >= spawnTime {
-      spawnBrick(field: field)
-      pendingBricks -= 1
+    while !pendingPieces.isEmpty, time >= spawnTime {
+      spawnBrick(pendingPieces.removeFirst(), field: field)
       spawnTime += 0.045
     }
     nextSpawnTime = spawnTime
   }
 
-  private func spawnBrick(field: SpillField) {
+  private func spawnBrick(_ piece: SpillPiece, field: SpillField) {
     let bounds = CGRect(origin: .zero, size: size)
-    let kind = SpillBrickKind.all[Int.random(in: 0..<SpillBrickKind.all.count)]
-    let color = BrickColor.playful[Int.random(in: 0..<BrickColor.playful.count)]
-    let brick = SpillBrickNode(kind: kind, texture: Self.texture(kind: kind, color: color), fallbackColor: SKColor(color.fill))
+    let shape = piece.shape
+    let brick = SpillBrickNode(piece: piece, texture: Self.texture(for: piece))
     let gravity = field.gravity(at: CGPoint(x: bounds.midX, y: bounds.maxY - 1))
-    let inset = max(kind.size.width, kind.size.height)
+    let inset = max(shape.size.width, shape.size.height)
 
     var velocity = CGVector.zero
     if SpillGravity.tilt(gravity) < SpillTuning.minimumSpawnTilt {
@@ -300,7 +304,7 @@ final class BrickSpillScene: SKScene {
       velocity = CGVector(dx: .random(in: -60...60), dy: .random(in: -60...60))
       brick.sprite.setScale(1.6)
       brick.sprite.alpha = 0
-      brick.sprite.run(.group([.scale(to: 1, duration: 0.2), .fadeIn(withDuration: 0.12)]))
+      brick.sprite.run(.group([.scale(to: 1, duration: 0.2), .fadeAlpha(to: brick.opacity, duration: 0.12)]))
     } else {
       // Tipped: bricks pour in from the edge gravity points away from.
       let edge = SpillGravity.spawnEdge(for: gravity)
@@ -310,11 +314,11 @@ final class BrickSpillScene: SKScene {
       let sideways = CGFloat.random(in: -120...120)
       velocity = CGVector(dx: inward.dx * speed + inward.dy * sideways, dy: inward.dy * speed + inward.dx * sideways)
       brick.sprite.alpha = 0
-      brick.sprite.run(.fadeIn(withDuration: 0.1))
+      brick.sprite.run(.fadeAlpha(to: brick.opacity, duration: 0.1))
     }
     brick.zRotation = .random(in: -0.5...0.5)
 
-    let body = SKPhysicsBody(rectangleOf: kind.bodySize, center: kind.bodyCenter)
+    let body = SKPhysicsBody(rectangleOf: shape.bodySize, center: shape.bodyCenter)
     body.categoryBitMask = Category.brick
     body.collisionBitMask = Category.brick | Category.wall | Category.finger
     body.contactTestBitMask = 0
@@ -344,14 +348,20 @@ final class BrickSpillScene: SKScene {
     }
   }
 
-  /// The brick drawn by `BrickSurface`, so spilled bricks match the rest of
-  /// the app. `nil` if drawing fails; the brick then shows as a plain block.
-  private static func texture(kind: SpillBrickKind, color: BrickColor) -> SKTexture? {
-    let key = TextureKey(studs: kind.studs, color: color)
+  /// The piece drawn by `BrickSurface`, so spilled bricks match the rest
+  /// of the app. Tiles are drawn as bricks with the studs cut off. `nil` if
+  /// drawing fails; the brick then shows as a plain block.
+  private static func texture(for piece: SpillPiece) -> SKTexture? {
+    let shape = piece.shape
+    let key = TextureKey(shape: shape, rgb: piece.color.rgb)
     if let cached = textures[key] { return cached }
+    let finish = BrickFinish(fill: Color(rgb: piece.color.rgb), shade: Color(rgb: piece.color.shadeRGB))
+    let drawnHeight = shape.hasStuds ? shape.size.height : shape.size.height + BrickMetrics.studHeight
     let renderer = ImageRenderer(
-      content: BrickSurface(color: color, studCount: kind.studs, cornerRadius: kind.cornerRadius)
-        .frame(width: kind.size.width, height: kind.size.height)
+      content: BrickSurface(finish: finish, studCount: shape.studs, cornerRadius: shape.cornerRadius)
+        .frame(width: shape.size.width, height: drawnHeight)
+        .frame(width: shape.size.width, height: shape.size.height, alignment: .bottom)
+        .clipped()
     )
     renderer.scale = 3
     guard let image = renderer.cgImage else { return nil }
