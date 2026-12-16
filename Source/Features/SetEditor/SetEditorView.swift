@@ -25,19 +25,15 @@ struct SetEditorView: View {
   /// State, so a rebuild after a synced change keeps this session's snapshot.
   @State private var original: SetDetailsDraft
   @State private var saveFailed = false
-  @FocusState private var focusedField: Field?
+  @FocusState private var focusedField: SetEditorField?
   @State private var photoLookup = PhotoSetLookup()
   @State private var lookupTask: Task<Void, Never>?
   @State private var keepsLookupPhoto = true
-  @State private var isFillingFromCatalog = false
-  @State private var catalogMessage: String?
-  @State private var catalogNeedsKey = false
+  @State private var catalogFill = CatalogDetailsFill()
   @State private var photoInput = PhotoInput()
   @State private var isScanningBox = false
   /// The add form's offer to set up the catalog key, once turned down.
   @AppStorage(SettingsKey.rebrickableKeyTipDismissed) private var keyTipDismissed = false
-
-  private enum Field: Hashable { case name, setNumber, theme, pieces, storageSpot, bags }
 
   init(mode: Mode, onAdd: @escaping (LegoSet) -> Void = { _ in }) {
     self.mode = mode
@@ -74,7 +70,7 @@ struct SetEditorView: View {
     NavigationStack {
       Form {
         if showsKeyTip {
-          keyTip
+          CatalogKeyTip { keyTipDismissed = true }
         }
 
         if isAdding {
@@ -87,122 +83,21 @@ struct SetEditorView: View {
           )
         }
 
-        Section {
-          // The number comes first: with a catalog key, Return fills in the rest.
-          LabeledContent("Set number") {
-            TextField("Set number", text: $draft.setNumber, prompt: Text("e.g. 75316"))
-              .labelsHidden()
-              .focused($focusedField, equals: .setNumber)
-              .autocorrectionDisabled()
-              #if os(iOS)
-              .keyboardType(.numbersAndPunctuation)
-              .textInputAutocapitalization(.never)
-              #endif
-              .submitLabel(.next)
-              .onSubmit(setNumberSubmitted)
-            Button("Fill from Catalog", systemImage: "text.magnifyingglass", action: fillFromCatalog)
-              .labelStyle(.iconOnly)
-              .buttonStyle(.borderless)
-              .disabled(draft.cleaned.setNumber.isEmpty || isFillingFromCatalog)
-              .help("Fill in the name, theme and pieces from the catalog")
-            if BoxNumberScanner.isAvailable {
-              Button("Scan Box", systemImage: "camera.viewfinder") { isScanningBox = true }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help("Read the set number from the box with the camera")
-            }
-          }
-          LabeledContent("Name") {
-            TextField("Name", text: $draft.name, prompt: Text("Required"))
-              .labelsHidden()
-              .focused($focusedField, equals: .name)
-              .submitLabel(.next)
-              .onSubmit { focusedField = .theme }
-          }
-          LabeledContent("Theme") {
-            HStack(spacing: 8) {
-              TextField("Theme", text: $draft.theme, prompt: Text("e.g. Star Wars"))
-                .labelsHidden()
-                .focused($focusedField, equals: .theme)
-                .submitLabel(.next)
-                .onSubmit { focusedField = .pieces }
-              if !themeChoices.isEmpty {
-                Menu {
-                  Picker("Theme", selection: $draft.theme) {
-                    ForEach(themeChoices, id: \.self) { Text($0).tag($0) }
-                  }
-                  .pickerStyle(.inline)
-                } label: {
-                  Label("Pick a theme", systemImage: "chevron.up.chevron.down")
-                    .labelStyle(.iconOnly)
-                }
-                .menuIndicator(.hidden)
-                .fixedSize()
-              }
-            }
-          }
-          LabeledContent("Pieces") {
-            TextField("Pieces", value: $draft.pieceCount, format: .number, prompt: Text("Optional"))
-              .labelsHidden()
-              .focused($focusedField, equals: .pieces)
-              #if os(iOS)
-              .keyboardType(.numberPad)
-              #endif
-          }
-        } footer: {
-          VStack(alignment: .leading, spacing: 6) {
-            if saveFailed {
-              Text("Couldn't save. Try again.")
-                .foregroundStyle(BrickPalette.danger)
-            }
-            if isFillingFromCatalog {
-              Text("Looking up the set…")
-            } else if let catalogMessage {
-              Text(catalogMessage)
-            }
-            if !draft.cleaned.theme.isEmpty {
-              // Shows the brick color the theme gets across the app.
-              HStack(spacing: 8) {
-                Text("Theme brick")
-                BrickTag(theme: draft.cleaned.theme)
-              }
-            }
-          }
-          .multilineTextAlignment(.leading)
-          .padding(.top, 4)
-        }
-        .multilineTextAlignment(.trailing)
+        SetDetailsFields(
+          draft: $draft,
+          focusedField: $focusedField,
+          themeChoices: themeChoices,
+          saveFailed: saveFailed,
+          isFillingFromCatalog: catalogFill.isFilling,
+          catalogMessage: catalogFill.message,
+          onSubmitNumber: setNumberSubmitted,
+          onFillFromCatalog: fillFromCatalog,
+          onScanBox: { isScanningBox = true }
+        )
 
-        Section {
-          Picker("Kind of set", selection: $draft.kind) {
-            ForEach(SetKind.allCases) { kind in
-              Text(kind.title).tag(kind)
-            }
-          }
-          .pickerStyle(.segmented)
-          .labelsHidden()
-          if draft.kind.tracksBags {
-            LabeledContent("Bags") {
-              TextField("Bags", value: $draft.bagCount, format: .number, prompt: Text("e.g. 8"))
-                .labelsHidden()
-                .focused($focusedField, equals: .bags)
-                #if os(iOS)
-                .keyboardType(.numberPad)
-                #endif
-            }
-          }
-          LabeledContent("Stored in") {
-            TextField("Stored in", text: $draft.storageSpot, prompt: Text("e.g. Blue bin 3"))
-              .labelsHidden()
-              .focused($focusedField, equals: .storageSpot)
-          }
-        } header: {
-          Text("Collection")
-        } footer: {
-          Text(draft.kind.explanation)
-        }
+        SetCollectionFields(draft: $draft, focusedField: $focusedField)
 
-        if catalogNeedsKey {
+        if catalogFill.needsKey {
           Section {
             NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
           }
@@ -256,23 +151,6 @@ struct SetEditorView: View {
   /// Offered once on the add form until there's a key or it's turned down.
   private var showsKeyTip: Bool {
     isAdding && !keyTipDismissed && serviceSettings?.hasRebrickableKey == false
-  }
-
-  private var keyTip: some View {
-    Section {
-      VStack(alignment: .leading, spacing: 6) {
-        Text("Fill in sets from the catalog")
-          .font(.brick(.headline))
-          .foregroundStyle(BrickPalette.ink)
-        Text("Add a free Rebrickable key once, and typing a set number fills in its name, theme and pieces. Finding a set from a photo of pieces needs it too.")
-          .font(.callout)
-          .foregroundStyle(BrickPalette.inkSecondary)
-      }
-      .multilineTextAlignment(.leading)
-      .padding(.vertical, 4)
-      NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
-      Button("Not Now") { keyTipDismissed = true }
-    }
   }
 
   /// Return in the set number field: fills in the details from the catalog
@@ -343,7 +221,7 @@ struct SetEditorView: View {
     picked.storageSpot = draft.storageSpot
     picked.bagCount = draft.bagCount
     draft = picked
-    catalogMessage = nil
+    catalogFill.clearMessage()
   }
 
   /// Fills the name, theme and pieces from the catalog for the typed number.
@@ -353,69 +231,18 @@ struct SetEditorView: View {
     let number = draft.setNumber.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !number.isEmpty else { return }
     focusedField = nil
-    isFillingFromCatalog = true
-    catalogMessage = nil
-    catalogNeedsKey = false
+    let catalog = currentServices.catalog
+    let hasKey = serviceSettings?.hasRebrickableKey == true
     Task {
-      defer { isFillingFromCatalog = false }
-      do {
-        let found = try await currentServices.catalog.set(number: number)
-        // The number may have changed (typed, or a photo match picked)
-        // while the lookup ran; then these details belong to another set.
-        guard draft.setNumber.trimmingCharacters(in: .whitespacesAndNewlines) == number else { return }
-        let filled = SetDetailsDraft(found, existingThemes: themeChoices)
-        draft.name = filled.name
-        draft.theme = filled.theme
-        draft.pieceCount = filled.pieceCount ?? draft.pieceCount
-        catalogMessage = "Filled in from Rebrickable."
-      } catch ServiceError.notConfigured {
-        catalogNeedsKey = true
-        // A key that's there but refused (`ServiceError.unauthorized`) reads as not configured too.
-        catalogMessage = serviceSettings?.hasRebrickableKey == true
-          ? "Rebrickable didn't accept your key. Check it in Settings."
-          : "Looking up a set needs your Rebrickable key."
-      } catch {
-        catalogMessage = PhotoSetLookup.describe(error)
-      }
+      guard let filled = await catalogFill.details(for: number, from: catalog, hasKey: hasKey, existingThemes: themeChoices),
+            // The number may have changed (typed, or a photo match picked)
+            // while the lookup ran; then these details belong to another set.
+            draft.setNumber.trimmingCharacters(in: .whitespacesAndNewlines) == number else { return }
+      draft.name = filled.name
+      draft.theme = filled.theme
+      draft.pieceCount = filled.pieceCount ?? draft.pieceCount
+      catalogFill.markFilled()
     }
-  }
-}
-
-/// What saving the editor can change on a set, kept so a failed save can
-/// put it back exactly.
-private struct SavedSetState {
-  let set: LegoSet
-  let details: SetDetailsDraft
-  let storedKind: String
-  let bagCount: Int
-  let bagsDone: Int
-  let progress: Double
-  let instructionsRaw: String
-  let instructionsCheckedAt: Date?
-
-  init(_ set: LegoSet) {
-    self.set = set
-    details = SetDetailsDraft(set)
-    storedKind = set.kindRawValue
-    bagCount = set.bagCount
-    bagsDone = set.bagsDone
-    progress = set.buildProgress
-    instructionsRaw = set.instructionsRaw
-    instructionsCheckedAt = set.instructionsCheckedAt
-  }
-
-  func restore() {
-    details.restore(set)
-    // The stored text, so a kind this build doesn't know survives too.
-    set.kindRawValue = storedKind
-    // Exactly as they were: putting the old bag count back through
-    // `setBagCount` would round the progress to whole bags.
-    set.bagCount = bagCount
-    set.bagsDone = bagsDone
-    set.buildProgress = progress
-    // A changed set number clears saved instructions; put them back too.
-    set.instructionsRaw = instructionsRaw
-    set.instructionsCheckedAt = instructionsCheckedAt
   }
 }
 
