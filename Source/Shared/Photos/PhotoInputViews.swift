@@ -10,14 +10,19 @@ struct PhotoLibraryButton: View {
   var systemImage = "photo"
 
   var body: some View {
+    // Copied out: the picker's label closure is Sendable.
+    let title = title
+    let systemImage = systemImage
     if input.maxSelectionCount == 1 {
-      PhotosPicker(selection: singleSelection, matching: .images) { label }
+      PhotosPicker(selection: singleSelection, matching: .images) {
+        Label(title, systemImage: systemImage)
+      }
     } else {
-      PhotosPicker(selection: $input.pickerItems, maxSelectionCount: input.maxSelectionCount, matching: .images) { label }
+      PhotosPicker(selection: $input.pickerItems, maxSelectionCount: input.maxSelectionCount, matching: .images) {
+        Label(title, systemImage: systemImage)
+      }
     }
   }
-
-  private var label: some View { Label(title, systemImage: systemImage) }
 
   /// The single-photo picker binds one item, which closes the picker on a tap.
   private var singleSelection: Binding<PhotosPickerItem?> {

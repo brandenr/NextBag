@@ -74,7 +74,8 @@ struct PhotoInputTests {
 
     await input.run(loaders([TestImages.png(width: 300, height: 150)]), handler: recorder.handler)
 
-    let size = try #require(TestImages.pixelSize(of: try #require(recorder.photos.first)))
+    let photo = try #require(recorder.photos.first)
+    let size = try #require(TestImages.pixelSize(of: photo))
     #expect(size.width == 64)
     #expect(size.height == 32)
   }
