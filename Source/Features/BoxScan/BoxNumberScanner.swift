@@ -116,21 +116,21 @@ private struct BoxScannerRepresentable: UIViewControllerRepresentable {
       self.onFound = onFound
     }
 
-    func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [DataScannerViewController.RecognizedItem], allItems: [DataScannerViewController.RecognizedItem]) {
+    func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [VisionKit.RecognizedItem], allItems: [VisionKit.RecognizedItem]) {
       check(allItems)
     }
 
-    func dataScanner(_ dataScanner: DataScannerViewController, didUpdate updatedItems: [DataScannerViewController.RecognizedItem], allItems: [DataScannerViewController.RecognizedItem]) {
+    func dataScanner(_ dataScanner: DataScannerViewController, didUpdate updatedItems: [VisionKit.RecognizedItem], allItems: [VisionKit.RecognizedItem]) {
       check(allItems)
     }
 
-    func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: DataScannerViewController.RecognizedItem) {
+    func dataScanner(_ dataScanner: DataScannerViewController, didTapOn item: VisionKit.RecognizedItem) {
       check([item])
     }
 
-    private func check(_ items: [DataScannerViewController.RecognizedItem]) {
+    private func check(_ items: [VisionKit.RecognizedItem]) {
       guard !finished else { return }
-      let lines = items.compactMap { (item: DataScannerViewController.RecognizedItem) -> String? in
+      let lines = items.compactMap { (item: VisionKit.RecognizedItem) -> String? in
         if case .text(let text) = item { return text.transcript }
         return nil
       }
