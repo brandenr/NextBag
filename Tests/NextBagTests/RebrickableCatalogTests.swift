@@ -86,6 +86,16 @@ struct RebrickableCatalogTests {
     #expect(parts.map(\.partNumber) == ["a", "b"])
   }
 
+  @Test func partColorsKeepTheirHexAndTranslucency() async throws {
+    let body = #"{"next": null, "results": [{"part": {"part_num": "3001", "name": "Brick 2 x 4"}, "color": {"name": "Trans-Clear", "rgb": "FCFCFC", "is_trans": true}, "quantity": 3, "is_spare": false}]}"#
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets/6000-1/parts?page_size=1000": [.init(status: 200, body: body)],
+    ])
+    let parts = try await RebrickableCatalog(apiKey: "k", http: http, retryDelay: .zero).parts(inSet: "6000")
+    #expect(parts.first?.colorHex == "FCFCFC")
+    #expect(parts.first?.isTransparent == true)
+  }
+
   @Test func themesRollUpToTheirTopLevel() {
     let names = RebrickableCatalog.topLevelThemeNames([
       RBTheme(id: 1, parentId: nil, name: "Star Wars"),

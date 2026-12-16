@@ -57,7 +57,9 @@ actor RebrickableCatalog: SetCatalog {
         color: line.color?.name,
         quantity: line.quantity,
         kind: Self.kind(ofPartNamed: line.part.name, printOf: line.part.printOf),
-        imageURL: line.part.partImgUrl.flatMap(URL.init(string:))
+        imageURL: line.part.partImgUrl.flatMap(URL.init(string:)),
+        colorHex: line.color?.rgb,
+        isTransparent: line.color?.isTrans ?? false
       )
     }
   }
@@ -219,6 +221,8 @@ struct RBPartColor: Decodable, Sendable {
 
 struct RBColor: Decodable, Sendable {
   var name: String
+  var rgb: String?
+  var isTrans: Bool?
 }
 
 struct RBSetPart: Decodable, Sendable {

@@ -4,51 +4,102 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Settings for the shake-to-spill bricks.
+/// Settings for spilling bricks.
 enum BrickSpillSettings {
   /// `@AppStorage` key for whether spills are on. On by default.
   static let enabledKey = "brickSpillEnabled"
 }
 
-/// What the Spill Bricks command calls in the focused window.
-struct BrickSpillAction {
+/// Which set to spill: enough to look up its parts, and its theme for when
+/// there's no parts list to go by.
+struct SpillSource: Hashable, Sendable {
+  var setNumber: String
+  var theme: String
+}
+
+/// Spills a set's bricks over the window. Read it from the environment;
+/// it's `nil` outside `.brickSpill()`.
+struct SpillBricksAction {
   /// False while spills are off in Settings or Reduce Motion is on.
   var isAvailable: Bool
-  var spill: @MainActor () -> Void
+  var spill: @MainActor (SpillSource) -> Void
 
-  @MainActor func perform() {
-    if isAvailable { spill() }
+  @MainActor func callAsFunction(_ source: SpillSource) {
+    if isAvailable { spill(source) }
   }
 }
 
-extension FocusedValues {
-  @Entry var brickSpill: BrickSpillAction?
+extension EnvironmentValues {
+  @Entry var spillBricks: SpillBricksAction? = nil
 }
 
-/// View > Spill Bricks (Shift-Command-B): the way to spill on a Mac, and
-/// on an iPad with a keyboard.
-struct BrickSpillCommands: Commands {
-  @FocusedValue(\.brickSpill) private var spill
+/// "Spill Bricks" for a set's context menu (long-press, or right-click on
+/// a Mac). Shows nothing while spills are off or outside `.brickSpill()`.
+struct SpillBricksButton: View {
+  let source: SpillSource
+  @Environment(\.spillBricks) private var spillBricks
 
-  var body: some Commands {
-    CommandGroup(after: .toolbar) {
-      Button("Spill Bricks") { spill?.perform() }
-        .keyboardShortcut("b", modifiers: [.command, .shift])
-        .disabled(spill?.isAvailable != true)
+  var body: some View {
+    if let spillBricks, spillBricks.isAvailable {
+      Button("Spill Bricks", systemImage: "square.stack.3d.down.right") { spillBricks(source) }
+    }
+  }
+}
+
+/// The bricks each set spills, looked up once per set. A set's own parts
+/// list is used when the catalog has one; otherwise its theme's colors.
+@MainActor
+final class SpillPaletteLibrary {
+  /// How long a spill waits for a parts list before using the theme's
+  /// colors. A slower lookup keeps going, so the next spill gets the set's
+  /// own bricks.
+  static let lookupTimeout: Duration = .seconds(2)
+
+  private var palettes: [String: SpillPalette] = [:]
+  /// Lookups still running, so repeat spills share one request.
+  private var lookups: [String: Task<Void, Never>] = [:]
+
+  func palette(for source: SpillSource, catalog: any SetCatalog) async -> SpillPalette {
+    let fallback = SpillPalette.fallback(themeColor: .forTheme(source.theme))
+    let number = source.setNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !number.isEmpty else { return fallback }
+    let key = number.lowercased()
+    if lookups[key] == nil, palettes[key] == nil {
+      startLookup(of: number, key: key, catalog: catalog)
+    }
+    let deadline = ContinuousClock.now + Self.lookupTimeout
+    while ContinuousClock.now < deadline, !Task.isCancelled {
+      if let palette = palettes[key] { return palette }
+      // Finished without a usable list: no key, an error, or no bricks.
+      // Nothing is kept, so a key added later is used next time.
+      if lookups[key] == nil { return fallback }
+      try? await Task.sleep(for: .milliseconds(50))
+    }
+    return palettes[key] ?? fallback
+  }
+
+  private func startLookup(of setNumber: String, key: String, catalog: any SetCatalog) {
+    lookups[key] = Task { [weak self] in
+      let parts = try? await catalog.parts(inSet: setNumber)
+      let palette = parts.flatMap(SpillPalette.from(parts:))
+      guard let self else { return }
+      if let palette { self.palettes[key] = palette }
+      self.lookups[key] = nil
     }
   }
 }
 
 extension View {
-  /// Pours bricks over the view when the device is shaken, or when Spill
-  /// Bricks is chosen. Tip the device and they slide and fall off that
+  /// Lets a set spill its bricks over the view, from Spill Bricks in its
+  /// context menu (see `SpillBricksButton`). The bricks take the set's own
+  /// colors and shapes. Tip the device and they slide and fall off that
   /// edge; lay it flat and they stay to be pushed and flicked. While bricks
   /// are out they take touches; they tidy away when they've all fallen
   /// off, after a while untouched, or with Clear Bricks.
   ///
   /// Apply once per window, at its root, inside the environment that
-  /// carries the app's `BrickMotionMonitor`. Off with Reduce Motion, or
-  /// when the user turns it off in Settings.
+  /// carries the app's services and `BrickMotionMonitor`. Off with Reduce
+  /// Motion, or when the user turns it off in Settings.
   func brickSpill() -> some View {
     modifier(BrickSpillModifier())
   }
@@ -56,6 +107,7 @@ extension View {
 
 private struct BrickSpillModifier: ViewModifier {
   @Environment(BrickMotionMonitor.self) private var motion: BrickMotionMonitor?
+  @Environment(\.services) private var services
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
   @AppStorage(BrickSpillSettings.enabledKey) private var isEnabled = true
@@ -63,16 +115,17 @@ private struct BrickSpillModifier: ViewModifier {
   @State private var scene: BrickSpillScene?
   /// This window's registration with the shared motion monitor.
   @State private var windowID = UUID()
+  @State private var library = SpillPaletteLibrary()
+  /// A spill waiting on its set's parts list.
+  @State private var pendingSpill: Task<Void, Never>?
   @State private var spills = 0
 
   private var canSpill: Bool { isEnabled && !reduceMotion }
 
   private var hasSensor: Bool { motion?.isAvailable == true }
 
-  private var sensorNeeds: BrickMotionMonitor.Needs {
-    guard scenePhase == .active, hasSensor else { return .none }
-    return BrickMotionMonitor.Needs(shakes: canSpill, gravity: scene != nil)
-  }
+  /// The tilt sensor runs only while this window has bricks out.
+  private var needsGravity: Bool { scenePhase == .active && hasSensor && scene != nil }
 
   func body(content: Content) -> some View {
     content
@@ -82,29 +135,38 @@ private struct BrickSpillModifier: ViewModifier {
             .transition(.opacity)
         }
       }
-      .focusedSceneValue(\.brickSpill, BrickSpillAction(isAvailable: canSpill) { spill() })
-      .onChange(of: sensorNeeds, initial: true) { _, needs in
-        motion?.setNeeds(needs, for: windowID)
-      }
-      .onChange(of: motion?.shakes) {
-        if sensorNeeds.shakes { spill() }
+      .environment(\.spillBricks, SpillBricksAction(isAvailable: canSpill) { spill($0) })
+      .onChange(of: needsGravity, initial: true) { _, needsGravity in
+        motion?.setNeedsGravity(needsGravity, for: windowID)
       }
       .onChange(of: canSpill) { _, canSpill in
-        if !canSpill { scene?.clear() }
+        guard !canSpill else { return }
+        pendingSpill?.cancel()
+        scene?.clear()
       }
-      .onAppear { motion?.setNeeds(sensorNeeds, for: windowID) }
-      .onDisappear { motion?.setNeeds(.none, for: windowID) }
+      .onAppear { motion?.setNeedsGravity(needsGravity, for: windowID) }
+      .onDisappear {
+        pendingSpill?.cancel()
+        motion?.setNeedsGravity(false, for: windowID)
+      }
       .sensoryFeedback(.impact(weight: .heavy), trigger: spills)
   }
 
-  private func spill() {
+  private func spill(_ source: SpillSource) {
     guard canSpill else { return }
-    let spillScene = self.scene ?? makeScene()
-    if self.scene == nil {
-      withAnimation(BrickMotion.fade) { self.scene = spillScene }
+    let catalog = services.catalog
+    pendingSpill?.cancel()
+    pendingSpill = Task { @MainActor in
+      let palette = await library.palette(for: source, catalog: catalog)
+      // Cancelled when spills were turned off while the parts loaded.
+      guard !Task.isCancelled else { return }
+      let spillScene = self.scene ?? makeScene()
+      if self.scene == nil {
+        withAnimation(BrickMotion.fade) { self.scene = spillScene }
+      }
+      spillScene.spill(palette)
+      spills += 1
     }
-    spillScene.spill()
-    spills += 1
   }
 
   private func makeScene() -> BrickSpillScene {

@@ -22,6 +22,9 @@ struct CatalogPart: Hashable, Sendable {
   var quantity: Int
   var kind: Kind
   var imageURL: URL?
+  /// The color as hex, like "C91A09", where the catalog gives it.
+  var colorHex: String? = nil
+  var isTransparent = false
 }
 
 /// A building instructions booklet for a set.

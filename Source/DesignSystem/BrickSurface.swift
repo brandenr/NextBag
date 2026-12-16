@@ -38,11 +38,13 @@ struct BrickSurface: View {
   /// Sinks the face into its side, for pressed buttons.
   var isPressed = false
   var cornerRadius: CGFloat = BrickMetrics.cornerRadius
+  /// Colors outside the palette, such as a set's own parts. Overrides `color`.
+  var finish: BrickFinish? = nil
 
   var body: some View {
     Canvas { context, size in
-      let fill = color.fill
-      let shade = color.shade
+      let fill = finish?.fill ?? color.fill
+      let shade = finish?.shade ?? color.shade
       let sink = isPressed ? BrickMetrics.pressDepth : 0
       let faceHeight = max(0, size.height - BrickMetrics.studHeight - BrickMetrics.sideDepth)
       let face = CGRect(x: 0, y: BrickMetrics.studHeight + sink, width: size.width, height: faceHeight)
@@ -64,6 +66,19 @@ struct BrickSurface: View {
       context.fill(Path(roundedRect: highlight, cornerSize: CGSize(width: 1, height: 1)), with: .color(.white.opacity(0.28)))
     }
     .accessibilityHidden(true)
+  }
+}
+
+/// A face and side color for a brick drawn outside `BrickColor`.
+struct BrickFinish: Hashable, Sendable {
+  var fill: Color
+  var shade: Color
+}
+
+extension BrickSurface {
+  /// A brick in any colors, such as one of a set's own parts.
+  init(finish: BrickFinish, studCount: Int?, cornerRadius: CGFloat = BrickMetrics.cornerRadius) {
+    self.init(color: .white, studCount: studCount, cornerRadius: cornerRadius, finish: finish)
   }
 }
 
