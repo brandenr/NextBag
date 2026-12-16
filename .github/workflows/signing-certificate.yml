@@ -1,0 +1,183 @@
+name: Signing certificate
+
+# Makes the lasting signing certificates that "TestFlight upload" reuses, so
+# uploads no longer make and revoke certificates on every run (Apple emails
+# about each revoke). Run by hand once, and again with "replace" on before
+# the certificates expire after a year; the TestFlight run warns 30 days ahead.
+#
+# The private key is made on this runner and written straight into the
+# SIGNING_PRIVATE_KEY repository secret. It's never printed, uploaded or
+# committed, which matters because this repository and its Actions logs are
+# public. The built-in GITHUB_TOKEN can't write secrets, so before a run that
+# makes certificates, add SECRETS_WRITE_TOKEN: a fine-grained personal access
+# token for this repository only, with "Secrets: Read and write" and a 1-day
+# expiry. The run deletes that secret when it's done.
+#
+# Apple Distribution signs the iOS and macOS apps; Mac Installer Distribution
+# signs the macOS package. Both come from the same key. Replacing revokes only
+# certificates made from the previous key, never other certificates on the team.
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: Replace the current certificates (revokes the old ones)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Shared with "TestFlight upload", so a replacement can't happen mid-upload.
+concurrency:
+  group: apple-signing
+  cancel-in-progress: false
+
+jobs:
+  certificate:
+    name: Make or check the signing certificates
+    # Linux is enough here and costs no Mac minutes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test the signing script offline
+        run: ruby .github/scripts/test_asc_signing.rb
+
+      - name: Make or check the certificates
+        # Secrets only in this step's environment.
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SIGNING_PRIVATE_KEY: ${{ secrets.SIGNING_PRIVATE_KEY }}
+          SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
+          REPLACE: ${{ inputs.replace }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/signing"
+          mkdir -p "$work"
+          script=.github/scripts/asc_signing.rb
+          types=(DISTRIBUTION MAC_INSTALLER_DISTRIBUTION)
+          created=()
+          saved=false
+
+          # Deletes SECRETS_WRITE_TOKEN, which is only needed for one run.
+          forget_write_token() {
+            [[ -n "$SECRETS_WRITE_TOKEN" ]] || return 0
+            GH_TOKEN="$SECRETS_WRITE_TOKEN" gh secret delete SECRETS_WRITE_TOKEN --repo "$REPO" \
+              || echo "::warning::Couldn't delete the SECRETS_WRITE_TOKEN secret; delete it in Settings → Secrets and variables → Actions."
+          }
+
+          # Revokes what this run made if it can't save the key, so no
+          # certificate is left without a stored key.
+          undo() {
+            local id
+            for id in ${created[@]+"${created[@]}"}; do
+              ruby "$script" delete certificates "$id" \
+                || echo "::warning::Couldn't revoke certificate $id; revoke it in Certificates, Identifiers & Profiles."
+            done
+          }
+
+          # However the run ends (failure or cancel included): undo unsaved
+          # certificates, drop the one-time token and the key files.
+          finish() {
+            [[ $saved == true ]] || undo
+            forget_write_token
+            rm -rf "$work"
+          }
+          trap finish EXIT
+
+          if [[ -z "$ASC_KEY_ID" || -z "$ASC_ISSUER_ID" || -z "$ASC_KEY_P8" ]]; then
+            echo "::error::Add the ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 repository secrets first."
+            exit 1
+          fi
+          export ASC_KEY_PATH="$work/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+
+          # True when the stored key has both certificates, each good for 30
+          # more days.
+          current_certificates_good() {
+            [[ -n "$SIGNING_PRIVATE_KEY" ]] || return 1
+            printf '%s\n' "$SIGNING_PRIVATE_KEY" > "$work/current.pem"
+            local type line id expires
+            for type in "${types[@]}"; do
+              # Exit 3 means no match; anything else (an API or network
+              # error) stops the run rather than replacing good certificates.
+              if line="$(ruby "$script" find-cert "$type" "$work/current.pem" "$work/current-$type.cer")"; then
+                :
+              else
+                status=$?
+                if [[ $status -eq 3 ]]; then
+                  echo "No $type certificate matches the stored key."
+                  return 1
+                fi
+                echo "::error::Couldn't check the $type certificate (see above); nothing changed."
+                exit 1
+              fi
+              read -r id expires <<< "$line"
+              echo "$type certificate $id expires $expires."
+              if (( $(date -d "$expires" +%s) - $(date +%s) < 30 * 86400 )); then
+                echo "That's within 30 days."
+                return 1
+              fi
+            done
+          }
+
+          if [[ "$REPLACE" != true ]] && current_certificates_good; then
+            echo "::notice::The signing certificates are already set up; nothing changed. Run with replace on to make new ones."
+            exit 0
+          fi
+
+          if [[ -z "$SECRETS_WRITE_TOKEN" ]]; then
+            echo "::error::Add a SECRETS_WRITE_TOKEN repository secret: a fine-grained personal access token for $REPO only, with Secrets: Read and write. See this workflow's header."
+            exit 1
+          fi
+          export GH_TOKEN="$SECRETS_WRITE_TOKEN"
+          # Fail before touching Apple if the token can't manage secrets.
+          if ! gh api "repos/$REPO/actions/secrets/public-key" --silent; then
+            echo "::error::SECRETS_WRITE_TOKEN can't manage this repository's secrets. Give the token Secrets: Read and write on $REPO."
+            exit 1
+          fi
+
+          # PKCS#1 ("BEGIN RSA PRIVATE KEY"), the form the Mac runner's keychain
+          # import was proven with.
+          /usr/bin/openssl genrsa -traditional -out "$work/new.pem" 2048 2> /dev/null
+          /usr/bin/openssl req -new -key "$work/new.pem" -subj "/CN=NextBag CI/C=US" -out "$work/new.csr"
+
+          for type in "${types[@]}"; do
+            if ! id="$(ruby "$script" create-cert "$type" "$work/new.csr" "$work/new-$type.cer")"; then
+              echo "::error::Couldn't make the $type certificate; see the message above. If the team is at its certificate limit, revoke an unused one first."
+              exit 1
+            fi
+            created+=("$id")
+            echo "Made $type certificate $id."
+          done
+
+          if ! gh secret set SIGNING_PRIVATE_KEY --repo "$REPO" < "$work/new.pem"; then
+            echo "::error::Couldn't save SIGNING_PRIVATE_KEY, so the new certificates are revoked."
+            exit 1
+          fi
+          saved=true
+          echo "Saved the new private key as the SIGNING_PRIVATE_KEY secret."
+
+          # The previous key's certificates and profiles are no longer used.
+          if [[ -n "$SIGNING_PRIVATE_KEY" ]]; then
+            printf '%s\n' "$SIGNING_PRIVATE_KEY" > "$work/old.pem"
+            ruby "$script" revoke-matching "$work/old.pem" \
+              || echo "::warning::Couldn't revoke every certificate made from the previous key; the ones left expire on their own."
+          fi
+
+          {
+            echo "### Signing certificates"
+            echo
+            echo "Made Apple Distribution and Mac Installer Distribution certificates"
+            echo "(${created[*]}). TestFlight uploads now reuse them; they expire in a year."
+          } >> "$GITHUB_STEP_SUMMARY"

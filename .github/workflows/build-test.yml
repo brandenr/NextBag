@@ -17,6 +17,10 @@ jobs:
   build-test:
     # Keep this name stable: repository governance uses it as a required check.
     name: NextBag build and tests
+    # The repo is public: pull requests from forks don't run on the paid Mac
+    # runner. Skipped counts as passing for the required check, so review a
+    # fork's change before merging it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
     runs-on: xcode-27
     timeout-minutes: 30
     env:
