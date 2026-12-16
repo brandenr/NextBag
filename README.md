@@ -39,6 +39,29 @@ runner and uploads both to TestFlight. It runs only by hand: Actions tab →
 TestFlight upload → Run workflow, on `main`. Merging doesn't upload. Without the secrets it
 skips with a notice. The build number is the run number and attempt, like `12.1`.
 
+### Lasting signing certificate
+
+Without this, each upload makes and revokes its own certificates, and Apple
+emails about every revoke. Set it up once from a phone or any browser:
+
+1. **Web:** GitHub → Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens → Generate new token. Expiration 1 day, repository
+   access **Only select repositories** → NextBag, and under Repository
+   permissions set **Secrets** to **Read and write**. Copy the token.
+2. **Web:** in this repo's Settings → Secrets and variables → Actions, add it
+   as the repository secret `SECRETS_WRITE_TOKEN`.
+3. **Web:** Actions tab → Signing certificate → Run workflow, on `main`.
+
+The run makes an Apple Distribution and a Mac Installer Distribution
+certificate from a private key it creates, saves the key as the
+`SIGNING_PRIVATE_KEY` secret and deletes `SECRETS_WRITE_TOKEN`. The key never
+appears in logs, which anyone can read here. Later uploads reuse those
+certificates and their App Store profiles and revoke nothing. The certificates
+last a year: when an upload warns that one expires within 30 days, add a new
+`SECRETS_WRITE_TOKEN` and run Signing certificate with **replace** on (it
+revokes only the old pair). Without `SIGNING_PRIVATE_KEY` uploads still work
+the old way.
+
 ## iCloud schema
 
 TestFlight and App Store builds sync through CloudKit's Production
