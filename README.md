@@ -35,8 +35,8 @@ One-time setup:
    the `.p8` file, including the BEGIN and END lines).
 
 `.github/workflows/testflight.yml` then archives iOS and macOS on GitHub's Mac
-runner and uploads both to TestFlight on each merge to `main` (docs-only
-changes skipped), or by hand from the Actions tab. Without the secrets it
+runner and uploads both to TestFlight. It runs only by hand: Actions tab →
+TestFlight upload → Run workflow, on `main`. Merging doesn't upload. Without the secrets it
 skips with a notice. The build number is the run number and attempt, like `12.1`.
 
 ## iCloud schema

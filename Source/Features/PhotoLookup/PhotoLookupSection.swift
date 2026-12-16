@@ -76,8 +76,8 @@ struct PhotoLookupSection: View {
   @ViewBuilder
   private var results: some View {
     if !lookup.spottedPieces.isEmpty {
-      LabeledContent("Spotted") {
-        Text(lookup.spottedPieces.map(\.name).joined(separator: ", "))
+      LabeledContent("Looks like") {
+        Text(lookup.spottedPieces.map(\.name).joined(separator: " or "))
           .multilineTextAlignment(.trailing)
       }
       .font(.callout)
@@ -94,7 +94,6 @@ struct PhotoLookupSection: View {
       Button { onPick(candidate) } label: {
         CandidateRow(
           candidate: candidate,
-          piecesLookedUp: lookup.spottedPieces.count,
           isSelected: Self.sameSet(candidate.set.setNumber, selectedSetNumber)
         )
       }
@@ -122,7 +121,6 @@ struct PhotoLookupSection: View {
 
 private struct CandidateRow: View {
   let candidate: SetCandidate
-  let piecesLookedUp: Int
   let isSelected: Bool
 
   private var details: String {
@@ -134,8 +132,7 @@ private struct CandidateRow: View {
 
   private var why: String {
     if candidate.matchedWholeSet { return "Looks like the whole set" }
-    let count = candidate.matchedPieces.count
-    if piecesLookedUp > 1 { return "Has \(count) of the \(piecesLookedUp) pieces" }
+    if let guess = candidate.matchedPieces.first { return "Has \(guess)" }
     return "Has this piece"
   }
 

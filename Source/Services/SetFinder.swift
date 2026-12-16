@@ -3,7 +3,7 @@ import Foundation
 /// A set a photo may have come from, with why it was picked.
 struct SetCandidate: Identifiable, Hashable, Sendable {
   var set: CatalogSet
-  /// Names of the photographed pieces this set contains.
+  /// The recognizer's guesses for the piece that this set contains, best first.
   var matchedPieces: [String]
   /// The recognizer named this set itself, as for a photo of a whole build.
   var matchedWholeSet: Bool
@@ -15,13 +15,16 @@ struct SetCandidate: Identifiable, Hashable, Sendable {
 }
 
 /// Turns what a photo shows into a ranked list of sets it could be from:
-/// sets the recognizer names directly come first, then sets that contain the
-/// most of the photographed pieces. Rare pieces count for more than common
-/// ones, since a printed tile narrows things down far more than a 2x4 brick.
+/// sets the recognizer names directly come first, then sets that contain its
+/// likeliest guesses for the piece. The recognizer's results are alternative
+/// guesses for one piece, not separate pieces, so a set is scored by its best
+/// matching guess and guesses never add up. Rare pieces count for more than
+/// common ones, since a printed tile narrows things down far more than a 2x4
+/// brick.
 /// Works over the service protocols, so it is tested with fakes.
 struct SetFinder: Sendable {
   var catalog: any SetCatalog
-  /// How many recognized pieces to look up. Each costs catalog requests.
+  /// How many guesses for the piece to look up. Each costs catalog requests.
   var maximumPieces = 3
   /// Pieces the recognizer is less sure of than this are skipped.
   var minimumConfidence = 0.25
@@ -88,7 +91,8 @@ struct SetFinder: Sendable {
         byKey[key] = SetCandidate(set: set, matchedPieces: [], matchedWholeSet: false, isOwned: owned.contains(key), score: 0)
         order.append(key)
       }
-      byKey[key]?.score += score
+      // Guesses are alternatives: keep the best, never add them up.
+      byKey[key]?.score = max(byKey[key]?.score ?? 0, score)
       if whole { byKey[key]?.matchedWholeSet = true }
       if let piece, byKey[key]?.matchedPieces.contains(piece) == false {
         byKey[key]?.matchedPieces.append(piece)

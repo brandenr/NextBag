@@ -31,7 +31,7 @@ private func part(_ id: String, _ confidence: Double) -> RecognizedItem {
 }
 
 struct SetFinderTests {
-  @Test func setsWithMoreOfThePiecesComeFirst() async throws {
+  @Test func aSetWithTheLikeliestGuessComesFirst() async throws {
     let catalog = FakeCatalog(setsByPart: [
       "a": [catalogSet("1-1", "One"), catalogSet("2-1", "Two")],
       "b": [catalogSet("2-1", "Two")],
@@ -43,6 +43,21 @@ struct SetFinderTests {
     #expect(result.candidates[0].matchedPieces == ["Part a", "Part b"])
     #expect(result.candidates[1].isOwned)
     #expect(!result.candidates[0].isOwned)
+  }
+
+  @Test func guessesForOnePieceDoNotAddUp() async throws {
+    // "b" and "c" are two weaker guesses for the same piece; together they
+    // must not outrank the set holding the strong guess "a".
+    let catalog = FakeCatalog(setsByPart: [
+      "a": [catalogSet("1-1", "One")],
+      "b": [catalogSet("2-1", "Two")],
+      "c": [catalogSet("2-1", "Two")],
+    ])
+    let result = try await SetFinder(catalog: catalog)
+      .candidates(for: [part("a", 0.9), part("b", 0.6), part("c", 0.6)], ownedSetNumbers: [])
+
+    #expect(result.candidates.map(\.set.setNumber) == ["1-1", "2-1"])
+    #expect(result.candidates[1].matchedPieces == ["Part b", "Part c"])
   }
 
   @Test func aSetNamedOutrightLeads() async throws {

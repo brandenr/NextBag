@@ -144,7 +144,8 @@ by hand, so the look and motion stay consistent:
   builds for macOS on every PR. Its job name, `NextBag build and tests`,
   is the required check in `.github/repo-governance.json`.
 - TestFlight: `.github/workflows/testflight.yml` archives `NextBag` for iOS and
-  macOS on merges to `main` and uploads both with an Admin-role App Store
+  macOS when run by hand from the Actions tab (never on merges, to save Mac
+  minutes) and uploads both with an Admin-role App Store
   Connect API key from the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`
   secrets. Build number = run number and attempt (`12.1`). Signing is manual
   and per run: `.github/scripts/asc_signing.rb` makes an Apple Distribution
