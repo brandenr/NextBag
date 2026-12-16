@@ -250,7 +250,7 @@ struct PieceFinderView: View {
   private func loadPicked(_ item: PhotosPickerItem) async {
     pickerItem = nil
     photoLoadFailed = false
-    let data = try? await item.loadTransferable(type: Data.self)
+    let data = await item.loadImageData()
     // A newer pick, a typed search or leaving the screen cancels this load,
     // so a slow photo never replaces the search the person asked for since.
     guard !Task.isCancelled else { return }

@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -236,9 +237,16 @@ struct ImportSetsView: View {
     case .success(let url):
       let scoped = url.startAccessingSecurityScopedResource()
       defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-      guard let data = try? Data(contentsOf: url),
-            let contents = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
-      else {
+      let data: Data
+      do {
+        data = try Data(contentsOf: url)
+      } catch {
+        Logger(subsystem: "com.goplaysoftware.nextbag", category: "Import")
+          .error("Reading an import file failed: \(error.localizedDescription, privacy: .public)")
+        fileMessage = "That file couldn't be read."
+        return
+      }
+      guard let contents = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
         fileMessage = "That file couldn't be read."
         return
       }

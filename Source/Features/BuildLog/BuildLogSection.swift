@@ -188,7 +188,7 @@ struct BuildLogComposer: View {
       pickedPhoto = nil
     }
     errorMessage = nil
-    if let data = try? await item.loadTransferable(type: Data.self),
+    if let data = await item.loadImageData(),
        let prepared = await Self.preparedForStorage(data) {
       photoData = prepared.jpeg
       preview = Image(decorative: prepared.preview.cgImage, scale: displayScale)

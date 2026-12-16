@@ -101,9 +101,9 @@ struct StoredImage: View {
   }
 }
 
-/// A decoded image handed from the decoding task to the main actor. A
-/// `CGImage` can't change once made, so sharing one across threads is safe.
-final class DecodedImage: @unchecked Sendable {
+/// A decoded image handed from the decoding task to the main actor.
+/// `CGImage` is immutable and `Sendable`, so this is too.
+struct DecodedImage: Sendable {
   let cgImage: CGImage
 
   init(_ cgImage: CGImage) {
@@ -134,7 +134,13 @@ final class PhotoThumbnailCache {
     override func isEqual(_ object: Any?) -> Bool { (object as? Box)?.key == key }
   }
 
-  private let images = NSCache<Box, DecodedImage>()
+  /// `NSCache` holds objects, so each image sits in one.
+  private final class Entry {
+    let image: DecodedImage
+    init(_ image: DecodedImage) { self.image = image }
+  }
+
+  private let images = NSCache<Box, Entry>()
 
   /// - Parameter byteLimit: About 300 thumbnails 200 px across.
   init(byteLimit: Int = 48 * 1024 * 1024) {
@@ -142,10 +148,10 @@ final class PhotoThumbnailCache {
   }
 
   subscript(key: Key) -> DecodedImage? {
-    get { images.object(forKey: Box(key)) }
+    get { images.object(forKey: Box(key))?.image }
     set {
       if let newValue {
-        images.setObject(newValue, forKey: Box(key), cost: newValue.byteCount)
+        images.setObject(Entry(newValue), forKey: Box(key), cost: newValue.byteCount)
       } else {
         images.removeObject(forKey: Box(key))
       }

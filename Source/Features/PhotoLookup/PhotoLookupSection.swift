@@ -104,7 +104,7 @@ struct PhotoLookupSection: View {
   private func load(_ item: PhotosPickerItem) async {
     pickerItem = nil
     loadFailed = false
-    if let data = try? await item.loadTransferable(type: Data.self) {
+    if let data = await item.loadImageData() {
       onPhoto(data)
     } else {
       loadFailed = true

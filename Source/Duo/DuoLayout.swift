@@ -184,9 +184,10 @@ private struct HingeStatusReader: UIViewRepresentable {
     func report(_ status: HingeStatus) {
       guard status != last else { return }
       last = status
-      // Deferred so the first report doesn't change SwiftUI state while the
-      // view graph is still being built.
-      DispatchQueue.main.async { [onChange] in onChange(status) }
+      // Deferred (a main-actor task runs after the current turn) so the first
+      // report doesn't change SwiftUI state while the view graph is still
+      // being built.
+      Task { @MainActor [onChange] in onChange(status) }
     }
   }
 }

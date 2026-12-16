@@ -101,7 +101,8 @@ final class SyncMonitor {
   /// what they show does, so a burst of sync events doesn't redraw the list.
   @ObservationIgnored private var activity: SyncActivity
   private(set) var status: SyncActivity.Status
-  @ObservationIgnored private var observer: (any NSObjectProtocol)?
+  /// Reads the store's sync events while the monitor lives.
+  @ObservationIgnored private var observation: Task<Void, Never>?
   private let defaults: UserDefaults
 
   /// - Parameters:
@@ -117,27 +118,27 @@ final class SyncMonitor {
     status = activity.status
     guard isEnabled, observesStore else { return }
     // SwiftData syncs through NSPersistentCloudKitContainer, which posts
-    // an event when each setup, download or upload starts and ends.
-    observer = NotificationCenter.default.addObserver(
-      forName: NSPersistentCloudKitContainer.eventChangedNotification,
-      object: nil,
-      queue: .main
-    ) { [weak self] note in
-      guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
-        as? NSPersistentCloudKitContainer.Event else { return }
-      let id = event.identifier
-      let operation: SyncActivity.Operation = switch event.type {
-      case .import: .download
-      case .export: .upload
-      default: .setup
-      }
-      let finished = event.endDate != nil
-      let succeeded = event.succeeded
-      // Delivered on the main queue, as asked for above.
-      MainActor.assumeIsolated {
-        self?.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
+    // an event when each setup, download or upload starts and ends. The
+    // task runs on the main actor, like the monitor, and holds it weakly so
+    // it can go away; `deinit` then ends the task.
+    observation = Task { @MainActor [weak self] in
+      let events = NotificationCenter.default.notifications(named: NSPersistentCloudKitContainer.eventChangedNotification)
+      for await note in events {
+        guard let self else { return }
+        guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+          as? NSPersistentCloudKitContainer.Event else { continue }
+        let operation: SyncActivity.Operation = switch event.type {
+        case .import: .download
+        case .export: .upload
+        default: .setup
+        }
+        record(id: event.identifier, operation: operation, finished: event.endDate != nil, succeeded: event.succeeded)
       }
     }
+  }
+
+  deinit {
+    observation?.cancel()
   }
 
   /// Folds in one sync event. Saves that a download finished only the first

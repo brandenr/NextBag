@@ -328,7 +328,7 @@ struct PhotoThumbnailCacheTests {
     let cache = PhotoThumbnailCache()
     let small = try decoded(edge: 16)
     cache[.init(photo: id, edge: 16)] = small
-    #expect(cache[.init(photo: id, edge: 16)] === small)
+    #expect(cache[.init(photo: id, edge: 16)]?.cgImage === small.cgImage)
     #expect(cache[.init(photo: id, edge: 32)] == nil)
   }
 
