@@ -124,6 +124,9 @@ by hand, so the look and motion stay consistent:
   changes the layout area but not how the phone is held. One-set screens
   (tented, tabletop) keep their own focus (`SetOrganizer.focus`) and never
   write the list's selection: on iPhone a selection pushes the set's page.
+- **Selectable lists:** never put a tap gesture on a row of a `List(selection:)`,
+  not even `simultaneousGesture`; it cancels the list's own touch and the row
+  can't be selected. Where a list must select by hand, make the row a button.
 - **Pure logic stays testable:** layout and step math live in
   `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,
   `DuoPosture.resolve`, `DuoPanes`) with Swift Testing suites; grouping and

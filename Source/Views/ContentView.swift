@@ -109,7 +109,7 @@ struct ContentView: View {
   private var setList: some View { setList(selectsOnTap: false) }
 
   /// - Parameter selectsOnTap: Outside a split view's sidebar, iPhone lists
-  ///   don't reliably select rows on tap, so the book layout selects by hand.
+  ///   don't select rows on tap, so the book layout's rows are buttons.
   private func setList(selectsOnTap: Bool) -> some View {
     List(selection: $selection) {
       // Mounted even when empty, so the first set added still drops in.
@@ -123,15 +123,21 @@ struct ContentView: View {
       ForEach(sections) { section in
         Section {
           ForEach(section.items) { set in
-            SetRow(set: set)
-              .tag(set)
-              .contentShape(.rect)
-              // Simultaneous, so it never takes the tap from the list's own selection.
-              .simultaneousGesture(TapGesture().onEnded { if selectsOnTap { selection = set } })
-              .listRowBackground(BrickPalette.tile)
-              .contextMenu {
-                Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+            // No tap gesture on a selectable row: even a simultaneous one
+            // cancels the list's own touch, so the row never gets selected.
+            Group {
+              if selectsOnTap {
+                Button { selection = set } label: { SetRow(set: set).contentShape(.rect) }
+                  .buttonStyle(.plain)
+              } else {
+                SetRow(set: set)
               }
+            }
+            .tag(set)
+            .listRowBackground(BrickPalette.tile)
+            .contextMenu {
+              Button("Delete Set", systemImage: "trash", role: .destructive) { delete(set) }
+            }
           }
           .onDelete { offsets in
             offsets.map { section.items[$0] }.forEach(delete)
