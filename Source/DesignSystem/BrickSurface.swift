@@ -9,7 +9,8 @@ enum BrickMetrics {
   /// A stud's width as a share of the distance between studs. Real bricks
   /// sit near 0.6, which leaves a clear gap between neighbors.
   static let studWidthRatio: CGFloat = 0.55
-  /// Widest a single stud is drawn, so wide bricks keep round-looking studs.
+  /// Widest a single stud is drawn when a set number of studs shares a
+  /// brick's width, so a wide brick with few studs keeps round-looking ones.
   static let maximumStudWidth: CGFloat = 18
   /// Height of the shaded side under the face of a resting brick.
   static let sideDepth: CGFloat = 6
@@ -104,7 +105,7 @@ enum BrickGeometry {
   /// How many studs a brick of the given width holds at
   /// `BrickMetrics.studPitch`, never fewer than one.
   nonisolated static func fittedStudCount(width: CGFloat) -> Int {
-    guard width.isFinite else { return 1 }
+    guard width.isFinite, width > 0 else { return 1 }
     // The cap keeps an absurd width from overflowing `Int`.
     return max(1, Int(min(width / BrickMetrics.studPitch, 10_000).rounded(.down)))
   }

@@ -120,5 +120,6 @@ struct BrickGeometryTests {
     #expect(BrickGeometry.studRects(width: 0, top: 0, count: nil).isEmpty)
     #expect(BrickGeometry.studRects(width: .infinity, top: 0, count: nil).isEmpty)
     #expect(BrickGeometry.fittedStudCount(width: .greatestFiniteMagnitude) == 10_000)
+    #expect(BrickGeometry.fittedStudCount(width: -.greatestFiniteMagnitude) == 1)
   }
 }
