@@ -50,7 +50,7 @@ struct PhotoLookupSection: View {
     }
     #if os(iOS)
     .fullScreenCover(isPresented: $isShowingCamera) {
-      CameraPicker { data in onPhoto(data) }
+      CameraPicker(onCapture: onPhoto) { isShowingCamera = false }
         .ignoresSafeArea()
     }
     #endif

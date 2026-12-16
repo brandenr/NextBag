@@ -22,8 +22,9 @@ struct AppServices: Sendable {
   /// (Brickset) aren't built yet.
   static func live(rebrickableKey: String) -> AppServices {
     let key = rebrickableKey.trimmingCharacters(in: .whitespacesAndNewlines)
+    let catalog: any SetCatalog = key.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: key)
     return AppServices(
-      catalog: key.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: key),
+      catalog: catalog,
       instructions: UnconfiguredService(),
       partRecognizer: BrickognizeRecognizer()
     )

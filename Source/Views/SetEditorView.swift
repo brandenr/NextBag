@@ -58,7 +58,7 @@ struct SetEditorView: View {
   private var canSave: Bool {
     switch mode {
     case .add: draft.canSave
-    case .edit(let set): draft.canSave && draft.changes(set)
+    case .edit: draft.canSave && draft != original
     }
   }
 
@@ -249,6 +249,9 @@ struct SetEditorView: View {
       defer { isFillingFromCatalog = false }
       do {
         let found = try await currentServices.catalog.set(number: number)
+        // The number may have changed (typed, or a photo match picked)
+        // while the lookup ran; then these details belong to another set.
+        guard draft.cleaned.setNumber == number else { return }
         let filled = SetDetailsDraft(found, existingThemes: themeChoices)
         draft.name = filled.name
         draft.theme = filled.theme

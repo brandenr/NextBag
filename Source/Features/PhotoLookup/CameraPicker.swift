@@ -6,7 +6,8 @@ import UIKit
 /// of its own, so this wraps `UIImagePickerController`.
 struct CameraPicker: UIViewControllerRepresentable {
   var onCapture: (Data) -> Void
-  @Environment(\.dismiss) private var dismiss
+  /// Called after a photo or a cancel, to close the camera.
+  var onFinish: () -> Void
 
   static var isAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
@@ -18,13 +19,15 @@ struct CameraPicker: UIViewControllerRepresentable {
     return picker
   }
 
-  func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+  func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {
+    context.coordinator.parent = self
+  }
 
   func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
   @MainActor
   final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-    let parent: CameraPicker
+    var parent: CameraPicker
 
     init(parent: CameraPicker) { self.parent = parent }
 
@@ -32,11 +35,11 @@ struct CameraPicker: UIViewControllerRepresentable {
       if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
         parent.onCapture(data)
       }
-      parent.dismiss()
+      parent.onFinish()
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-      parent.dismiss()
+      parent.onFinish()
     }
   }
 }

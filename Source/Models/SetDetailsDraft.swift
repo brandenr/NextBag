@@ -64,13 +64,16 @@ struct SetDetailsDraft: Equatable, Sendable {
   /// with, writes only the fields the person changed, so a field changed
   /// meanwhile on another device or window isn't put back.
   func apply(to set: some SetDetailsEditable, changedFrom original: SetDetailsDraft? = nil) {
+    // A field counts as changed when its text in the form differs from what
+    // the form opened with, before cleaning, so an edit that only cleans a
+    // value (like "75316-1" to "75316") is still written.
     let cleaned = cleaned
-    let before = original?.cleaned
-    if before?.name != cleaned.name { set.name = cleaned.name }
-    if before?.setNumber != cleaned.setNumber { set.setNumber = cleaned.setNumber }
-    if before?.theme != cleaned.theme { set.theme = cleaned.theme }
-    if before?.pieceCount != cleaned.pieceCount { set.pieceCount = cleaned.pieceCount }
+    if original?.name != name { set.name = cleaned.name }
+    if original?.setNumber != setNumber { set.setNumber = cleaned.setNumber }
+    if original?.theme != theme { set.theme = cleaned.theme }
+    if original?.pieceCount != pieceCount { set.pieceCount = cleaned.pieceCount }
   }
+
   /// Writes these values back exactly as they are, without cleaning. Used
   /// to put a set back the way it was when saving it fails.
   func restore(_ set: some SetDetailsEditable) {
