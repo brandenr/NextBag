@@ -34,6 +34,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Views/` | Split-view list, set detail, the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, the Duo tented and tabletop screens, preview sample data |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable key), `ImageDownscaler` |
 | `Source/Services/Rebrickable/`, `Source/Services/Brickognize/` | Live `SetCatalog` (needs the user's Rebrickable key) and `PartRecognizer` (no key) |
+| `Source/Features/CatalogPictures/` | Fill missing set pictures from the catalog: `CatalogPictureBackfill` (progress, Stop, rate pacing) and its Settings section. `CatalogPictureFetcher` (in `Services`) downloads and shrinks one picture |
+| `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), `LegoSet.coverPhoto` and `needsCatalogPicture` |
 | `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
 | `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
@@ -103,6 +105,12 @@ features. In this repo that means:
   `SetSortable`, never re-implemented in views.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
   with their set.
+- A photo's role comes from its caption (`SetPictureRules`): the app writes
+  "Catalog picture" on pictures it fetches and "Pieces photo" on the add-by-photo
+  shot; anything else is the user's own. Cards and the Duo screens show
+  `coverPhoto` (newest own photo, else the catalog picture, else the pieces
+  photo), never `sortedPhotos.first`. Catalog pictures are 1024 px JPEGs so
+  they sync cheaply, and need no schema change.
 - `NextBag-Info.plist` stays outside `Source/` so the synchronized group
   doesn't copy it as a resource.
 

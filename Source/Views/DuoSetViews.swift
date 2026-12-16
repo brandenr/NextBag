@@ -18,7 +18,7 @@ struct TentedSetView: View {
               .minimumScaleFactor(0.5)
             SetProgressPanel(set: set, showsSlider: false)
           }
-          if let photo = set.sortedPhotos.first {
+          if let photo = set.coverPhoto {
             SetPhotoImage(photo: photo)
               .frame(maxWidth: 220, maxHeight: .infinity)
               .accessibilityHidden(true)
@@ -52,7 +52,7 @@ struct TabletopSetView: View {
           .foregroundStyle(BrickPalette.ink)
           .lineLimit(2)
           .minimumScaleFactor(0.6)
-        if let photo = set.sortedPhotos.first {
+        if let photo = set.coverPhoto {
           SetPhotoImage(photo: photo, contentMode: .fit)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityHidden(true)

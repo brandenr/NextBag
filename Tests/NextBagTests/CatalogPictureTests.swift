@@ -1,0 +1,340 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import SwiftData
+import Testing
+import UniformTypeIdentifiers
+@testable import NextBag
+
+// MARK: - Fakes
+
+/// A catalog that knows a few sets and their picture addresses.
+private struct PictureCatalog: SetCatalog {
+  var imageURLs: [String: URL?] = [:]
+  var notConfigured = false
+
+  func set(number: String) async throws -> CatalogSet {
+    if notConfigured { throw ServiceError.notConfigured(feature: "Set catalog") }
+    guard let url = imageURLs[number] else { throw ServiceError.notFound }
+    return CatalogSet(setNumber: "\(number)-1", name: "Set \(number)", theme: "City", imageURL: url)
+  }
+
+  func parts(inSet setNumber: String) async throws -> [CatalogPart] { [] }
+  func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
+}
+
+/// Answers every download with the same bytes and status, and records requests.
+private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
+  let status: Int
+  let body: Data
+  private let lock = NSLock()
+  private var recorded: [URLRequest] = []
+
+  init(status: Int = 200, body: Data) {
+    self.status = status
+    self.body = body
+  }
+
+  var requests: [URLRequest] { lock.withLock { recorded } }
+
+  func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    lock.withLock { recorded.append(request) }
+    guard (200..<300).contains(status) else { throw ServiceError.badResponse(statusCode: status) }
+    return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+  }
+}
+
+/// A picture source with canned answers per set number, and an optional
+/// hook that runs during each lookup.
+private struct FakePictureSource: SetPictureSource {
+  var answers: [String: Result<Data, ServiceError>] = [:]
+  var during: (@Sendable (String) async -> Void)?
+
+  func picture(forSetNumber setNumber: String) async throws -> Data {
+    await during?(setNumber)
+    guard let answer = answers[setNumber] else { throw ServiceError.notFound }
+    return try answer.get()
+  }
+}
+
+/// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
+/// state is only ever touched from there.
+private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
+  let setNumber: String
+  var hasPicture: Bool
+  var isGone = false
+  private(set) var attached: Data?
+
+  init(_ setNumber: String, hasPicture: Bool = false) {
+    self.setNumber = setNumber
+    self.hasPicture = hasPicture
+  }
+
+  var needsCatalogPicture: Bool { !hasPicture && SetPictureRules.hasCatalogNumber(setNumber) }
+
+  func attachCatalogPicture(_ jpeg: Data) -> Bool {
+    guard !isGone else { return false }
+    attached = jpeg
+    hasPicture = true
+    return true
+  }
+}
+
+private let jpeg = Data("jpeg".utf8)
+
+/// A solid-color PNG, standing in for a catalog picture.
+private func pngData(width: Int, height: Int) -> Data {
+  let context = CGContext(
+    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+  )!
+  context.setFillColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1)
+  context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+  let output = NSMutableData()
+  let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.png.identifier as CFString, 1, nil)!
+  CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+  CGImageDestinationFinalize(destination)
+  return output as Data
+}
+
+private func pixelSize(of data: Data) -> (width: Int, height: Int)? {
+  guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+  return (image.width, image.height)
+}
+
+// MARK: - Which photo shows
+
+struct SetPictureRulesTests {
+  @Test func captionsTheAppWritesMarkTheirRole() {
+    #expect(SetPictureRules.role(ofCaption: SetPictureRules.catalogCaption) == .catalog)
+    #expect(SetPictureRules.role(ofCaption: SetPictureRules.piecesCaption) == .pieces)
+    #expect(SetPictureRules.role(ofCaption: "") == .own)
+    #expect(SetPictureRules.role(ofCaption: "Finished on the shelf") == .own)
+  }
+
+  @Test func theUsersNewestPhotoWins() {
+    #expect(SetPictureRules.coverIndex(roles: [.catalog, .own, .pieces, .own]) == 1)
+    #expect(SetPictureRules.coverIndex(roles: [.own, .catalog]) == 0)
+  }
+
+  @Test func theCatalogPictureBeatsLoosePieces() {
+    #expect(SetPictureRules.coverIndex(roles: [.pieces, .catalog]) == 1)
+    #expect(SetPictureRules.coverIndex(roles: [.pieces]) == 0)
+    #expect(SetPictureRules.coverIndex(roles: []) == nil)
+  }
+
+  @Test func onlyNumberedSetsWithoutAPictureNeedOne() {
+    #expect(SetPictureRules.needsCatalogPicture(setNumber: "70708", roles: []))
+    #expect(SetPictureRules.needsCatalogPicture(setNumber: "70708", roles: [.pieces]))
+    #expect(!SetPictureRules.needsCatalogPicture(setNumber: "70708", roles: [.own]))
+    #expect(!SetPictureRules.needsCatalogPicture(setNumber: "70708", roles: [.catalog, .pieces]))
+    #expect(!SetPictureRules.needsCatalogPicture(setNumber: "", roles: []))
+    #expect(!SetPictureRules.needsCatalogPicture(setNumber: "Mixels", roles: []))
+  }
+}
+
+// MARK: - Fetching one picture
+
+struct CatalogPictureFetcherTests {
+  private let url = URL(string: "https://cdn.rebrickable.com/media/sets/70708-1.jpg")!
+
+  @Test func downloadsAndShrinksThePicture() async throws {
+    let http = ImageHTTPClient(body: pngData(width: 1600, height: 1200))
+    let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: http, maxEdge: 400)
+    let data = try await fetcher.picture(forSetNumber: "70708")
+    let size = try #require(pixelSize(of: data))
+    #expect(max(size.width, size.height) == 400)
+    #expect(http.requests.map(\.url) == [url])
+    // The key belongs to the catalog's API, never the image download.
+    #expect(http.requests.first?.value(forHTTPHeaderField: "Authorization") == nil)
+  }
+
+  @Test func aSetWithoutAPictureIsNotFound() async {
+    let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": nil]), http: ImageHTTPClient(body: Data()))
+    await #expect(throws: ServiceError.notFound) { try await fetcher.picture(forSetNumber: "70708") }
+  }
+
+  @Test func onlySecureAddressesAreDownloaded() async {
+    let http = ImageHTTPClient(body: pngData(width: 10, height: 10))
+    let plain = URL(string: "http://example.com/70708.jpg")!
+    let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": plain]), http: http)
+    await #expect(throws: ServiceError.notFound) { try await fetcher.picture(forSetNumber: "70708") }
+    #expect(http.requests.isEmpty)
+  }
+
+  @Test func aMissingDownloadIsNotFound() async {
+    let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: ImageHTTPClient(status: 404, body: Data()))
+    await #expect(throws: ServiceError.notFound) { try await fetcher.picture(forSetNumber: "70708") }
+  }
+
+  @Test func bytesThatArentAPictureAreUnreadable() async {
+    let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: ImageHTTPClient(body: Data("<html>".utf8)))
+    await #expect(throws: ServiceError.unreadableResponse) { try await fetcher.picture(forSetNumber: "70708") }
+  }
+}
+
+// MARK: - Filling in every missing picture
+
+@MainActor
+struct CatalogPictureBackfillTests {
+  @Test func fillsOnlySetsThatNeedAPictureAndCountsTheRest() async {
+    let targets = [
+      FakeTarget("70708"),
+      FakeTarget("6038", hasPicture: true),
+      FakeTarget("Mixels"),
+      FakeTarget("99999"),
+      FakeTarget("21129"),
+    ]
+    let source = FakePictureSource(answers: [
+      "70708": .success(jpeg),
+      "21129": .failure(.unreadableResponse),
+    ])
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start(targets, source: source)
+    #expect(backfill.phase == .running(done: 0, total: 3))
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .finished(.init(added: 1, notFound: 1, failed: 1)))
+    #expect(targets[0].attached == jpeg)
+    #expect(targets[1].attached == nil)
+    #expect(targets[2].attached == nil)
+  }
+
+  @Test func aSetThatGotAPhotoMeanwhileIsSkipped() async {
+    let first = FakeTarget("70708")
+    let second = FakeTarget("75316")
+    let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)]) { number in
+      // The user adds a photo to the second set while the first downloads.
+      if number == "70708" { second.hasPicture = true }
+    }
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start([first, second], source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .finished(.init(added: 1)))
+    #expect(second.attached == nil)
+  }
+
+  @Test func aDeletedSetIsntCounted() async {
+    let gone = FakeTarget("70708")
+    gone.isGone = true
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start([gone], source: FakePictureSource(answers: ["70708": .success(jpeg)]))
+    await backfill.waitUntilDone()
+    #expect(backfill.phase == .finished(.init()))
+  }
+
+  @Test func noKeyStopsTheRunAtTheFirstSet() async {
+    let targets = [FakeTarget("70708"), FakeTarget("75316")]
+    let source = FakePictureSource(answers: [
+      "70708": .failure(.notConfigured(feature: "Set catalog")),
+      "75316": .success(jpeg),
+    ])
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start(targets, source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .stopped(.init(), .needsKey))
+    #expect(targets[1].attached == nil)
+  }
+
+  @Test func aBusyCatalogStopsTheRun() async {
+    let targets = [FakeTarget("70708"), FakeTarget("75316"), FakeTarget("6038")]
+    let source = FakePictureSource(answers: [
+      "70708": .success(jpeg),
+      "75316": .failure(.badResponse(statusCode: 429)),
+      "6038": .success(jpeg),
+    ])
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start(targets, source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .stopped(.init(added: 1), .busy))
+    #expect(targets[2].attached == nil)
+  }
+
+  @Test func stopKeepsWhatArrivedAndEndsTheRun() async {
+    let targets = [FakeTarget("70708"), FakeTarget("75316")]
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)]) { _ in
+      await backfill.cancel()
+    }
+    backfill.start(targets, source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .stopped(.init(added: 1), .cancelled))
+    #expect(targets[0].attached == jpeg)
+    #expect(targets[1].attached == nil)
+  }
+
+  @Test func startingAgainWhileRunningDoesNothing() async {
+    let target = FakeTarget("70708")
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    let source = FakePictureSource(answers: ["70708": .success(jpeg)])
+    backfill.start([target], source: source)
+    backfill.start([FakeTarget("75316"), FakeTarget("6038")], source: source)
+    #expect(backfill.phase == .running(done: 0, total: 1))
+    await backfill.waitUntilDone()
+    #expect(backfill.phase == .finished(.init(added: 1)))
+  }
+
+  @Test func errorsThatWouldFailEverySetEndTheRun() {
+    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.notConfigured(feature: "Set catalog")) == .needsKey)
+    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.badResponse(statusCode: 429)) == .busy)
+    #expect(CatalogPictureBackfill.stopReason(for: URLError(.notConnectedToInternet)) == .offline)
+    #expect(CatalogPictureBackfill.stopReason(for: CancellationError()) == .cancelled)
+    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.notFound) == nil)
+    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.badResponse(statusCode: 500)) == nil)
+    #expect(CatalogPictureBackfill.stopReason(for: URLError(.timedOut)) == nil)
+  }
+
+  @Test func messagesSayWhatHappened() {
+    typealias Backfill = CatalogPictureBackfill
+    #expect(Backfill.message(for: .idle) == nil)
+    #expect(Backfill.message(for: .running(done: 3, total: 40)) == "Fetching pictures: 3 of 40")
+    #expect(Backfill.message(for: .finished(.init())) == "Every set with a number already has a picture.")
+    #expect(Backfill.message(for: .finished(.init(added: 38, notFound: 1, failed: 2)))
+      == "38 pictures added. 1 set wasn't in the catalog. 2 pictures couldn't be downloaded.")
+    #expect(Backfill.message(for: .stopped(.init(added: 1), .cancelled)) == "Stopped. 1 picture added so far.")
+    #expect(Backfill.message(for: .stopped(.init(), .needsKey)) == "Add your Rebrickable key to fetch pictures.")
+  }
+}
+
+// MARK: - Sets in the store
+
+@MainActor
+struct LegoSetPictureTests {
+  private func makeContainer() throws -> ModelContainer {
+    let schema = Schema([LegoSet.self, SetPhoto.self])
+    return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+  }
+
+  @Test func aCatalogPictureFillsTheGapUntilTheUserAddsAPhoto() throws {
+    let container = try makeContainer()
+    let context = container.mainContext
+    let set = LegoSet(setNumber: "70708", name: "Hive Crawler", theme: "Galaxy Squad")
+    context.insert(set)
+    let pieces = SetPhoto(imageData: jpeg, caption: SetPictureRules.piecesCaption, dateTaken: .now)
+    context.insert(pieces)
+    pieces.legoSet = set
+    #expect(set.needsCatalogPicture)
+    #expect(set.coverPhoto?.role == .pieces)
+
+    #expect(set.attachCatalogPicture(jpeg))
+    #expect(!set.needsCatalogPicture)
+    #expect(set.coverPhoto?.role == .catalog)
+
+    let own = SetPhoto(imageData: jpeg, dateTaken: .distantPast)
+    context.insert(own)
+    own.legoSet = set
+    #expect(set.coverPhoto === own)
+  }
+
+  @Test func aSetOutsideTheStoreTakesNoPicture() {
+    // No context to save into, as for a set deleted before its picture arrived.
+    let set = LegoSet(setNumber: "70708", name: "Hive Crawler", theme: "Galaxy Squad")
+    #expect(!set.attachCatalogPicture(jpeg))
+    #expect(set.photos?.isEmpty ?? true)
+  }
+}

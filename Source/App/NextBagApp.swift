@@ -7,12 +7,15 @@ struct NextBagApp: App {
   @Environment(\.scenePhase) private var scenePhase
   private let container = NextBagApp.makeContainer()
   @State private var serviceSettings = ServiceSettings()
+  /// App-wide so a picture fill keeps going after Settings closes.
+  @State private var pictureBackfill = CatalogPictureBackfill()
 
   var body: some Scene {
     WindowGroup {
       ContentView()
         .environment(\.services, serviceSettings.services)
         .environment(serviceSettings)
+        .environment(pictureBackfill)
     }
     .modelContainer(container)
     .onChange(of: scenePhase) { _, phase in
