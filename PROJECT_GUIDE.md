@@ -39,7 +39,12 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Models/SetKind.swift` | Project Set (rebuilding from loose pieces, percent progress), New Build (numbered bags, "Bag 3 of 8") or Built Set (still built, no progress), and the list's kind filter |
 | `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
-| `Source/Views/` | Split-view list, set detail (two columns when wide), the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, `PhotoViewer` (zoom, cover, delete), `SetGridView` (cards beside the list), `PendingDeletes` and `UndoToast`, `CollectionCommands` (File > Add Set, Command-N), the Duo tented and tabletop screens, preview sample data (`SampleData`, used as `#Preview(traits: .sampleData)`) |
+| `Source/Features/Collection/` | The window's root `ContentView` (posture layouts, sheets, deletes), `SetListView` (list, empty states, toolbar), `CollectionRows` (header brick stack, section headers, `SetRow`), `SetGridView` (cards beside the list), `SetDeletionWording`, `CollectionCommands` (File > Add Set, Command-N) |
+| `Source/Features/SetDetail/` | The set page (`SetDetailView`, two columns when wide) and its `SetInfoSection` and `SetPhotosSection`, the shared `SetProgressPanel`, `PhotoViewer` (zoom, cover, delete) |
+| `Source/Features/SetEditor/` | The add and edit sheet (`SetEditorView`), its field sections (`SetEditorFields`), `CatalogDetailsFill` (fill from the catalog) and `SavedSetState` (undoes a failed save) |
+| `Source/Features/Settings/` | Settings sheet and `RebrickableKeyForm` |
+| `Source/Shared/` | Pieces several features use: `PendingDeletes`, `UndoToast` and `ModelContext.deleteWithUndo`, preview sample data (`SampleData`, used as `#Preview(traits: .sampleData)`) |
+| `Source/Shared/Photos/` | `PhotoInput` and its buttons and `.photoInput` modifier (library, iOS camera through `CameraPicker`, loading, limits, downscale), `SetPhotoImage` and `StoredImage`, `SetThumbnail` |
 | `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `ServiceError` and `ServiceFailure` (`CatalogTypes.swift`), `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable and Brickset keys), `SettingsKey` (every `@AppStorage`/`UserDefaults` key), `ImageDownscaler` |
 | `Source/Services/Rebrickable/`, `Source/Services/Brickognize/`, `Source/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
 | `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogPictureFetcher` (in `Services`) looks one set up |
@@ -50,11 +55,10 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Features/BoxScan/` | Read a set number off a box with the camera (iOS, Live Text) |
 | `Source/Features/BuildLog/` | The set page's build log and the entry composer |
 | `Source/Models/SetPictures.swift` | Photo roles (own, catalog, pieces), the picked-cover mark, `LegoSet.coverPhoto`, `chooseCover` and `needsCatalogPicture` |
-| `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection`, iOS `CameraPicker` |
+| `Source/Features/PhotoLookup/` | Find a set from a photo of pieces in the add sheet: `PhotoSetLookup` view model, `PhotoLookupSection` |
 | `Source/Features/BrickSpill/` | Spill a set's bricks from its context menu: `.brickSpill()` overlay and `SpillBricksButton`, optional shake for a random handful, SpriteKit `BrickSpillScene`, `SpillPalette` (shapes and colors from the parts list), shared `BrickMotionMonitor` (Core Motion), pure `SpillPhysics` rules |
-| `Source/Views/SettingsView.swift` | Settings sheet and `RebrickableKeyForm` |
 | `Source/DesignSystem/` | Brick look: color and page tokens, metrics and type, drawn `BrickSurface`, brick button, card, tag, progress bar, stack, burst and busy indicator, `BrickMotion` timings |
-| `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView` |
+| `Source/Duo/` | iPhone Duo posture (`DuoPosture`), pane frames around the hinge (`DuoPanes`), `DuoPostureReader` and `DuoSplitView`, the tented and tabletop screens (`DuoSetViews`) |
 | `CloudKit/NextBag.ckdb` | CloudKit schema for the models; checked by `CloudKitSchemaTests` (generator in `CloudKitSchemaFile.swift`), loaded by `.github/workflows/cloudkit-schema.yml` |
 | `NextBag-Info.plist` | Keys merged into the generated Info.plist (export compliance) |
 
@@ -86,10 +90,12 @@ features. In this repo that means:
 - **Logic lives in plain types, not views.** Sorting is `SetOrganizer`,
   duplicate merging is `SeedImporter`, piece lookup is `OwnedSetMatcher`; each takes
   protocols or value types so it can be tested and reused on every platform.
-- **Feature folders as features grow.** When a feature passes a few views
-  (parts list, instructions, photo lookup), give it a folder under
-  `Source/Features/<Feature>/` with its views and view models, sharing
-  `Models`, `Services` and the design system.
+- **Every screen lives in a feature folder.** Each screen or feature has a
+  folder under `Source/Features/<Feature>/` with its views and view models,
+  sharing `Models`, `Services`, the design system and `Source/Shared`
+  (pieces two or more features use). Keep a view file under about 250
+  lines: give a big screen's sections their own subview files, and move
+  logic into a plain or observable type that tests can reach.
 - **Next step:** once the brick UI pull request lands, move `Models` and
   `Services` into a local Swift package (`NextBagKit`) so the app target
   holds only UI, and widgets or a watch app can reuse the core.
@@ -163,12 +169,12 @@ features. In this repo that means:
   Undo toast shows for a few seconds, then `ModelContext.deleteAndSave` deletes
   and saves (rolling back on failure). Lists filter out `isHidden` items. A
   set's delete asks for confirmation first.
-- Present sheets and full-screen views (such as the camera) from the form or
-  screen, never from inside a form or list row: a row that redraws closes
+- Present sheets and full-screen views (such as the camera, through
+  `.photoInput`) from the form or screen, never from inside a form or list row: a row that redraws closes
   what it presented. Buttons that share a form or list row need a non-default
   style (`.plain`, `.borderless`, `.brick`), or a tap fires all of them.
 - Large images decode off the main actor (`SetPhotoImage`, `CameraPicker`,
-  `ImageDownscaler`).
+  `PhotoInput`, `ImageDownscaler`).
 - `NextBag-Info.plist` stays outside `Source/` so the synchronized group
   doesn't copy it as a resource.
 
@@ -225,6 +231,13 @@ by hand, so the look and motion stay consistent:
   Settings switch. The rules (gravity mapping, wall gate, shake detection,
   palette and part shapes) are pure and tested in `BrickSpillTests`; new drawn shapes go in
   `SpillShape`.
+- **Photos:** a screen that takes photos holds one `PhotoInput` (`@State`),
+  puts `PhotoLibraryButton`, `TakePhotoButton` or the pair
+  `PhotoSourceButtons` in its rows, and adds `.photoInput(_:onStart:onPhoto:onFinish:)`
+  to the form or screen, which loads picks (one at a time, logged, shrunk
+  when `maxEdge` is set) and presents the iOS camera outside any row. Set
+  `maxSelectionCount` for a multi-photo pick. Don't add another
+  `PhotosPicker` or `CameraPicker` by hand.
 - **Pure logic stays testable:** layout and step math live in
   `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,
   `DuoPosture.resolve`, `DuoPanes`) with Swift Testing suites; grouping and
