@@ -61,6 +61,21 @@ struct SetOrganizerTests {
     #expect(SetOrganizer.matches(item, query: query))
   }
 
+  @Test func focusPrefersTheFirstCandidateStillPresent() {
+    let sets = ["Half built", "Boxed", "Rebuilt"]
+    #expect(SetOrganizer.focus(preferring: "Boxed", "Rebuilt", in: sets) == "Boxed")
+    #expect(SetOrganizer.focus(preferring: nil, "Rebuilt", in: sets) == "Rebuilt")
+  }
+
+  @Test func focusSkipsADeletedCandidate() {
+    #expect(SetOrganizer.focus(preferring: "Deleted", "Boxed", in: ["Half built", "Boxed"]) == "Boxed")
+  }
+
+  @Test func focusFallsBackToTheFirstRebuild() {
+    #expect(SetOrganizer.focus(preferring: String?.none, nil, in: ["Half built", "Boxed"]) == "Half built")
+    #expect(SetOrganizer.focus(preferring: "Boxed", in: [String]()) == nil)
+  }
+
   @Test func searchRejectsUnrelatedText() {
     let item = Item(setNumber: "21126", name: "The Wither", theme: "Minecraft")
     #expect(!SetOrganizer.matches(item, query: "Batman"))
