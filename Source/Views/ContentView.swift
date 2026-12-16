@@ -42,10 +42,13 @@ struct ContentView: View {
         // Standing on the table: a hands-free view of one rebuild.
         TentedSetView(set: focusedSet)
           .onAppear(perform: pinFocusedSet)
+          // Re-pin if the pinned set goes away (deleted here or by sync).
+          .onChange(of: focusedSet, pinFocusedSet)
       case .tabletop:
         if let focusedSet, context.panes.secondary != nil {
           TabletopSetView(set: focusedSet, context: context, choices: setsByProgress, selection: $oneSetFocus)
             .onAppear(perform: pinFocusedSet)
+            .onChange(of: focusedSet, pinFocusedSet)
         } else {
           clearOfHinge(context)
         }
