@@ -1,3 +1,4 @@
+import OSLog
 import SwiftData
 import SwiftUI
 
@@ -17,6 +18,9 @@ struct SetEditorView: View {
   @Environment(\.dismiss) private var dismiss
   @Query private var allSets: [LegoSet]
   @State private var draft: SetDetailsDraft
+  /// The details the form opened with, so saving writes only what changed.
+  private let original: SetDetailsDraft
+  @State private var saveFailed = false
   @FocusState private var focusedField: Field?
 
   private enum Field: Hashable { case name, setNumber, theme, pieces }
@@ -25,9 +29,10 @@ struct SetEditorView: View {
     self.mode = mode
     self.onAdd = onAdd
     switch mode {
-    case .add: _draft = State(initialValue: SetDetailsDraft())
-    case .edit(let set): _draft = State(initialValue: SetDetailsDraft(set))
+    case .add: original = SetDetailsDraft()
+    case .edit(let set): original = SetDetailsDraft(set)
     }
+    _draft = State(initialValue: original)
   }
 
   private var isAdding: Bool {
@@ -100,14 +105,21 @@ struct SetEditorView: View {
               #endif
           }
         } footer: {
-          if !draft.cleaned.theme.isEmpty {
-            // Shows the brick color the theme gets across the app.
-            HStack(spacing: 8) {
-              Text("Theme brick")
-              BrickTag(theme: draft.cleaned.theme)
+          VStack(alignment: .leading, spacing: 6) {
+            if saveFailed {
+              Text("Couldn't save. Try again.")
+                .foregroundStyle(BrickPalette.danger)
             }
-            .padding(.top, 4)
+            if !draft.cleaned.theme.isEmpty {
+              // Shows the brick color the theme gets across the app.
+              HStack(spacing: 8) {
+                Text("Theme brick")
+                BrickTag(theme: draft.cleaned.theme)
+              }
+            }
           }
+          .multilineTextAlignment(.leading)
+          .padding(.top, 4)
         }
         .multilineTextAlignment(.trailing)
       }
@@ -137,15 +149,28 @@ struct SetEditorView: View {
   }
 
   private func save() {
+    saveFailed = false
+    var added: LegoSet?
     switch mode {
     case .add:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
       draft.apply(to: newSet)
       modelContext.insert(newSet)
-      onAdd(newSet)
+      added = newSet
     case .edit(let set):
-      draft.apply(to: set)
+      draft.apply(to: set, changedFrom: original)
     }
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving set details failed: \(error.localizedDescription, privacy: .public)")
+      // Keep the sheet open with the draft, so Save can be tried again.
+      if let added { modelContext.delete(added) }
+      saveFailed = true
+      return
+    }
+    if let added { onAdd(added) }
     dismiss()
   }
 }

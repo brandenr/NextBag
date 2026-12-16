@@ -48,13 +48,16 @@ struct SetDetailsDraft: Equatable, Sendable {
     cleaned != SetDetailsDraft(set)
   }
 
-  /// Writes the cleaned draft to the set.
-  func apply(to set: some SetDetailsEditable) {
+  /// Writes the cleaned draft to the set. Given the draft the form opened
+  /// with, writes only the fields the person changed, so a field changed
+  /// meanwhile on another device or window isn't put back.
+  func apply(to set: some SetDetailsEditable, changedFrom original: SetDetailsDraft? = nil) {
     let cleaned = cleaned
-    set.name = cleaned.name
-    set.setNumber = cleaned.setNumber
-    set.theme = cleaned.theme
-    set.pieceCount = cleaned.pieceCount
+    let before = original?.cleaned
+    if before?.name != cleaned.name { set.name = cleaned.name }
+    if before?.setNumber != cleaned.setNumber { set.setNumber = cleaned.setNumber }
+    if before?.theme != cleaned.theme { set.theme = cleaned.theme }
+    if before?.pieceCount != cleaned.pieceCount { set.pieceCount = cleaned.pieceCount }
   }
 
   /// Set numbers are stored as LEGO prints them on the box ("75316"), so a

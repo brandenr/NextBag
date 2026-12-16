@@ -38,6 +38,22 @@ struct SetDetailsDraftTests {
     #expect(set.pieceCount == 108)
   }
 
+  @Test func savingAnEditLeavesUntouchedFieldsAlone() {
+    let set = EditableSet(setNumber: "", name: "Blacktron set", theme: "Space")
+    let original = SetDetailsDraft(set)
+    var draft = original
+    draft.setNumber = "6876"
+    // Meanwhile another device renames the set and changes its theme.
+    set.name = "Alienator"
+    set.theme = "Blacktron"
+
+    draft.apply(to: set, changedFrom: original)
+
+    #expect(set.setNumber == "6876")
+    #expect(set.name == "Alienator")
+    #expect(set.theme == "Blacktron")
+  }
+
   @Test func needsANameToSave() {
     #expect(!SetDetailsDraft(name: "   ", setNumber: "6038").canSave)
     #expect(SetDetailsDraft(name: "Wolfpack Renegades").canSave)

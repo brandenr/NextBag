@@ -129,6 +129,10 @@ struct ContentView: View {
                 Button("Edit", systemImage: "pencil") { editingSet = set }
                   .tint(BrickColor.blue.fill)
               }
+              // Custom swipe actions turn off the one .onDelete would add, so it's spelled out.
+              .swipeActions(edge: .trailing) {
+                Button("Delete", systemImage: "trash", role: .destructive) { delete(set) }
+              }
           }
           .onDelete { offsets in
             offsets.map { section.items[$0] }.forEach(delete)
