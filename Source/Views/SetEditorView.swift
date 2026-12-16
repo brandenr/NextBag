@@ -21,7 +21,8 @@ struct SetEditorView: View {
   @Query private var allSets: [LegoSet]
   @State private var draft: SetDetailsDraft
   /// The details the form opened with, so saving writes only what changed.
-  private let original: SetDetailsDraft
+  /// State, so a rebuild after a synced change keeps this session's snapshot.
+  @State private var original: SetDetailsDraft
   @State private var saveFailed = false
   @FocusState private var focusedField: Field?
   @State private var photoLookup = PhotoSetLookup()
@@ -36,11 +37,13 @@ struct SetEditorView: View {
   init(mode: Mode, onAdd: @escaping (LegoSet) -> Void = { _ in }) {
     self.mode = mode
     self.onAdd = onAdd
+    let opened: SetDetailsDraft
     switch mode {
-    case .add: original = SetDetailsDraft()
-    case .edit(let set): original = SetDetailsDraft(set)
+    case .add: opened = SetDetailsDraft()
+    case .edit(let set): opened = SetDetailsDraft(set)
     }
-    _draft = State(initialValue: original)
+    _original = State(initialValue: opened)
+    _draft = State(initialValue: opened)
   }
 
   private var isAdding: Bool {
