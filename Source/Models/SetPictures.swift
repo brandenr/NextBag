@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 /// What a set's photo shows. Read from the caption, so telling the kinds
@@ -74,12 +75,22 @@ extension LegoSet {
 }
 
 extension LegoSet: CatalogPictureTarget {
-  func attachCatalogPicture(_ jpeg: Data) -> Bool {
+  func attachCatalogPicture(_ jpeg: Data) throws -> Bool {
     // Deleted here or on another device while the picture downloaded.
     guard !isDeleted, let modelContext else { return false }
     let photo = SetPhoto(imageData: jpeg, caption: SetPictureRules.catalogCaption)
     modelContext.insert(photo)
     photo.legoSet = self
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving a catalog picture failed: \(error.localizedDescription, privacy: .public)")
+      // Take the unsaved picture back out, so a later save elsewhere
+      // doesn't write it and the next fill tries this set again.
+      modelContext.delete(photo)
+      throw error
+    }
     return true
   }
 }

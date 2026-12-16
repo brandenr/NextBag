@@ -8,8 +8,9 @@ protocol CatalogPictureTarget: AnyObject {
   /// Read again just before each lookup, since sync or the user may have
   /// added a photo while the backfill ran.
   var needsCatalogPicture: Bool { get }
-  /// Saves the picture with the set. False when the set is gone.
-  func attachCatalogPicture(_ jpeg: Data) -> Bool
+  /// Saves the picture with the set. False when the set is gone; throws
+  /// when the save fails, so the run counts only pictures that were kept.
+  func attachCatalogPicture(_ jpeg: Data) throws -> Bool
 }
 
 /// Fills in missing set pictures from the catalog, one set at a time, with
@@ -99,7 +100,7 @@ final class CatalogPictureBackfill {
           // but not one for a number the set no longer has. A later fill
           // fetches the picture for the new number.
           if target.setNumber == requested, target.needsCatalogPicture,
-             target.attachCatalogPicture(jpeg) {
+             try target.attachCatalogPicture(jpeg) {
             summary.added += 1
           }
         } catch {

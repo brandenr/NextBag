@@ -72,8 +72,11 @@ private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
 
   var needsCatalogPicture: Bool { !hasPicture && SetPictureRules.hasCatalogNumber(setNumber) }
 
-  func attachCatalogPicture(_ jpeg: Data) -> Bool {
+  var saveFails = false
+
+  func attachCatalogPicture(_ jpeg: Data) throws -> Bool {
     guard !isGone else { return false }
+    if saveFails { throw CocoaError(.fileWriteOutOfSpace) }
     attached = jpeg
     hasPicture = true
     return true
@@ -231,6 +234,20 @@ struct CatalogPictureBackfillTests {
     #expect(target.needsCatalogPicture)
   }
 
+  @Test func aPictureThatCouldntBeSavedCountsAsFailed() async {
+    let full = FakeTarget("70708")
+    full.saveFails = true
+    let next = FakeTarget("75316")
+    let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)])
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start([full, next], source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .finished(.init(added: 1, failed: 1)))
+    #expect(full.attached == nil)
+    #expect(next.attached == jpeg)
+  }
+
   @Test func aDeletedSetIsntCounted() async {
     let gone = FakeTarget("70708")
     gone.isGone = true
@@ -336,7 +353,8 @@ struct LegoSetPictureTests {
     #expect(set.needsCatalogPicture)
     #expect(set.coverPhoto?.role == .pieces)
 
-    #expect(set.attachCatalogPicture(jpeg))
+    #expect(try set.attachCatalogPicture(jpeg))
+    #expect(!context.hasChanges)
     #expect(!set.needsCatalogPicture)
     #expect(set.coverPhoto?.role == .catalog)
 
@@ -346,10 +364,10 @@ struct LegoSetPictureTests {
     #expect(set.coverPhoto === own)
   }
 
-  @Test func aSetOutsideTheStoreTakesNoPicture() {
+  @Test func aSetOutsideTheStoreTakesNoPicture() throws {
     // No context to save into, as for a set deleted before its picture arrived.
     let set = LegoSet(setNumber: "70708", name: "Hive Crawler", theme: "Galaxy Squad")
-    #expect(!set.attachCatalogPicture(jpeg))
+    #expect(try !set.attachCatalogPicture(jpeg))
     #expect(set.photos?.isEmpty ?? true)
   }
 }

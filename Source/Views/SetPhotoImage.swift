@@ -35,14 +35,29 @@ struct SetPhotoImage: View {
       }
       .clipShape(.rect(cornerRadius: BrickMetrics.cornerRadius))
     .accessibilityLabel(photo.caption.isEmpty ? "Set photo" : photo.caption)
-    .task(id: photo.persistentModelID) {
-      if let thumbnailEdge {
-        image = await thumbnail(edge: Int((thumbnailEdge * displayScale).rounded(.up)))
+    // Keyed by the pixel size too, so a new text size or a display with
+    // another scale decodes again instead of stretching the old bitmap.
+    .task(id: LoadKey(photo: photo.persistentModelID, edge: pixelEdge)) {
+      let loaded: Image?
+      if let pixelEdge {
+        loaded = await thumbnail(edge: pixelEdge)
       } else {
-        image = Image(data: photo.imageData)
+        loaded = Image(data: photo.imageData)
       }
-      failed = image == nil
+      // A newer photo or size replaced this task while it decoded.
+      guard !Task.isCancelled else { return }
+      image = loaded
+      failed = loaded == nil
     }
+  }
+
+  private var pixelEdge: Int? {
+    thumbnailEdge.map { Int(($0 * displayScale).rounded(.up)) }
+  }
+
+  private struct LoadKey: Hashable {
+    var photo: PersistentIdentifier
+    var edge: Int?
   }
 
   private func thumbnail(edge: Int) async -> Image? {
