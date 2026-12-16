@@ -15,12 +15,14 @@ struct SetProgressPanel: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var completions = 0
   @State private var pendingBags = 4
-  /// The progress before the edits that haven't been saved yet, put back
-  /// if saving them fails. Taps, bag steps and slider drags that overlap
-  /// share it, so only the last one saves and a failure undoes them all.
-  @State private var unsavedStart: Snapshot?
-  /// Counts edits, so an earlier tap's finished animation leaves the save
-  /// to the latest edit.
+  /// Edits not saved yet, for each set the panel has shown. Taps, bag
+  /// steps and slider drags on a set that overlap share the state from
+  /// before the first of them, so only the last one saves and a failure
+  /// undoes them all. Kept per set, since the panel stays on screen when
+  /// another set is picked on iPad and Mac.
+  @State private var unsaved: [PersistentIdentifier: PendingEdits] = [:]
+  /// Numbers every edit, so an earlier tap's finished animation leaves the
+  /// save to the latest edit on that set.
   @State private var editNumber = 0
   @Environment(\.modelContext) private var modelContext
 
@@ -184,30 +186,36 @@ struct SetProgressPanel: View {
   /// Animates a progress change and saves once the bricks land, so the
   /// save and the lists it refreshes don't share a frame with the drop.
   private func edit(marksWorkedOn: Bool, _ change: () -> Void) {
+    let target = set
     let number = beginEdit()
     withAnimation(reduceMotion ? BrickMotion.fade : BrickMotion.snap) {
       change()
     } completion: {
-      guard number == editNumber else { return }
-      if marksWorkedOn { set.markWorkedOn() }
-      saveIfLatest(number)
+      guard unsaved[target.persistentModelID]?.latest == number else { return }
+      if marksWorkedOn { target.markWorkedOn() }
+      saveIfLatest(number, for: target)
     }
   }
 
-  /// Notes the state before the first unsaved edit, and numbers this edit.
+  /// Notes the shown set's state before its first unsaved edit, and
+  /// numbers this edit.
   @discardableResult
   private func beginEdit() -> Int {
-    if unsavedStart == nil { unsavedStart = Snapshot(set) }
     editNumber += 1
+    let id = set.persistentModelID
+    let start = unsaved[id]?.start ?? Snapshot(set)
+    unsaved[id] = PendingEdits(start: start, latest: editNumber)
     return editNumber
   }
 
-  /// Saves when no later edit is waiting to save, putting back the state
-  /// from before all the unsaved edits if the save fails.
-  private func saveIfLatest(_ number: Int) {
-    guard number == editNumber else { return }
-    save(restoring: unsavedStart)
-    unsavedStart = nil
+  /// Saves when no later edit on the set is waiting to save, putting the
+  /// set back as it was before all its unsaved edits if the save fails.
+  private func saveIfLatest(_ number: Int, for target: LegoSet? = nil) {
+    let target = target ?? set
+    let id = target.persistentModelID
+    guard let pending = unsaved[id], pending.latest == number else { return }
+    unsaved[id] = nil
+    save(restoring: pending.start)
   }
 
   /// Saves the change; on failure puts back what it changed (when known),
@@ -217,25 +225,34 @@ struct SetProgressPanel: View {
       try modelContext.save()
     } catch {
       Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store").error("Couldn't save progress: \(error.localizedDescription, privacy: .public)")
-      before?.restore(set)
+      before?.restore()
     }
   }
 
-  /// The progress fields a tap changes, to put back when saving fails.
+  /// A set's unsaved edits: how it was before them, and the latest one.
+  private struct PendingEdits {
+    let start: Snapshot
+    let latest: Int
+  }
+
+  /// The progress fields a tap changes on one set, to put back when saving
+  /// fails.
   private struct Snapshot {
+    let set: LegoSet
     let progress: Double
     let bagCount: Int
     let bagsDone: Int
     let lastWorkedOn: Date?
 
     init(_ set: LegoSet) {
+      self.set = set
       progress = set.buildProgress
       bagCount = set.bagCount
       bagsDone = set.bagsDone
       lastWorkedOn = set.lastWorkedOn
     }
 
-    func restore(_ set: LegoSet) {
+    func restore() {
       set.buildProgress = progress
       set.bagCount = bagCount
       set.bagsDone = bagsDone
