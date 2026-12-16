@@ -173,6 +173,30 @@ struct PendingDeletesTests {
     let remaining = try context.fetch(FetchDescriptor<LegoSet>())
     #expect(remaining.map(\.name) == ["Two"])
   }
+
+  @Test func deleteWithUndoHidesUntilTheWindowCloses() throws {
+    let (container, first, _) = try makeIDs()
+    let context = container.mainContext
+    let set = try #require(context.model(for: first) as? LegoSet)
+    let deletes = PendingDeletes(undoWindow: .seconds(60))
+
+    context.deleteWithUndo([set], message: "One deleted", describing: "a set", through: deletes)
+    #expect(deletes.isHidden(first))
+    #expect(deletes.current?.message == "One deleted")
+    #expect(try context.fetch(FetchDescriptor<LegoSet>()).count == 2)
+
+    deletes.commitNow()
+    #expect(try context.fetch(FetchDescriptor<LegoSet>()).map(\.name) == ["Two"])
+  }
+
+  @Test func deleteWithUndoDeletesAtOnceWithoutPendingDeletes() throws {
+    let (container, first, _) = try makeIDs()
+    let context = container.mainContext
+    let set = try #require(context.model(for: first) as? LegoSet)
+
+    context.deleteWithUndo([set], message: "One deleted", describing: "a set", through: nil)
+    #expect(try context.fetch(FetchDescriptor<LegoSet>()).map(\.name) == ["Two"])
+  }
 }
 
 struct SyncActivityFailureTests {
@@ -199,5 +223,27 @@ struct SyncActivityLaunchTests {
     activity.record(id: UUID(), operation: .download, finished: false, succeeded: false)
     #expect(activity.state == .syncing)
     #expect(!activity.isFirstSyncRunning)
+  }
+}
+
+@MainActor
+struct ToggleCoverTests {
+  @Test func togglingPicksThenDropsTheCoverAndSaves() throws {
+    let schema = NextBagStore.schema
+    let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+    let context = container.mainContext
+    let set = LegoSet(setNumber: "1", name: "One", theme: "")
+    context.insert(set)
+    let photo = try #require(try set.addPhoto(TestImages.png(width: 4, height: 4)))
+
+    try set.toggleCover(photo)
+    #expect(set.isChosenCover(photo))
+    #expect(SetPictureRules.isCover(caption: photo.caption))
+    #expect(!context.hasChanges)
+
+    try set.toggleCover(photo)
+    #expect(!set.isChosenCover(photo))
+    #expect(!SetPictureRules.isCover(caption: photo.caption))
+    #expect(!context.hasChanges)
   }
 }

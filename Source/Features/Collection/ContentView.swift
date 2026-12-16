@@ -235,11 +235,12 @@ struct ContentView: View {
     if let editingSet, doomed.contains(editingSet) { self.editingSet = nil }
     if let selection, doomed.contains(selection) { self.selection = nil }
     if let oneSetFocus, doomed.contains(oneSetFocus) { self.oneSetFocus = nil }
-    let message = SetDeletionWording.undoMessage(count: doomed.count, name: doomed.first?.name ?? "")
-    let context = modelContext
-    pendingDeletes.schedule(message, hiding: Set(doomed.map(\.persistentModelID))) {
-      context.deleteAndSave(doomed, describing: "sets")
-    }
+    modelContext.deleteWithUndo(
+      doomed,
+      message: SetDeletionWording.undoMessage(count: doomed.count, name: doomed.first?.name ?? ""),
+      describing: "sets",
+      through: pendingDeletes
+    )
   }
 }
 

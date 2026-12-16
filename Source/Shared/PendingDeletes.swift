@@ -81,6 +81,25 @@ extension ModelContext {
       rollback()
     }
   }
+
+  /// Hides the models with Undo offered for a few seconds (`message` on the
+  /// toast), then deletes and saves them. Without a `PendingDeletes` in the
+  /// window, deletes them at once.
+  @MainActor
+  func deleteWithUndo(
+    _ models: [any PersistentModel],
+    message: String,
+    describing what: String,
+    through pendingDeletes: PendingDeletes?
+  ) {
+    guard let pendingDeletes else {
+      deleteAndSave(models, describing: what)
+      return
+    }
+    pendingDeletes.schedule(message, hiding: Set(models.map { $0.persistentModelID })) {
+      self.deleteAndSave(models, describing: what)
+    }
+  }
 }
 
 /// The bar that offers Undo after a delete.

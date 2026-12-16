@@ -220,4 +220,19 @@ extension LegoSet: CatalogPictureTarget {
     }
     return photo
   }
+
+  /// Makes the photo the cover, or stops using it as the cover when it is
+  /// one, and saves. Throws when the save fails, after rolling back.
+  func toggleCover(_ photo: SetPhoto) throws {
+    chooseCover(isChosenCover(photo) ? nil : photo)
+    guard let modelContext else { return }
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving the cover photo failed: \(error.localizedDescription, privacy: .public)")
+      modelContext.rollback()
+      throw error
+    }
+  }
 }

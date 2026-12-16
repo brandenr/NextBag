@@ -56,13 +56,7 @@ struct BuildLogSection: View {
 
   /// Hides the entry with Undo offered for a few seconds, then deletes it.
   private func delete(_ entry: BuildLogEntry) {
-    guard let pendingDeletes else {
-      modelContext.deleteAndSave([entry], describing: "a build log entry")
-      return
-    }
-    pendingDeletes.schedule("Entry deleted", hiding: [entry.persistentModelID]) {
-      modelContext.deleteAndSave([entry], describing: "a build log entry")
-    }
+    modelContext.deleteWithUndo([entry], message: "Entry deleted", describing: "a build log entry", through: pendingDeletes)
   }
 }
 
