@@ -103,7 +103,6 @@ features. In this repo that means:
   `SetSortable`, never re-implemented in views.
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
   with their set.
-- The seed import runs once per device (`didSeedOwnedSets`) and never over existing data.
 - `NextBag-Info.plist` stays outside `Source/` so the synchronized group
   doesn't copy it as a resource.
 
