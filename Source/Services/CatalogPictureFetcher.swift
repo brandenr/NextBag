@@ -52,7 +52,8 @@ struct CatalogPictureFetcher: SetPictureSource {
   var catalog: any SetCatalog
   /// Nil skips instructions.
   var instructions: (any InstructionsProvider)? = nil
-  var http: any HTTPClient = URLSession.shared
+  /// Downloads the picture; the app passes `AppServices.http`.
+  var http: any HTTPClient
   var maxEdge = CatalogPictureFetcher.pictureEdge
 
   /// Brickset's error, marked so a stopped fill can say which service stopped it.

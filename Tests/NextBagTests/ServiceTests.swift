@@ -44,6 +44,16 @@ private func catalogSet(_ number: String) -> CatalogSet {
     #expect(AppServices.live(rebrickableKey: "abc").catalog is RebrickableCatalog)
   }
 
+  @Test func liveServicesShareTheGivenNetworkClient() async throws {
+    let http = FakeHTTPClient(["/predict": [.init(status: 200, body: "[]")]])
+    let services = AppServices.live(rebrickableKey: "", http: http)
+    #expect(services.http as? FakeHTTPClient === http)
+    _ = try? await services.partRecognizer.recognize(imageData: Data())
+    #expect(http.requests.map { $0.url?.host() } == ["api.brickognize.com"])
+    // Without a fake, downloads use the app's one session.
+    #expect(AppServices.unconfigured.http as? URLSession === URLSession.shared)
+  }
+
   @Test(arguments: [("75316-1", "75316"), ("75316", "75316"), (" 6038-2 ", "6038"), ("Mixels", "mixels"), ("abc-x", "abc-x")])
   func setNumbersNormalize(raw: String, expected: String) {
     #expect(OwnedSetMatcher.normalized(raw) == expected)

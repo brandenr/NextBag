@@ -11,8 +11,8 @@ import UIKit
 /// it page by page, with a share button for the booklet's link.
 struct InstructionsViewer: View {
   let booklet: InstructionBooklet
-  var http: any HTTPClient = URLSession.shared
 
+  @Environment(\.services) private var services
   @Environment(\.dismiss) private var dismiss
   @State private var phase = Phase.loading
 
@@ -75,7 +75,7 @@ struct InstructionsViewer: View {
     // Booklets can run to tens of megabytes.
     request.timeoutInterval = 120
     do {
-      let data = try await http.send(request).0
+      let data = try await services.http.send(request).0
       guard let document = PDFDocument(data: data), document.pageCount > 0 else {
         phase = .failed("The download isn't a readable PDF. Try the share button to open it elsewhere.")
         return

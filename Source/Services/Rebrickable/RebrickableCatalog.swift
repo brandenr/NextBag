@@ -22,7 +22,7 @@ actor RebrickableCatalog: SetCatalog {
     return decoder
   }
 
-  init(apiKey: String, http: any HTTPClient = URLSession.shared, colorsPerPart: Int = 2, retryDelay: Duration = .seconds(2)) {
+  init(apiKey: String, http: any HTTPClient, colorsPerPart: Int = 2, retryDelay: Duration = .seconds(2)) {
     self.apiKey = apiKey
     self.http = http
     self.colorsPerPart = colorsPerPart

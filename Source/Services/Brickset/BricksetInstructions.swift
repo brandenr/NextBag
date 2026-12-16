@@ -9,7 +9,7 @@ struct BricksetInstructions: InstructionsProvider {
   var http: any HTTPClient
   var endpoint = URL(string: "https://brickset.com/api/v3.asmx/getInstructions2")!
 
-  init(apiKey: String, http: any HTTPClient = URLSession.shared) {
+  init(apiKey: String, http: any HTTPClient) {
     self.apiKey = apiKey
     self.http = http
   }

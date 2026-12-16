@@ -9,7 +9,7 @@ struct BrickognizeRecognizer: PartRecognizer {
   /// Matches below this are noise and are dropped.
   var minimumConfidence = 0.05
 
-  init(http: any HTTPClient = URLSession.shared) {
+  init(http: any HTTPClient) {
     self.http = http
   }
 

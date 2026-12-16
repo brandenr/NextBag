@@ -7,9 +7,17 @@ struct AppServices: Sendable {
   var catalog: any SetCatalog
   var instructions: any InstructionsProvider
   var partRecognizer: any PartRecognizer
+  /// Plain downloads that need no key, such as set pictures and instruction
+  /// PDFs. Tests and previews pass a fake.
+  var http: any HTTPClient = AppServices.liveHTTP
+
+  /// The app's one network session. Every live service is handed this, so
+  /// nothing else reaches for `URLSession` itself.
+  static let liveHTTP: any HTTPClient = URLSession.shared
 
   /// What ships until each live service is written: every call reports
   /// `ServiceError.notConfigured`, so views can show "coming soon" safely.
+  /// Keyless downloads still work.
   static let unconfigured = AppServices(
     catalog: UnconfiguredService(),
     instructions: UnconfiguredService(),
@@ -20,15 +28,16 @@ struct AppServices: Sendable {
   /// no key; the set catalog (Rebrickable) and instructions (Brickset) need
   /// the user's own API keys and stay unconfigured until one is entered in
   /// Settings.
-  static func live(rebrickableKey: String, bricksetKey: String = "") -> AppServices {
+  static func live(rebrickableKey: String, bricksetKey: String = "", http: any HTTPClient = AppServices.liveHTTP) -> AppServices {
     let rebrickable = rebrickableKey.trimmingCharacters(in: .whitespacesAndNewlines)
     let brickset = bricksetKey.trimmingCharacters(in: .whitespacesAndNewlines)
-    let catalog: any SetCatalog = rebrickable.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: rebrickable)
-    let instructions: any InstructionsProvider = brickset.isEmpty ? UnconfiguredService() : BricksetInstructions(apiKey: brickset)
+    let catalog: any SetCatalog = rebrickable.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: rebrickable, http: http)
+    let instructions: any InstructionsProvider = brickset.isEmpty ? UnconfiguredService() : BricksetInstructions(apiKey: brickset, http: http)
     return AppServices(
       catalog: catalog,
       instructions: instructions,
-      partRecognizer: BrickognizeRecognizer()
+      partRecognizer: BrickognizeRecognizer(http: http),
+      http: http
     )
   }
 }

@@ -47,7 +47,8 @@ struct CatalogPictureSection: View {
           Button("Fill Missing Details", systemImage: "photo.stack") {
             let source = CatalogPictureFetcher(
               catalog: currentServices.catalog,
-              instructions: hasBricksetKey ? currentServices.instructions : nil
+              instructions: hasBricksetKey ? currentServices.instructions : nil,
+              http: currentServices.http
             )
             backfill.start(sets, source: source, available: available)
           }
