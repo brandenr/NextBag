@@ -2,7 +2,7 @@ import Foundation
 @testable import NextBag
 
 /// Answers requests from a table of canned responses, and records them.
-final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
+final nonisolated class FakeHTTPClient: HTTPClient, @unchecked Sendable {
   struct Reply {
     var status: Int
     var body: String

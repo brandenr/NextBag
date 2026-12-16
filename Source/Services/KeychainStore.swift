@@ -4,7 +4,7 @@ import Security
 
 /// A small wrapper over the Keychain for service keys. Items sync through
 /// iCloud Keychain, so a key entered on one device reaches the others.
-struct KeychainStore: Sendable {
+nonisolated struct KeychainStore: Sendable {
   var service = "com.goplaysoftware.nextbag.keys"
   private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Keychain")
 
@@ -19,7 +19,7 @@ struct KeychainStore: Sendable {
   }
 
   /// What a Keychain read found.
-  enum Read: Equatable, Sendable {
+  nonisolated enum Read: Equatable, Sendable {
     case value(String)
     /// No such item: never saved, or removed (here or on another device).
     case missing

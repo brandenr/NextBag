@@ -12,7 +12,6 @@ import SwiftUI
 /// Photos load one at a time and each goes to `onPhoto` before the next
 /// loads, so a screen can save each as it arrives. A newer pick, or
 /// `cancel()`, stops a load still running; nothing from it is delivered.
-@MainActor
 @Observable
 final class PhotoInput {
   /// What a screen did with one photo.

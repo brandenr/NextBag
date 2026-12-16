@@ -6,7 +6,7 @@ import SwiftUI
 /// it like any button.
 struct PhotoLibraryButton: View {
   @Bindable var input: PhotoInput
-  let title: String
+  let title: LocalizedStringResource
   var systemImage = "photo"
 
   var body: some View {
@@ -15,11 +15,11 @@ struct PhotoLibraryButton: View {
     let systemImage = systemImage
     if input.maxSelectionCount == 1 {
       PhotosPicker(selection: singleSelection, matching: .images) {
-        Label(title, systemImage: systemImage)
+        Label { Text(title) } icon: { Image(systemName: systemImage) }
       }
     } else {
       PhotosPicker(selection: $input.pickerItems, maxSelectionCount: input.maxSelectionCount, matching: .images) {
-        Label(title, systemImage: systemImage)
+        Label { Text(title) } icon: { Image(systemName: systemImage) }
       }
     }
   }
@@ -51,7 +51,7 @@ struct TakePhotoButton: View {
 /// a camera) beside the library button (yellow brick).
 struct PhotoSourceButtons: View {
   let input: PhotoInput
-  let libraryTitle: String
+  let libraryTitle: LocalizedStringResource
 
   var body: some View {
     HStack(spacing: 12) {

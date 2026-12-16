@@ -3,7 +3,6 @@ import Observation
 
 /// Finds a set's instruction booklets for `InstructionsSection`. Holds where
 /// the lookup stands, so the section only draws it.
-@MainActor
 @Observable
 final class InstructionsLookup {
   enum Phase: Equatable {
@@ -43,7 +42,7 @@ final class InstructionsLookup {
       let booklets = try await provider.booklets(forSet: setNumber)
       guard lookup == generation else { return }
       phase = booklets.isEmpty
-        ? .failed("Brickset has no instructions for this set yet.")
+        ? .failed(String(localized: "Brickset has no instructions for this set yet."))
         : .loaded(booklets)
     } catch {
       guard lookup == generation else { return }
@@ -58,15 +57,15 @@ final class InstructionsLookup {
   nonisolated static func describe(_ error: any Error) -> String {
     switch ServiceFailure(error) {
     case .offline, .unreachable:
-      "Couldn't reach Brickset. Check your connection and try again."
+      String(localized: "Couldn't reach Brickset. Check your connection and try again.")
     case .needsKey:
-      "Add or check your Brickset key in Settings to find instructions."
+      String(localized: "Add or check your Brickset key in Settings to find instructions.")
     case .notFound:
-      "Brickset doesn't list this set number."
+      String(localized: "Brickset doesn't list this set number.")
     case .busy:
-      "Brickset's daily limit for your key is used up. Try again tomorrow."
+      String(localized: "Brickset's daily limit for your key is used up. Try again tomorrow.")
     case .cancelled, .other:
-      "The instructions couldn't be loaded this time. Try again."
+      String(localized: "The instructions couldn't be loaded this time. Try again.")
     }
   }
 }

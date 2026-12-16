@@ -5,7 +5,6 @@ import SwiftUI
 /// Deletes that wait a few seconds so they can be undone. Until then the
 /// items are only hidden, so Undo needs no store rollback, and a delete
 /// that's undone never reaches iCloud. One in the environment per window.
-@MainActor
 @Observable
 final class PendingDeletes {
   struct Pending: Identifiable {
@@ -85,7 +84,6 @@ extension ModelContext {
   /// Hides the models with Undo offered for a few seconds (`message` on the
   /// toast), then deletes and saves them. Without a `PendingDeletes` in the
   /// window, deletes them at once.
-  @MainActor
   func deleteWithUndo(
     _ models: [any PersistentModel],
     message: String,
@@ -128,7 +126,7 @@ struct UndoToast: View {
     .frame(maxWidth: 520)
     .accessibilityElement(children: .contain)
     .onAppear {
-      let announcement = "\(message). Undo is available."
+      let announcement = String(localized: "\(message). Undo is available.")
       AccessibilityNotification.Announcement(announcement).post()
     }
   }

@@ -3,7 +3,7 @@ import Foundation
 /// Identifies parts, sets and minifigures in a photo with Brickognize's free
 /// API (no key). Sends the photo to its general `/predict/` endpoint, which
 /// answers with candidates of every kind, best first.
-struct BrickognizeRecognizer: PartRecognizer {
+nonisolated struct BrickognizeRecognizer: PartRecognizer {
   var http: any HTTPClient
   var endpoint = URL(string: "https://api.brickognize.com/predict/")!
   /// Matches below this are noise and are dropped.
@@ -63,18 +63,18 @@ struct BrickognizeRecognizer: PartRecognizer {
     }
   }
 
-  private struct PredictResponse: Decodable {
+  private nonisolated struct PredictResponse: Decodable {
     var items: [Item]
   }
 
-  private struct Item: Decodable {
+  private nonisolated struct Item: Decodable {
     var id: String
     var name: String
     var imgURL: String?
     var type: String?
     var score: Double
 
-    enum CodingKeys: String, CodingKey {
+    nonisolated enum CodingKeys: String, CodingKey {
       case id, name, type, score
       case imgURL = "img_url"
     }

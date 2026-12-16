@@ -6,7 +6,7 @@ import Foundation
 ///
 /// Stored on `LegoSet` as its raw value, so a kind added in a later version
 /// syncs as plain text and reads as a project set on an older build.
-enum SetKind: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum SetKind: String, CaseIterable, Identifiable, Sendable {
   /// Being rebuilt, or rebuilt already. Keeps its progress.
   case project
   /// A new set built from its numbered bags. Tracks "Bag 3 of 8".
@@ -19,27 +19,27 @@ enum SetKind: String, CaseIterable, Identifiable, Sendable {
   /// The kind's name in the editor and the list filter.
   var title: String {
     switch self {
-    case .project: "Project Set"
-    case .newBuild: "New Build"
-    case .built: "Built Set"
+    case .project: String(localized: "Project Set")
+    case .newBuild: String(localized: "New Build")
+    case .built: String(localized: "Built Set")
     }
   }
 
   /// Where the set stands, shown in place of a progress bar for built sets.
   var statusTitle: String {
     switch self {
-    case .project: "Rebuilding"
-    case .newBuild: "Building"
-    case .built: "Still built"
+    case .project: String(localized: "Rebuilding")
+    case .newBuild: String(localized: "Building")
+    case .built: String(localized: "Still built")
     }
   }
 
   /// A line explaining the kind under the editor's picker.
   var explanation: String {
     switch self {
-    case .project: "A set you're rebuilding from loose pieces. It tracks progress in percent."
-    case .newBuild: "A new set you're building from its numbered bags. It tracks which bag you're on."
-    case .built: "A set that's still built, so it has no rebuild progress. Any progress it had is kept if you switch it back."
+    case .project: String(localized: "A set you're rebuilding from loose pieces. It tracks progress in percent.")
+    case .newBuild: String(localized: "A new set you're building from its numbered bags. It tracks which bag you're on.")
+    case .built: String(localized: "A set that's still built, so it has no rebuild progress. Any progress it had is kept if you switch it back.")
     }
   }
 
@@ -56,7 +56,7 @@ enum SetKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 /// Which kinds of set the list shows.
-enum SetKindFilter: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum SetKindFilter: String, CaseIterable, Identifiable, Sendable {
   case all
   case project
   case newBuild
@@ -66,10 +66,10 @@ enum SetKindFilter: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .all: "All Sets"
-    case .project: SetKind.project.title + "s"
-    case .newBuild: SetKind.newBuild.title + "s"
-    case .built: SetKind.built.title + "s"
+    case .all: String(localized: "All Sets")
+    case .project: String(localized: "Project Sets")
+    case .newBuild: String(localized: "New Builds")
+    case .built: String(localized: "Built Sets")
     }
   }
 

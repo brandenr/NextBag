@@ -7,28 +7,27 @@ enum SetDeletionWording {
   /// `name` is the set's name when there's one set.
   static func confirmationTitle(count: Int, name: String) -> String {
     if count == 1 {
-      return name.isEmpty ? "Delete this set?" : "Delete \u{201C}\(name)\u{201D}?"
+      return name.isEmpty ? String(localized: "Delete this set?") : String(localized: "Delete \u{201C}\(name)\u{201D}?")
     }
-    return "Delete \(count) sets?"
+    return String(localized: "Delete \(count) sets?")
   }
 
   static func buttonTitle(count: Int) -> String {
-    count == 1 ? "Delete Set" : "Delete \(count) Sets"
+    String(localized: "Delete \(count) Sets")
   }
 
   /// Says the delete reaches every device, and how many photos go too.
   static func confirmationMessage(setCount: Int, photoCount: Int) -> String {
-    let photoNote = switch photoCount {
-    case 0: ""
-    case 1: setCount == 1 ? " Its photo goes too." : " Their 1 photo goes too."
-    default: setCount == 1 ? " Its \(photoCount) photos go too." : " Their \(photoCount) photos go too."
-    }
-    let them = setCount == 1 ? "it" : "them"
-    return "This removes \(them) from all your devices.\(photoNote)"
+    let removes = String(localized: "This removes \(setCount) sets from all your devices.")
+    guard photoCount > 0 else { return removes }
+    let photos = setCount == 1
+      ? String(localized: "Its \(photoCount) photos go too.")
+      : String(localized: "Their \(photoCount) photos go too.")
+    return removes + " " + photos
   }
 
   /// The Undo toast: the set's name, or how many sets went.
   static func undoMessage(count: Int, name: String) -> String {
-    count == 1 && !name.isEmpty ? "\(name) deleted" : "\(count) sets deleted"
+    count == 1 && !name.isEmpty ? String(localized: "\(name) deleted") : String(localized: "\(count) sets deleted")
   }
 }

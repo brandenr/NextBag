@@ -7,7 +7,7 @@ import Testing
 import UniformTypeIdentifiers
 @testable import NextBag
 
-private struct Item: SetSortable, Equatable {
+private nonisolated struct Item: SetSortable, Equatable {
   var setNumber: String
   var name: String
   var theme: String
@@ -92,7 +92,6 @@ private final class Flag: @unchecked Sendable {
   var isSet = false
 }
 
-@MainActor
 struct SyncMonitorTests {
   private func freshDefaults() -> UserDefaults {
     let name = "SyncMonitorTests.\(UUID().uuidString)"
@@ -289,7 +288,6 @@ struct ImageDownscalerTests {
   }
 }
 
-@MainActor
 struct PhotoThumbnailCacheTests {
   private func photoID() throws -> (ModelContainer, PersistentIdentifier) {
     let schema = NextBagStore.schema

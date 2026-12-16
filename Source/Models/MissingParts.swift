@@ -3,9 +3,9 @@ import Foundation
 /// The pieces a set is missing, by part and color, with how many of each.
 /// Stored on `LegoSet` as plain text (`missingPartsRaw`) so it syncs through
 /// CloudKit with no new record type and old builds simply ignore it.
-struct MissingParts: Equatable, Sendable {
+nonisolated struct MissingParts: Equatable, Sendable {
   /// One part in one color. An empty color means the catalog gave none.
-  struct Key: Hashable, Sendable, Comparable {
+  nonisolated struct Key: Hashable, Sendable, Comparable {
     var partNumber: String
     var color: String
 

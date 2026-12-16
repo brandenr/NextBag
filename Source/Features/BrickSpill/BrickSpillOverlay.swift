@@ -24,7 +24,7 @@ struct SpillBricksAction {
   var isAvailable: Bool
   var spill: @MainActor (SpillSource) -> Void
 
-  @MainActor func callAsFunction(_ source: SpillSource) {
+  func callAsFunction(_ source: SpillSource) {
     if isAvailable { spill(source) }
   }
 }
@@ -48,7 +48,6 @@ struct SpillBricksButton: View {
 
 /// The bricks each set spills, looked up once per set. A set's own parts
 /// list is used when the catalog has one; otherwise its theme's colors.
-@MainActor
 final class SpillPaletteLibrary {
   /// How long a spill waits for a parts list before using the theme's
   /// colors. A slower lookup keeps going, so the next spill gets the set's

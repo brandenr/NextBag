@@ -4,7 +4,7 @@ import SwiftUI
 struct CollectionActions {
   var addSet: @MainActor () -> Void
 
-  @MainActor func performAddSet() {
+  func performAddSet() {
     addSet()
   }
 }

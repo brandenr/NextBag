@@ -32,10 +32,9 @@ extension CatalogPictureTarget {
 /// such as the piece count, and instruction links), several sets at a time,
 /// with progress and a way to stop. Lives for the whole app, so it keeps going
 /// when Settings closes.
-@MainActor
 @Observable
 final class CatalogPictureBackfill {
-  struct Summary: Equatable, Sendable {
+  nonisolated struct Summary: Equatable, Sendable {
     /// Sets that got something new.
     var added = 0
     /// The catalog had no such set, or nothing new for it.
@@ -45,7 +44,7 @@ final class CatalogPictureBackfill {
   }
 
   /// Why a run ended before its last set.
-  enum StopReason: Equatable, Sendable {
+  nonisolated enum StopReason: Equatable, Sendable {
     case cancelled
     /// There's no Rebrickable key, or Rebrickable turned it down.
     case needsKey
@@ -54,7 +53,7 @@ final class CatalogPictureBackfill {
     case offline
   }
 
-  enum Phase: Equatable {
+  nonisolated enum Phase: Equatable {
     case idle
     case running(done: Int, total: Int)
     case finished(Summary)
@@ -109,7 +108,7 @@ final class CatalogPictureBackfill {
   }
 
   /// One set's lookup and download, done away from the main actor.
-  private struct Fetched: Sendable {
+  private nonisolated struct Fetched: Sendable {
     let index: Int
     /// The set number the lookup was for.
     let requested: String
@@ -229,33 +228,29 @@ final class CatalogPictureBackfill {
     case .idle:
       return nil
     case .running(let done, let total):
-      return "Filling in sets: \(done) of \(total)"
+      return String(localized: "Filling in sets: \(done) of \(total)")
     case .finished(let summary):
-      if summary == Summary() { return "Every set with a number is already filled in." }
+      if summary == Summary() { return String(localized: "Every set with a number is already filled in.") }
       return describe(summary)
     case .stopped(let summary, let reason):
-      let soFar = summary.added > 0 ? " " + sets(summary.added) + " filled in so far." : ""
+      let soFar = summary.added > 0 ? " " + String(localized: "\(summary.added) sets filled in so far.") : ""
       switch reason {
-      case .cancelled: return "Stopped." + soFar
-      case .needsKey: return "Add your \(service) key to fill in sets." + soFar
-      case .busy: return "\(service) is busy. Try again in a minute." + soFar
-      case .offline: return "Couldn't reach \(service). Check your connection and try again." + soFar
+      case .cancelled: return String(localized: "Stopped.") + soFar
+      case .needsKey: return String(localized: "Add your \(service) key to fill in sets.") + soFar
+      case .busy: return String(localized: "\(service) is busy. Try again in a minute.") + soFar
+      case .offline: return String(localized: "Couldn't reach \(service). Check your connection and try again.") + soFar
       }
     }
   }
 
   private nonisolated static func describe(_ summary: Summary) -> String {
-    var parts = ["\(sets(summary.added)) filled in."]
+    var parts = [String(localized: "\(summary.added) sets filled in.")]
     if summary.notFound > 0 {
-      parts.append(summary.notFound == 1 ? "1 set wasn't in the catalog." : "\(summary.notFound) sets weren't in the catalog.")
+      parts.append(String(localized: "\(summary.notFound) sets weren't in the catalog."))
     }
     if summary.failed > 0 {
-      parts.append(summary.failed == 1 ? "1 set couldn't be filled in." : "\(summary.failed) sets couldn't be filled in.")
+      parts.append(String(localized: "\(summary.failed) sets couldn't be filled in."))
     }
     return parts.joined(separator: " ")
-  }
-
-  private nonisolated static func sets(_ count: Int) -> String {
-    count == 1 ? "1 set" : "\(count) sets"
   }
 }

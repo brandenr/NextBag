@@ -9,7 +9,6 @@ import CoreMotion
 /// recommends a single `CMMotionManager`; each window registers what it
 /// needs under its own ID. Sensors run only while someone needs them.
 /// Macs have no motion sensor, so `isAvailable` is false there.
-@MainActor
 @Observable
 final class BrickMotionMonitor {
   /// What one window needs from the sensors.

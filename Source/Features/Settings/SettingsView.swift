@@ -20,12 +20,12 @@ struct SettingsView: View {
           NavigationLink {
             RebrickableKeyForm()
           } label: {
-            LabeledContent("Rebrickable Key", value: settings?.hasRebrickableKey == true ? "Saved" : "Not Set")
+            LabeledContent("Rebrickable Key", value: settings?.hasRebrickableKey == true ? String(localized: "Saved") : String(localized: "Not Set"))
           }
           NavigationLink {
             BricksetKeyForm()
           } label: {
-            LabeledContent("Brickset Key", value: settings?.hasBricksetKey == true ? "Saved" : "Not Set")
+            LabeledContent("Brickset Key", value: settings?.hasBricksetKey == true ? String(localized: "Saved") : String(localized: "Not Set"))
           }
         } header: {
           Text("Catalog")
@@ -76,15 +76,15 @@ struct SettingsView: View {
 
   private static func title(for state: SyncActivity.State) -> String {
     switch state {
-    case .off: "Off"
-    case .waiting: "Waiting"
-    case .syncing: "Syncing…"
-    case .upToDate: "Up to date"
-    case .failed: "Will try again"
+    case .off: String(localized: "Off")
+    case .waiting: String(localized: "Waiting")
+    case .syncing: String(localized: "Syncing…")
+    case .upToDate: String(localized: "Up to date")
+    case .failed: String(localized: "Will try again")
     }
   }
 
-  private static func explanation(for state: SyncActivity.State) -> String {
+  private static func explanation(for state: SyncActivity.State) -> LocalizedStringResource {
     switch state {
     case .off:
       "Your sets are saved on this device only. Sync needs the app's iCloud setup and an Apple Account signed in to iCloud."
@@ -95,9 +95,9 @@ struct SettingsView: View {
     }
   }
 
-  private var spillToggleTitle: String { "Spill Bricks" }
+  private var spillToggleTitle: LocalizedStringKey { "Spill Bricks" }
 
-  private var spillFooter: String {
+  private var spillFooter: LocalizedStringResource {
     #if os(macOS)
     "Right-click a set and choose Spill Bricks to tip its bricks onto the window, in the set's own colors when a Rebrickable key is saved. Drag them around and fling them. Off while Reduce Motion is on."
     #else
@@ -111,7 +111,7 @@ struct SettingsView: View {
 struct RebrickableKeyForm: View {
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
   @State private var key = ""
-  @State private var status: String?
+  @State private var status: LocalizedStringResource?
 
   private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -171,7 +171,7 @@ struct RebrickableKeyForm: View {
 struct BricksetKeyForm: View {
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
   @State private var key = ""
-  @State private var status: String?
+  @State private var status: LocalizedStringResource?
 
   private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 

@@ -186,13 +186,13 @@ actor RebrickableCatalog: SetCatalog {
 
 // Rebrickable's JSON, decoded with snake_case keys converted.
 
-struct RBPage<Item: Decodable & Sendable>: Decodable, Sendable {
+nonisolated struct RBPage<Item: Decodable & Sendable>: Decodable, Sendable {
   var results: [Item]
   /// The next page's address, when there is one.
   var next: String?
 }
 
-struct RBSet: Decodable, Sendable {
+nonisolated struct RBSet: Decodable, Sendable {
   var setNum: String
   var name: String
   var year: Int?
@@ -201,31 +201,31 @@ struct RBSet: Decodable, Sendable {
   var setImgUrl: String?
 }
 
-struct RBTheme: Decodable, Sendable {
+nonisolated struct RBTheme: Decodable, Sendable {
   var id: Int
   var parentId: Int?
   var name: String
 }
 
-struct RBPart: Decodable, Sendable {
+nonisolated struct RBPart: Decodable, Sendable {
   var partNum: String
   var name: String
   var partImgUrl: String?
   var printOf: String?
 }
 
-struct RBPartColor: Decodable, Sendable {
+nonisolated struct RBPartColor: Decodable, Sendable {
   var colorId: Int
   var numSets: Int
 }
 
-struct RBColor: Decodable, Sendable {
+nonisolated struct RBColor: Decodable, Sendable {
   var name: String
   var rgb: String?
   var isTrans: Bool?
 }
 
-struct RBSetPart: Decodable, Sendable {
+nonisolated struct RBSetPart: Decodable, Sendable {
   var part: RBPart
   var color: RBColor?
   var quantity: Int

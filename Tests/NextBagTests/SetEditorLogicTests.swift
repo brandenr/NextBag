@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import NextBag
 
-@MainActor
 struct SavedSetStateTests {
   @Test func restorePutsBackEverythingASaveCanChange() throws {
     let schema = NextBagStore.schema
@@ -46,7 +45,7 @@ struct SavedSetStateTests {
   }
 }
 
-private struct OneSetCatalog: SetCatalog {
+private nonisolated struct OneSetCatalog: SetCatalog {
   var error: ServiceError?
 
   func set(number: String) async throws -> CatalogSet {
@@ -58,7 +57,6 @@ private struct OneSetCatalog: SetCatalog {
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
 }
 
-@MainActor
 struct CatalogDetailsFillTests {
   @Test func foundDetailsComeBackAndFillingIsSaidOnlyWhenUsed() async throws {
     let fill = CatalogDetailsFill()

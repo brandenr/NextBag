@@ -9,7 +9,7 @@ import VisionKit
 /// Finds a set number in text read off a box. Box fronts print the number
 /// large, usually four to six digits, next to age and piece-count text, so
 /// this skips numbers that sit beside "+" (ages), "pcs" or a year range.
-enum BoxNumberReader {
+nonisolated enum BoxNumberReader {
   /// The most likely set number in one line of text, or nil.
   static func setNumber(in text: String) -> String? {
     let cleaned = text.replacingOccurrences(of: "\u{00A0}", with: " ")
@@ -48,7 +48,7 @@ enum BoxNumberReader {
 struct BoxNumberScanner {
   var onFinish: (String?) -> Void
 
-  @MainActor static var isAvailable: Bool {
+  static var isAvailable: Bool {
     #if os(iOS)
     DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     #else
@@ -113,7 +113,6 @@ private struct BoxScannerRepresentable: UIViewControllerRepresentable {
     scanner.stopScanning()
   }
 
-  @MainActor
   final class Coordinator: NSObject, DataScannerViewControllerDelegate {
     var onFound: (String?) -> Void
     var started = false

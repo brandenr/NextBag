@@ -6,8 +6,8 @@
 ///
 /// Runs are kept per item, so a page that switches items (the iPad and Mac
 /// detail pane) never saves or restores one item with another's state.
-struct CoalescedEdits<Key: Hashable, Start> {
-  private struct Run {
+nonisolated struct CoalescedEdits<Key: Hashable, Start> {
+  private nonisolated struct Run {
     var start: Start
     var latest: Int
   }

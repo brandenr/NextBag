@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Shrinks a photo to a JPEG no larger than a given edge, on every platform,
 /// so uploads to a recognizer stay small and stored photos don't fill iCloud.
-enum ImageDownscaler {
+nonisolated enum ImageDownscaler {
   /// Large enough for part recognition, small enough to upload quickly.
   static let recognitionEdge = 1024
   /// Plenty for viewing a set photo full screen.

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NextBag
 
-private struct PieceCatalog: SetCatalog {
+private nonisolated struct PieceCatalog: SetCatalog {
   var setsByPart: [String: [CatalogSet]] = [:]
   var notConfigured = false
   /// Parts whose lookup fails as if Rebrickable stayed rate-limited.
@@ -143,7 +143,7 @@ struct PieceFinderTests {
 
 // MARK: - The screen's model
 
-private struct NothingRecognizer: PartRecognizer {
+private nonisolated struct NothingRecognizer: PartRecognizer {
   func recognize(imageData: Data) async throws -> [RecognizedItem] { [] }
 }
 
@@ -151,7 +151,6 @@ private func services(_ catalog: some SetCatalog) -> AppServices {
   AppServices(catalog: catalog, instructions: UnconfiguredService(), partRecognizer: NothingRecognizer())
 }
 
-@MainActor
 struct PieceFinderModelTests {
   @Test func aTypedNumberFindsOwnedSets() async {
     let model = PieceFinderModel()

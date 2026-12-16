@@ -17,7 +17,7 @@ struct SetPhotoImage: View {
     StoredImage(id: photo.persistentModelID, contentMode: contentMode, thumbnailEdge: thumbnailEdge) {
       photo.imageData
     }
-    .accessibilityLabel(photo.caption.isEmpty ? "Set photo" : photo.caption)
+    .accessibilityLabel(photo.caption.isEmpty ? String(localized: "Set photo") : photo.caption)
   }
 }
 
@@ -103,7 +103,7 @@ struct StoredImage: View {
 
 /// A decoded image handed from the decoding task to the main actor.
 /// `CGImage` is immutable and `Sendable`, so this is too.
-struct DecodedImage: Sendable {
+nonisolated struct DecodedImage: Sendable {
   let cgImage: CGImage
 
   init(_ cgImage: CGImage) {
@@ -118,16 +118,15 @@ struct DecodedImage: Sendable {
 /// each bitmap takes and lets the system drop the oldest under memory
 /// pressure, rather than throwing every thumbnail away when it fills up and
 /// decoding the whole screen again.
-@MainActor
 final class PhotoThumbnailCache {
-  struct Key: Hashable, Sendable {
+  nonisolated struct Key: Hashable, Sendable {
     var photo: PersistentIdentifier
     var edge: Int
   }
 
   static let shared = PhotoThumbnailCache()
 
-  private final class Box: NSObject {
+  private final nonisolated class Box: NSObject {
     let key: Key
     init(_ key: Key) { self.key = key }
     override var hash: Int { key.hashValue }

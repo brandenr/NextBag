@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a set can still get from the catalogs.
-struct CatalogNeeds: OptionSet, Hashable, Sendable {
+nonisolated struct CatalogNeeds: OptionSet, Hashable, Sendable {
   let rawValue: Int
   /// A picture of the set.
   static let picture = CatalogNeeds(rawValue: 1 << 0)
@@ -15,7 +15,7 @@ struct CatalogNeeds: OptionSet, Hashable, Sendable {
 
 /// What one lookup found for a set. Each part is nil when it wasn't asked
 /// for or the source had nothing for it.
-struct CatalogFill: Sendable {
+nonisolated struct CatalogFill: Sendable {
   var details: CatalogSet?
   var picture: Data?
   var booklets: [InstructionBooklet]?
@@ -25,7 +25,7 @@ struct CatalogFill: Sendable {
 
 /// Where a set's picture, details and instructions come from, so the
 /// backfill can use another source (or a fake in tests) without changing.
-protocol SetPictureSource: Sendable {
+nonisolated protocol SetPictureSource: Sendable {
   /// A JPEG of the set, ready to store. Throws `ServiceError.notFound` when
   /// the source has no such set or no picture of it.
   func picture(forSetNumber setNumber: String) async throws -> Data
@@ -34,7 +34,7 @@ protocol SetPictureSource: Sendable {
   func fill(forSetNumber setNumber: String, needs: CatalogNeeds) async throws -> CatalogFill
 }
 
-extension SetPictureSource {
+nonisolated extension SetPictureSource {
   /// A picture-only source fills only pictures.
   func fill(forSetNumber setNumber: String, needs: CatalogNeeds) async throws -> CatalogFill {
     guard needs.contains(.picture) else { throw ServiceError.notFound }
@@ -45,7 +45,7 @@ extension SetPictureSource {
 /// Gets a set's picture and details from the catalog (looks the set up,
 /// downloads its image and shrinks it to a JPEG small enough to sync through
 /// iCloud), and its instruction links when an instructions source is set.
-struct CatalogPictureFetcher: SetPictureSource {
+nonisolated struct CatalogPictureFetcher: SetPictureSource {
   /// Sharp on a wide card or the set's page, and roughly 100 KB as a JPEG.
   static let pictureEdge = 1024
 
@@ -57,7 +57,7 @@ struct CatalogPictureFetcher: SetPictureSource {
   var maxEdge = CatalogPictureFetcher.pictureEdge
 
   /// Brickset's error, marked so a stopped fill can say which service stopped it.
-  struct InstructionsServiceError: Error {
+  nonisolated struct InstructionsServiceError: Error {
     let underlying: any Error
   }
 

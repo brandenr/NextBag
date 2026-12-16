@@ -58,7 +58,7 @@ struct BrickStackView: View {
     }
     .sensoryFeedback(.impact(weight: .medium), trigger: landings)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(count == 1 ? "1 set" : "\(count) sets")
+    .accessibilityLabel("\(count) sets")
   }
 
   /// `level` counts up from the bottom of what's visible. Colors and the

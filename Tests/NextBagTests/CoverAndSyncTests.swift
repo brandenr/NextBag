@@ -35,7 +35,6 @@ struct CoverPhotoRulesTests {
   }
 }
 
-@MainActor
 struct ChooseCoverTests {
   @Test func choosingACoverMovesTheMark() throws {
     let schema = NextBagStore.schema
@@ -111,7 +110,6 @@ struct SyncActivityTests {
   }
 }
 
-@MainActor
 struct PendingDeletesTests {
   private func makeIDs() throws -> (ModelContainer, PersistentIdentifier, PersistentIdentifier) {
     let schema = NextBagStore.schema
@@ -226,7 +224,6 @@ struct SyncActivityLaunchTests {
   }
 }
 
-@MainActor
 struct ToggleCoverTests {
   @Test func togglingPicksThenDropsTheCoverAndSaves() throws {
     let schema = NextBagStore.schema

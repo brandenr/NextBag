@@ -3,7 +3,7 @@ import Foundation
 /// Every `@AppStorage` and `UserDefaults` key the app uses, in one place.
 /// The strings are what's already saved on people's devices: never change
 /// one, or their setting is lost. Add a new key instead.
-enum SettingsKey {
+nonisolated enum SettingsKey {
   /// The list's sort order (`SetSortOrder`).
   static let setSortOrder = "setSortOrder"
   /// The list's kind filter (`SetKindFilter`).

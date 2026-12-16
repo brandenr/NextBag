@@ -4,8 +4,8 @@ import Observation
 
 /// What iCloud sync is doing, worked out from the sync events the store
 /// posts. Pure, so it's tested without a store.
-struct SyncActivity: Equatable, Sendable {
-  enum State: Equatable, Sendable {
+nonisolated struct SyncActivity: Equatable, Sendable {
+  nonisolated enum State: Equatable, Sendable {
     /// The store opened without iCloud (no iCloud entitlement, or the
     /// synced store failed to open), so nothing leaves this device.
     case off
@@ -19,7 +19,7 @@ struct SyncActivity: Equatable, Sendable {
   }
 
   /// The kinds of sync work the store reports.
-  enum Operation: Hashable, Sendable {
+  nonisolated enum Operation: Hashable, Sendable {
     case setup
     case download
     case upload
@@ -67,7 +67,7 @@ struct SyncActivity: Equatable, Sendable {
   /// What the screens show about sync. Sync events come in bursts, often
   /// changing only which operations are running, so views watch this
   /// instead of every event.
-  struct Status: Equatable, Sendable {
+  nonisolated struct Status: Equatable, Sendable {
     var state: State
     var isFirstSyncRunning: Bool
     var summary: String?
@@ -85,16 +85,15 @@ struct SyncActivity: Equatable, Sendable {
   /// there's nothing worth saying.
   var summary: String? {
     switch state {
-    case .off: "Not syncing with iCloud"
-    case .syncing: "Syncing with iCloud…"
-    case .failed: "iCloud sync didn't finish. It will try again."
+    case .off: String(localized: "Not syncing with iCloud")
+    case .syncing: String(localized: "Syncing with iCloud…")
+    case .failed: String(localized: "iCloud sync didn't finish. It will try again.")
     case .waiting, .upToDate: nil
     }
   }
 }
 
 /// Watches the store's iCloud sync events. One per app, in the environment.
-@MainActor
 @Observable
 final class SyncMonitor {
   /// Every event lands here; views watch `status`, which changes only when

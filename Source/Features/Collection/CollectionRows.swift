@@ -15,7 +15,7 @@ struct CollectionHeader: View {
       BrickStackView(count: setCount, maximumVisible: 4, dropDistance: 90, brickWidth: 64)
       VStack(alignment: .leading, spacing: 4) {
         filterButton(.all, hint: "Shows all sets") {
-          Text(setCount == 1 ? "1 set" : "\(setCount) sets")
+          Text("\(setCount) sets")
             .font(.brick(.title2))
             .foregroundStyle(BrickPalette.ink)
         }
@@ -52,7 +52,7 @@ struct CollectionHeader: View {
 
   /// Plain style, so each count takes only its own taps: buttons sharing
   /// a list row with the default style all fire together.
-  private func filterButton<Label: View>(_ filter: SetKindFilter, hint: String, @ViewBuilder label: () -> Label) -> some View {
+  private func filterButton<Label: View>(_ filter: SetKindFilter, hint: LocalizedStringKey, @ViewBuilder label: () -> Label) -> some View {
     Button { onFilter(filter) } label: { label() }
       .buttonStyle(.plain)
       .accessibilityHint(hint)

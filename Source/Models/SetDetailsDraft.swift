@@ -1,7 +1,7 @@
 import Foundation
 
 /// The details a person can edit on a set, so add and edit share one form.
-protocol SetDetailsEditable: AnyObject {
+nonisolated protocol SetDetailsEditable: AnyObject {
   var setNumber: String { get set }
   var name: String { get set }
   var theme: String { get set }
@@ -17,7 +17,7 @@ protocol SetDetailsEditable: AnyObject {
   func clearSavedInstructions()
 }
 
-extension SetDetailsEditable {
+nonisolated extension SetDetailsEditable {
   var storageSpot: String {
     get { "" }
     set {}
@@ -34,7 +34,7 @@ extension LegoSet: SetDetailsEditable {}
 
 /// An edit to a set's details that isn't saved yet. Cancelling the form
 /// throws it away; saving cleans it up and writes it to the set.
-struct SetDetailsDraft: Equatable, Sendable {
+nonisolated struct SetDetailsDraft: Equatable, Sendable {
   var name = ""
   var setNumber = ""
   var theme = ""
@@ -186,6 +186,6 @@ struct SetDetailsDraft: Equatable, Sendable {
   }
 }
 
-private extension Character {
+private nonisolated extension Character {
   var isASCIINumber: Bool { isASCII && isNumber }
 }

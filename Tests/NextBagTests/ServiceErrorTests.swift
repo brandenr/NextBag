@@ -5,7 +5,7 @@ import Testing
 /// Answers every request with the HTTP status named by the URL's last path
 /// component ("https://stub.invalid/status/429"), so `URLSession`'s own
 /// mapping can be tested without going online.
-private final class StatusStubProtocol: URLProtocol {
+private final nonisolated class StatusStubProtocol: URLProtocol {
   override class func canInit(with request: URLRequest) -> Bool { true }
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 

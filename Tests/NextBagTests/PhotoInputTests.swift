@@ -2,10 +2,8 @@ import Foundation
 import Testing
 @testable import NextBag
 
-@MainActor
 struct PhotoInputTests {
   /// Records what a screen would be handed.
-  @MainActor
   private final class Recorder {
     var starts = 0
     var photos: [Data] = []

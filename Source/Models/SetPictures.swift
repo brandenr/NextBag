@@ -5,7 +5,7 @@ import SwiftData
 /// What a set's photo shows. Read from the caption, so telling the kinds
 /// apart needs no new stored property (and no CloudKit schema change). A
 /// photo picked as the cover keeps its role: the cover mark is a prefix.
-enum SetPhotoRole: Sendable, Equatable {
+nonisolated enum SetPhotoRole: Sendable, Equatable {
   /// A photo the user took or picked.
   case own
   /// The catalog's picture of the set, fetched to fill a gap.
@@ -16,7 +16,7 @@ enum SetPhotoRole: Sendable, Equatable {
 
 /// Which photo stands for a set on its card, and whether the set still
 /// needs the catalog's picture. Pure, so it's tested without a store.
-enum SetPictureRules {
+nonisolated enum SetPictureRules {
   /// Captions the app writes on photos it adds itself.
   static let catalogCaption = "Catalog picture"
   static let piecesCaption = "Pieces photo"
@@ -25,7 +25,7 @@ enum SetPictureRules {
   static let coverCaption = "Cover photo"
   private static let coverSeparator = " · "
 
-  nonisolated static func role(ofCaption caption: String) -> SetPhotoRole {
+  static func role(ofCaption caption: String) -> SetPhotoRole {
     switch withoutCoverMark(caption) {
     case catalogCaption: .catalog
     case piecesCaption: .pieces
@@ -34,19 +34,19 @@ enum SetPictureRules {
   }
 
   /// True for a photo the user picked as the set's cover.
-  nonisolated static func isCover(caption: String) -> Bool {
+  static func isCover(caption: String) -> Bool {
     caption == coverCaption || caption.hasPrefix(coverCaption + coverSeparator)
   }
 
   /// The caption with the cover mark added or taken off, keeping the rest:
   /// "Catalog picture" becomes "Cover photo · Catalog picture" and back.
-  nonisolated static func caption(_ caption: String, markedAsCover: Bool) -> String {
+  static func caption(_ caption: String, markedAsCover: Bool) -> String {
     let base = withoutCoverMark(caption)
     guard markedAsCover else { return base }
     return base.isEmpty ? coverCaption : coverCaption + coverSeparator + base
   }
 
-  private nonisolated static func withoutCoverMark(_ caption: String) -> String {
+  private static func withoutCoverMark(_ caption: String) -> String {
     if caption == coverCaption { return "" }
     let prefix = coverCaption + coverSeparator
     return caption.hasPrefix(prefix) ? String(caption.dropFirst(prefix.count)) : caption
@@ -55,31 +55,31 @@ enum SetPictureRules {
   /// The photo to show for a set, given its photos' roles newest first:
   /// the newest of the user's own, else the catalog picture, else the
   /// pieces photo. Nil when there are no photos.
-  nonisolated static func coverIndex(roles: [SetPhotoRole]) -> Int? {
+  static func coverIndex(roles: [SetPhotoRole]) -> Int? {
     // `min(by:)` keeps the first of equal ranks, which is the newest.
     roles.indices.min { rank(roles[$0]) < rank(roles[$1]) }
   }
 
   /// The photo the user picked as the cover, else the one `coverIndex(roles:)`
   /// picks. `captions` are the photos' captions, newest first.
-  nonisolated static func coverIndex(captions: [String]) -> Int? {
+  static func coverIndex(captions: [String]) -> Int? {
     captions.firstIndex(where: isCover(caption:)) ?? coverIndex(roles: captions.map(role(ofCaption:)))
   }
 
   /// True when a catalog lookup could find the set and it has neither a
   /// photo of the user's own nor a catalog picture. A pieces photo alone
   /// doesn't count: loose bricks don't show what the set looks like.
-  nonisolated static func needsCatalogPicture(setNumber: String, roles: [SetPhotoRole]) -> Bool {
+  static func needsCatalogPicture(setNumber: String, roles: [SetPhotoRole]) -> Bool {
     hasCatalogNumber(setNumber) && !roles.contains(.own) && !roles.contains(.catalog)
   }
 
   /// Set numbers have digits; a name typed in the number field ("Mixels")
   /// would only cost a lookup that can't succeed.
-  nonisolated static func hasCatalogNumber(_ setNumber: String) -> Bool {
+  static func hasCatalogNumber(_ setNumber: String) -> Bool {
     setNumber.contains(where: \.isNumber)
   }
 
-  private nonisolated static func rank(_ role: SetPhotoRole) -> Int {
+  private static func rank(_ role: SetPhotoRole) -> Int {
     switch role {
     case .own: 0
     case .catalog: 1

@@ -4,7 +4,7 @@ import UIKit
 #endif
 
 /// What a posture-aware screen needs to lay itself out.
-struct DuoLayoutContext: Equatable, Sendable {
+nonisolated struct DuoLayoutContext: Equatable, Sendable {
   var posture: DuoPosture
   var size: CGSize
 
@@ -14,7 +14,7 @@ struct DuoLayoutContext: Equatable, Sendable {
 
 /// Frames for a primary pane (the collection) and an optional secondary
 /// pane (the selected set), in the reader's space.
-struct DuoPanes: Equatable, Sendable {
+nonisolated struct DuoPanes: Equatable, Sendable {
   var primary: CGRect
   /// `nil` when there's only room for one pane.
   var secondary: CGRect?
@@ -25,12 +25,12 @@ struct DuoPanes: Equatable, Sendable {
   /// on one side is ignored.
   static let minimumPaneLength: CGFloat = 160
 
-  nonisolated init(primary: CGRect, secondary: CGRect?) {
+  init(primary: CGRect, secondary: CGRect?) {
     self.primary = primary
     self.secondary = secondary
   }
 
-  nonisolated init(posture: DuoPosture, size: CGSize) {
+  init(posture: DuoPosture, size: CGSize) {
     let whole = CGRect(origin: .zero, size: size)
     switch posture {
     case .book(let hinge)
@@ -172,7 +172,6 @@ private struct HingeStatusReader: UIViewRepresentable {
     context.coordinator.onChange = onChange
   }
 
-  @MainActor
   final class Coordinator {
     var onChange: @MainActor (HingeStatus) -> Void
     private var last: HingeStatus?

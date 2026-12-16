@@ -21,7 +21,6 @@ enum SeedImporter {
 
   /// Merges seeded sets that exist more than once, keeping the copy with the most
   /// work in it and moving the other copies' photos and notes onto it.
-  @MainActor
   static func mergeSeededDuplicates(_ context: ModelContext) {
     do {
       let seeded = try context.fetch(FetchDescriptor<LegoSet>(predicate: #Predicate { $0.seedKey != nil }))

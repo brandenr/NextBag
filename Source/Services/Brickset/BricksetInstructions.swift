@@ -4,7 +4,7 @@ import Foundation
 /// needs the user's own free API key from a Brickset account. Uses
 /// `getInstructions2`, which takes a set number ("75316-1") rather than
 /// Brickset's own set ID, so one request finds the booklets.
-struct BricksetInstructions: InstructionsProvider {
+nonisolated struct BricksetInstructions: InstructionsProvider {
   var apiKey: String
   var http: any HTTPClient
   var endpoint = URL(string: "https://brickset.com/api/v3.asmx/getInstructions2")!
@@ -99,18 +99,18 @@ struct BricksetInstructions: InstructionsProvider {
 
 // Brickset's JSON. Its instruction fields are "URL" and "description".
 
-struct BSInstructionsResponse: Decodable, Sendable {
+nonisolated struct BSInstructionsResponse: Decodable, Sendable {
   var status: String
   var message: String?
   var matches: Int?
   var instructions: [BSInstruction]?
 }
 
-struct BSInstruction: Decodable, Sendable {
+nonisolated struct BSInstruction: Decodable, Sendable {
   var url: String?
   var description: String?
 
-  enum CodingKeys: String, CodingKey {
+  nonisolated enum CodingKeys: String, CodingKey {
     case url = "URL"
     case description
   }

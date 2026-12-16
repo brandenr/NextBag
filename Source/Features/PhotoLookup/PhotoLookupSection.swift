@@ -98,9 +98,9 @@ private struct CandidateRow: View {
   }
 
   private var why: String {
-    if candidate.matchedWholeSet { return "Looks like the whole set" }
-    if let guess = candidate.matchedPieces.first { return "Has \(guess)" }
-    return "Has this piece"
+    if candidate.matchedWholeSet { return String(localized: "Looks like the whole set") }
+    if let guess = candidate.matchedPieces.first { return String(localized: "Has \(guess)") }
+    return String(localized: "Has this piece")
   }
 
   var body: some View {

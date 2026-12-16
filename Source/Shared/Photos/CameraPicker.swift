@@ -29,7 +29,6 @@ struct CameraPicker: UIViewControllerRepresentable {
 
   func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
-  @MainActor
   final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     var parent: CameraPicker
 

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NextBag
 
-private final class EditableSet: SetDetailsEditable {
+private final nonisolated class EditableSet: SetDetailsEditable {
   var setNumber: String
   var name: String
   var theme: String
@@ -19,7 +19,7 @@ private final class EditableSet: SetDetailsEditable {
 }
 
 /// Counts writes to `kind`, to check what restoring touches.
-private final class CountingSet: SetDetailsEditable {
+private final nonisolated class CountingSet: SetDetailsEditable {
   var setNumber = ""
   var name = "Green Hill"
   var theme = ""

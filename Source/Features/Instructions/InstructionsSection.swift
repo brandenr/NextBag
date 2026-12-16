@@ -111,7 +111,7 @@ struct InstructionsSection: View {
     NavigationLink("Add Brickset Key") { BricksetKeyForm() }
   }
 
-  private func findButton(title: String) -> some View {
+  private func findButton(title: LocalizedStringKey) -> some View {
     Button(title, systemImage: "book.pages") {
       let provider = currentServices.instructions
       let number = trimmedNumber

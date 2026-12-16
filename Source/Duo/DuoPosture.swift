@@ -6,7 +6,7 @@ import SwiftUI
 /// Worked out from three things (see `resolve`): the hinge status, which
 /// fold is active (the hinge region the system reserves, as a vertical or
 /// horizontal strip), and the window's shape.
-enum DuoPosture: Equatable, Sendable {
+nonisolated enum DuoPosture: Equatable, Sendable {
   /// No hinge: lay out by size class and width as usual.
   case standard
   /// Closed, on the cover display, held upright.
@@ -33,12 +33,12 @@ enum DuoPosture: Equatable, Sendable {
   /// A short name for accessibility and diagnostics.
   var name: String {
     switch self {
-    case .standard: "Standard"
-    case .cover: "Closed"
-    case .tented: "Tented"
-    case .book: "Book"
-    case .tabletop: "Tabletop"
-    case .flat: "Open flat"
+    case .standard: String(localized: "Standard")
+    case .cover: String(localized: "Closed")
+    case .tented: String(localized: "Tented")
+    case .book: String(localized: "Book")
+    case .tabletop: String(localized: "Tabletop")
+    case .flat: String(localized: "Open flat")
     }
   }
 
@@ -47,7 +47,7 @@ enum DuoPosture: Equatable, Sendable {
   ///   - activeFolds: Frames of the active fold regions, in the same space
   ///     as `windowSize`.
   ///   - windowSize: The size of the area being laid out.
-  nonisolated static func resolve(hinge: HingeStatus, activeFolds: [CGRect], windowSize: CGSize) -> DuoPosture {
+  static func resolve(hinge: HingeStatus, activeFolds: [CGRect], windowSize: CGSize) -> DuoPosture {
     let horizontalFold = activeFolds.first { $0.width > $0.height }
     let verticalFold = activeFolds.first { $0.height > $0.width }
     switch hinge {
@@ -68,7 +68,7 @@ enum DuoPosture: Equatable, Sendable {
 
 /// The hinge's fold state, mirrored from UIKit's `UIHinge.Status`
 /// (iOS 27.1) so layouts and tests don't need availability checks.
-enum HingeStatus: Equatable, Sendable {
+nonisolated enum HingeStatus: Equatable, Sendable {
   /// No hinge, an older system, or a Mac.
   case unavailable
   case closed

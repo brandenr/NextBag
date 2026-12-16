@@ -58,7 +58,7 @@ struct SetListView: View {
     }
     #endif
     .searchable(text: $searchText, prompt: "Name, number, theme or bin")
-    .navigationTitle(kindFilter == .all ? "My Sets" : kindFilter.title)
+    .navigationTitle(kindFilter == .all ? String(localized: "My Sets") : kindFilter.title)
     .toolbar {
       CollectionToolbar(collection: collection, sortOrder: $sortOrder, kindFilter: $kindFilter, actions: actions)
     }

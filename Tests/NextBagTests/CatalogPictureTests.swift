@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 // MARK: - Fakes
 
 /// A catalog that knows a few sets and their picture addresses.
-private struct PictureCatalog: SetCatalog {
+private nonisolated struct PictureCatalog: SetCatalog {
   var imageURLs: [String: URL?] = [:]
   var notConfigured = false
 
@@ -24,7 +24,7 @@ private struct PictureCatalog: SetCatalog {
 }
 
 /// Answers every download with the same bytes and status, and records requests.
-private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
+private final nonisolated class ImageHTTPClient: HTTPClient, @unchecked Sendable {
   let status: Int
   let body: Data
   private let lock = NSLock()
@@ -47,12 +47,12 @@ private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
 /// A picture source with canned answers per set number, and an optional
 /// hook that runs during each lookup.
 /// Instructions that always fail with one error.
-private struct FailingInstructions: InstructionsProvider {
+private nonisolated struct FailingInstructions: InstructionsProvider {
   let error: ServiceError
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] { throw error }
 }
 
-private struct FakePictureSource: SetPictureSource {
+private nonisolated struct FakePictureSource: SetPictureSource {
   var answers: [String: Result<Data, ServiceError>] = [:]
   var during: (@Sendable (String) async -> Void)?
 
@@ -177,7 +177,6 @@ struct CatalogPictureFetcherTests {
 
 // MARK: - Filling in every missing picture
 
-@MainActor
 struct CatalogPictureBackfillTests {
   @Test func fillsOnlySetsThatNeedAPictureAndCountsTheRest() async {
     let targets = [
@@ -396,7 +395,6 @@ struct CatalogPictureBackfillTests {
 
 // MARK: - Sets in the store
 
-@MainActor
 struct LegoSetPictureTests {
   private func makeContainer() throws -> ModelContainer {
     let schema = Schema([LegoSet.self, SetPhoto.self])

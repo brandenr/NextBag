@@ -1,7 +1,7 @@
 import Foundation
 
 /// A set a photo may have come from, with why it was picked.
-struct SetCandidate: Identifiable, Hashable, Sendable {
+nonisolated struct SetCandidate: Identifiable, Hashable, Sendable {
   var set: CatalogSet
   /// The recognizer's guesses for the piece that this set contains, best first.
   var matchedPieces: [String]
@@ -23,7 +23,7 @@ struct SetCandidate: Identifiable, Hashable, Sendable {
 /// common ones, since a printed tile narrows things down far more than a 2x4
 /// brick.
 /// Works over the service protocols, so it is tested with fakes.
-struct SetFinder: Sendable {
+nonisolated struct SetFinder: Sendable {
   var catalog: any SetCatalog
   /// How many guesses for the piece to look up. Each costs catalog requests.
   var maximumPieces = 3
@@ -32,7 +32,7 @@ struct SetFinder: Sendable {
   var maximumCandidates = 30
 
   /// What the photo was found to show, and the sets it could be from.
-  struct Result: Sendable {
+  nonisolated struct Result: Sendable {
     var recognized: [RecognizedItem]
     var candidates: [SetCandidate]
     /// The catalog isn't set up (no key), so pieces couldn't be looked up.

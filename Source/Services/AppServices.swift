@@ -3,7 +3,7 @@ import SwiftUI
 /// Every outside service the app uses, handed to views through the environment.
 /// A new integration adds a protocol in `ServiceProtocols.swift`, a property
 /// here, a live implementation, and a fake in the tests.
-struct AppServices: Sendable {
+nonisolated struct AppServices: Sendable {
   var catalog: any SetCatalog
   var instructions: any InstructionsProvider
   var partRecognizer: any PartRecognizer
@@ -47,7 +47,7 @@ extension EnvironmentValues {
 }
 
 /// Stands in for any service that isn't built yet.
-struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRecognizer {
+nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRecognizer {
   func set(number: String) async throws -> CatalogSet {
     throw ServiceError.notConfigured(feature: "Set catalog")
   }

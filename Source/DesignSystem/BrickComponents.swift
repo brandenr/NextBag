@@ -64,12 +64,18 @@ struct BrickCard<Content: View>: View {
 /// A small brick naming a theme or status. Theme tags take their color from
 /// `BrickColor.forTheme`, so a theme looks the same everywhere. Studs follow
 /// the tag's width, so a long name gets more studs rather than wider gaps.
+/// Like `Text`, a literal title is localized and a `String` shows as is.
 struct BrickTag: View {
-  var text: String
+  private let label: Text
   var color: BrickColor
 
-  init(_ text: String, color: BrickColor) {
-    self.text = text
+  init(_ title: LocalizedStringKey, color: BrickColor) {
+    label = Text(title)
+    self.color = color
+  }
+
+  init<S: StringProtocol>(_ text: S, color: BrickColor) {
+    label = Text(text)
     self.color = color
   }
 
@@ -78,7 +84,7 @@ struct BrickTag: View {
   }
 
   var body: some View {
-    Text(text)
+    label
       .font(.brick(.caption, weight: .bold))
       .foregroundStyle(color.label)
       .lineLimit(1)
@@ -91,20 +97,20 @@ struct BrickTag: View {
 // MARK: - Progress
 
 /// How many bricks of a progress bar are placed.
-enum BrickProgressMath {
+nonisolated enum BrickProgressMath {
   /// The longest label the bar shows. Its space is kept whatever the
   /// percent, so a changing number never pushes the sockets sideways.
   static let widestPercentLabel = "100%"
 
   /// The bar's percent label for a progress value.
-  nonisolated static func percentLabel(progress: Double) -> String {
+  static func percentLabel(progress: Double) -> String {
     "\(percent(progress))%"
   }
 
   /// Rounds down so a bar shows full only once the set counts as rebuilt,
   /// but shows at least one brick once it counts as started. Uses the same
   /// thresholds as `BuildStatus`, so the bar and the status always agree.
-  nonisolated static func placedBricks(progress: Double, slots: Int) -> Int {
+  static func placedBricks(progress: Double, slots: Int) -> Int {
     guard slots > 0, progress.isFinite else { return 0 }
     switch BuildStatus(progress: progress) {
     case .notStarted: return 0
@@ -115,14 +121,14 @@ enum BrickProgressMath {
     }
   }
 
-  nonisolated static func percent(_ progress: Double) -> Int {
+  static func percent(_ progress: Double) -> Int {
     guard progress.isFinite else { return 0 }
     return Int((min(max(progress, 0), 1) * 100).rounded())
   }
 
   /// Progress with one more brick placed, snapped to whole bricks so the
   /// buttons and the bar always agree.
-  nonisolated static func addingBrick(to progress: Double, slots: Int) -> Double {
+  static func addingBrick(to progress: Double, slots: Int) -> Double {
     guard slots > 0 else { return progress }
     let step = 1 / Double(slots)
     let whole = progress.isFinite ? max(progress, 0) : 0
@@ -132,7 +138,7 @@ enum BrickProgressMath {
   }
 
   /// Progress with the top brick taken off, snapped to whole bricks.
-  nonisolated static func removingBrick(from progress: Double, slots: Int) -> Double {
+  static func removingBrick(from progress: Double, slots: Int) -> Double {
     guard slots > 0 else { return progress }
     let step = 1 / Double(slots)
     let whole = progress.isFinite ? min(progress, 1) : 0

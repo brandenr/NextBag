@@ -57,7 +57,7 @@ struct SetPartsSection: View {
           HStack {
             Text(group.kind.title)
             Spacer()
-            Text(group.pieceCount == 1 ? "1 piece" : "\(group.pieceCount) pieces")
+            Text("\(group.pieceCount) pieces")
               .monospacedDigit()
           }
         }

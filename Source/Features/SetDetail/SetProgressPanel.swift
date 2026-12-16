@@ -31,9 +31,11 @@ struct SetProgressPanel: View {
   private var statusText: String {
     if !set.kind.tracksProgress { return set.kind.statusTitle }
     if set.tracksBags {
-      return set.bagsDone >= set.bagCount ? "All bags built" : "Bag \(set.bagsDone + 1) of \(set.bagCount)"
+      return set.bagsDone >= set.bagCount
+        ? String(localized: "All bags built")
+        : String(localized: "Bag \(set.bagsDone + 1) of \(set.bagCount)")
     }
-    return status.rawValue
+    return status.title
   }
 
   var body: some View {

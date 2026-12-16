@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import NextBag
 
-private struct Item: SetSortable, Equatable {
+private nonisolated struct Item: SetSortable, Equatable {
   var setNumber: String
   var name: String
   var theme: String

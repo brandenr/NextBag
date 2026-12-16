@@ -6,8 +6,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 ## Stack
 
 - Swift 6 language mode on the newest Xcode (27.1 in CI), with approachable
-  concurrency and member import visibility on, as new Xcode projects have.
-  SwiftUI, SwiftData, PhotosUI.
+  concurrency, main-actor default isolation and member import visibility
+  on, as new Xcode projects have. SwiftUI, SwiftData, PhotosUI.
 - Dependencies come only through Swift Package Manager. No CocoaPods or
   Carthage. There are no packages yet.
 - iCloud sync: SwiftData with CloudKit, private database, container
@@ -99,6 +99,23 @@ features. In this repo that means:
 - **Next step:** once the brick UI pull request lands, move `Models` and
   `Services` into a local Swift package (`NextBagKit`) so the app target
   holds only UI, and widgets or a watch app can reuse the core.
+
+- **Concurrency: main actor by default.** The app and unit-test targets
+  set `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, so views, view models
+  and `@Model` types need no `@MainActor`. Mark a type `nonisolated` when
+  it is used off the main actor: service protocols and their live clients,
+  `Decodable` response types, value types passed between actors, parsers,
+  image work and pure logic (its nested types and extensions too). Mark an
+  `async` function `@concurrent` only when its work must leave the caller's
+  actor (decoding, downscaling); a plain `nonisolated async` function runs
+  on the caller's actor. Test fakes for `nonisolated` protocols are
+  `nonisolated` as well.
+- **User-facing text is localizable.** Strings live in
+  `Source/Localizable.xcstrings` (English source). SwiftUI literals are
+  keys already; code that returns a `String` for the screen uses
+  `String(localized:)`. Counts use one interpolated string with plural
+  variations in the catalog (`String(localized: "\(count) sets found")`),
+  never a hand-built `count == 1 ? ... : ...`.
 
 ## Invariants
 
@@ -239,8 +256,8 @@ by hand, so the look and motion stay consistent:
   `maxSelectionCount` for a multi-photo pick. Don't add another
   `PhotosPicker` or `CameraPicker` by hand.
 - **Pure logic stays testable:** layout and step math live in
-  `nonisolated static` helpers (`BrickProgressMath`, `BrickGeometry`,
-  `DuoPosture.resolve`, `DuoPanes`) with Swift Testing suites; grouping and
+  `nonisolated` types (`BrickProgressMath`, `BrickGeometry`,
+  `DuoPosture`, `DuoPanes`) with Swift Testing suites; grouping and
   counting stay in `SetOrganizer`.
 
 ## Build, test, ship

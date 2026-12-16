@@ -13,7 +13,6 @@ struct SampleData: PreviewModifier {
     content.modelContainer(context)
   }
 
-  @MainActor
   private static func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema
     let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))
@@ -24,7 +23,6 @@ struct SampleData: PreviewModifier {
   }
 
   /// A few sets at different stages, one still built.
-  @MainActor
   private static func sampleSets() -> [LegoSet] {
     [
       LegoSet(setNumber: "75192", name: "Millennium Falcon", theme: "Star Wars", pieceCount: 7541, buildProgress: 0.6),
@@ -40,5 +38,5 @@ struct SampleData: PreviewModifier {
 
 extension PreviewTrait where T == Preview.ViewTraits {
   /// The shared sample store; see `SampleData`.
-  @MainActor static var sampleData: Self { .modifier(SampleData()) }
+  static var sampleData: Self { .modifier(SampleData()) }
 }

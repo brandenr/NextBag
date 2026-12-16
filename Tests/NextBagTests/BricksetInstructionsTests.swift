@@ -90,7 +90,7 @@ struct BricksetInstructionsTests {
   }
 }
 
-private struct FixedInstructions: InstructionsProvider {
+private nonisolated struct FixedInstructions: InstructionsProvider {
   var result: Result<[InstructionBooklet], ServiceError>
 
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] {
@@ -98,7 +98,6 @@ private struct FixedInstructions: InstructionsProvider {
   }
 }
 
-@MainActor
 struct InstructionsLookupTests {
   private let booklet = InstructionBooklet(title: "Book 1", pdfURL: URL(string: "https://example.com/1.pdf")!)
 

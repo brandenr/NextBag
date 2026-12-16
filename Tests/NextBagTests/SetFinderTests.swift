@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NextBag
 
-private struct FakeCatalog: SetCatalog {
+private nonisolated struct FakeCatalog: SetCatalog {
   var sets: [String: CatalogSet] = [:]
   var setsByPart: [String: [CatalogSet]] = [:]
   var notConfigured = false

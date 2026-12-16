@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Shared measurements for drawn bricks, in points.
-enum BrickMetrics {
+nonisolated enum BrickMetrics {
   /// How far studs rise above a brick's face.
   static let studHeight: CGFloat = 6
   /// Distance between stud centers when a brick fits studs to its width.
@@ -83,7 +83,7 @@ extension BrickSurface {
 }
 
 /// Layout math for drawn bricks, kept apart from the views so it can be tested.
-enum BrickGeometry {
+nonisolated enum BrickGeometry {
   /// Where studs go on a brick of the given width. Studs overlap the face
   /// a little so no seam shows between them.
   ///
@@ -91,7 +91,7 @@ enum BrickGeometry {
   /// bricks drawn at a fixed size. With `count` `nil`, studs keep one size
   /// and one pitch whatever the width, and the row sits centered, so a wide
   /// brick gains studs instead of stretching two far apart.
-  nonisolated static func studRects(width: CGFloat, top: CGFloat, count: Int?) -> [CGRect] {
+  static func studRects(width: CGFloat, top: CGFloat, count: Int?) -> [CGRect] {
     guard width > 0, width.isFinite else { return [] }
     let studs: Int
     let studPitch: CGFloat
@@ -119,7 +119,7 @@ enum BrickGeometry {
 
   /// How many studs a brick of the given width holds at
   /// `BrickMetrics.studPitch`, never fewer than one.
-  nonisolated static func fittedStudCount(width: CGFloat) -> Int {
+  static func fittedStudCount(width: CGFloat) -> Int {
     guard width.isFinite, width > 0 else { return 1 }
     // The cap keeps an absurd width from overflowing `Int`.
     return max(1, Int(min(width / BrickMetrics.studPitch, 10_000).rounded(.down)))

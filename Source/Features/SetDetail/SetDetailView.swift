@@ -153,13 +153,13 @@ struct SetDetailView: View {
     do {
       try set.toggleCover(photo)
     } catch {
-      photoError = "The cover couldn't be saved. Try again."
+      photoError = String(localized: "The cover couldn't be saved. Try again.")
     }
   }
 
   /// Hides the photo with Undo offered for a few seconds, then deletes it.
   private func delete(_ photo: SetPhoto) {
-    modelContext.deleteWithUndo([photo], message: "Photo deleted", describing: "a photo", through: pendingDeletes)
+    modelContext.deleteWithUndo([photo], message: String(localized: "Photo deleted"), describing: "a photo", through: pendingDeletes)
   }
 
   /// Saves each photo before the next one loads, so it has its lasting ID
@@ -168,7 +168,7 @@ struct SetDetailView: View {
     do {
       return try set.addPhoto(stored) != nil ? .used : .stop
     } catch {
-      photoError = "The photos couldn't be saved. Try again."
+      photoError = String(localized: "The photos couldn't be saved. Try again.")
       return .stop
     }
   }
@@ -186,7 +186,7 @@ struct SetDetailView: View {
   private var isSetStillHere: Bool { !set.isDeleted && set.modelContext != nil }
 
   private func reportPhotoFailures(_ failures: Int) {
-    photoError = failures == 1 ? "One photo couldn't be loaded." : "\(failures) photos couldn't be loaded."
+    photoError = String(localized: "\(failures) photos couldn't be loaded.")
   }
 
   private func trimNotes() {

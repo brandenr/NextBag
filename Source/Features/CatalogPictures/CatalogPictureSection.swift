@@ -72,15 +72,21 @@ struct CatalogPictureSection: View {
 
   private func footer(missing missingCount: Int) -> String {
     guard hasKey else {
-      let noKey = "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets."
-      return hasBricksetKey ? noKey + " With your Brickset key, instruction links can be filled in now." : noKey
+      let noKey = String(localized: "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets.")
+      guard hasBricksetKey else { return noKey }
+      return noKey + " " + String(localized: "With your Brickset key, instruction links can be filled in now.")
     }
     let count = missingCount == 0
-      ? "Every set with a number is filled in."
-      : missingCount == 1 ? "1 set has something missing." : "\(missingCount) sets have something missing."
+      ? String(localized: "Every set with a number is filled in.")
+      : String(localized: "\(missingCount) sets have something missing.")
     let instructions = hasBricksetKey
-      ? " Instruction links come from Brickset."
-      : " Add a Brickset key to fill in instructions too."
-    return count + " Pictures, piece counts and empty names or themes come from Rebrickable, about one set a second. Only empty details are filled, so your own edits stay." + instructions + " Pictures are saved with the set's photos, where you can delete them, and your own photos always show first."
+      ? String(localized: "Instruction links come from Brickset.")
+      : String(localized: "Add a Brickset key to fill in instructions too.")
+    return [
+      count,
+      String(localized: "Pictures, piece counts and empty names or themes come from Rebrickable, about one set a second. Only empty details are filled, so your own edits stay."),
+      instructions,
+      String(localized: "Pictures are saved with the set's photos, where you can delete them, and your own photos always show first."),
+    ].joined(separator: " ")
   }
 }

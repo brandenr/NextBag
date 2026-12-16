@@ -235,8 +235,8 @@ private struct OwnedMatchRow: View {
   let showsChevron: Bool
 
   private var why: String {
-    guard let piece = match.matchedPieces.first else { return "Has this piece" }
-    return "Has \(piece)"
+    guard let piece = match.matchedPieces.first else { return String(localized: "Has this piece") }
+    return String(localized: "Has \(piece)")
   }
 
   var body: some View {

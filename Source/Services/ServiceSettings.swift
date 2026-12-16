@@ -3,7 +3,6 @@ import Observation
 
 /// The keys outside services need, and the services built from them. Lives
 /// in the environment; changing a key rebuilds the services at once.
-@MainActor
 @Observable
 final class ServiceSettings {
   static let rebrickableAccount = "rebrickable-api-key"

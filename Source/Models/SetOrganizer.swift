@@ -1,7 +1,7 @@
 import Foundation
 
 /// The fields the set list sorts and groups by, so the rules can be tested without SwiftData.
-protocol SetSortable {
+nonisolated protocol SetSortable {
   var setNumber: String { get }
   var name: String { get }
   var theme: String { get }
@@ -13,16 +13,25 @@ protocol SetSortable {
   var lastWorkedOn: Date? { get }
 }
 
-extension SetSortable {
+nonisolated extension SetSortable {
   var storageSpot: String { "" }
   var dateAdded: Date { .distantPast }
   var lastWorkedOn: Date? { nil }
 }
 
-enum BuildStatus: String, CaseIterable, Sendable {
+nonisolated enum BuildStatus: String, CaseIterable, Sendable {
   case inProgress = "In progress"
   case notStarted = "Not started"
   case complete = "Rebuilt"
+
+  /// The stage's name, as a section title and on the set's page.
+  var title: String {
+    switch self {
+    case .inProgress: String(localized: "In progress")
+    case .notStarted: String(localized: "Not started")
+    case .complete: String(localized: "Rebuilt")
+    }
+  }
 
   init(progress: Double) {
     switch progress {
@@ -33,7 +42,7 @@ enum BuildStatus: String, CaseIterable, Sendable {
   }
 }
 
-enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
   case theme
   case progress
   case name
@@ -44,11 +53,11 @@ enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .theme: "Theme"
-    case .progress: "Progress"
-    case .name: "Name"
-    case .setNumber: "Set number"
-    case .recentlyWorkedOn: "Recently worked on"
+    case .theme: String(localized: "Theme")
+    case .progress: String(localized: "Progress")
+    case .name: String(localized: "Name")
+    case .setNumber: String(localized: "Set number")
+    case .recentlyWorkedOn: String(localized: "Recently worked on")
     }
   }
 }
@@ -56,7 +65,7 @@ enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
 /// How the collection splits between rebuilds, new builds and sets that
 /// were still built. Each count matches the list filter its line opens, so
 /// new builds are counted on their own line, not among the rebuilds.
-struct CollectionCounts: Equatable, Sendable {
+nonisolated struct CollectionCounts: Equatable, Sendable {
   var rebuilt = 0
   var inProgress = 0
   var notStarted = 0
@@ -90,28 +99,24 @@ struct CollectionCounts: Equatable, Sendable {
   var projects: Int { rebuilt + inProgress + notStarted }
 
   /// "3 rebuilt, 1 in progress", for the collection header.
-  var rebuildSummary: String { "\(rebuilt) rebuilt, \(inProgress) in progress" }
+  var rebuildSummary: String { String(localized: "\(rebuilt) rebuilt, \(inProgress) in progress") }
 
   /// "5 still built", or nil when every set is a project set.
-  var builtSummary: String? { stillBuilt > 0 ? "\(stillBuilt) still built" : nil }
+  var builtSummary: String? { stillBuilt > 0 ? String(localized: "\(stillBuilt) still built") : nil }
 
   /// "2 new builds", or nil when there are none.
   var newBuildSummary: String? {
-    switch newBuilds {
-    case 0: nil
-    case 1: "1 new build"
-    default: "\(newBuilds) new builds"
-    }
+    newBuilds > 0 ? String(localized: "\(newBuilds) new builds") : nil
   }
 }
 
-struct SetSection<Item>: Identifiable {
+nonisolated struct SetSection<Item>: Identifiable {
   let title: String
   let items: [Item]
   var id: String { title }
 }
 
-enum SetOrganizer {
+nonisolated enum SetOrganizer {
   static let noTheme = "No theme"
 
   static func displayTheme(_ theme: String) -> String {
@@ -183,16 +188,16 @@ enum SetOrganizer {
         let sorted = members.sorted {
           $0.buildProgress == $1.buildProgress ? byName($0, $1) : $0.buildProgress > $1.buildProgress
         }
-        return SetSection(title: status.rawValue, items: sorted)
+        return SetSection(title: status.title, items: sorted)
       }
       guard let built = grouped[BuildStatus?.none], !built.isEmpty else { return stages }
       return stages + [SetSection(title: SetKind.built.statusTitle, items: built.sorted { byName($0, $1) })]
     case .name:
-      return items.isEmpty ? [] : [SetSection(title: "All sets", items: items.sorted { byName($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets"), items: items.sorted { byName($0, $1) })]
     case .setNumber:
-      return items.isEmpty ? [] : [SetSection(title: "All sets", items: items.sorted { bySetNumber($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets"), items: items.sorted { bySetNumber($0, $1) })]
     case .recentlyWorkedOn:
-      return items.isEmpty ? [] : [SetSection(title: "Recently worked on", items: items.sorted { byRecentWork($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "Recently worked on"), items: items.sorted { byRecentWork($0, $1) })]
     }
   }
 
@@ -229,7 +234,7 @@ enum SetOrganizer {
 /// one pass. The list, its header, the sort menu and the card grid all read
 /// from it, so a redraw (a progress tap, a sync event) filters, searches,
 /// sorts and counts the collection once instead of once for each of them.
-struct CollectionSnapshot<Item: SetSortable> {
+nonisolated struct CollectionSnapshot<Item: SetSortable> {
   /// Every set shown in the collection, before the filter and search.
   let all: [Item]
   /// The sets the filter and search keep, grouped and sorted.

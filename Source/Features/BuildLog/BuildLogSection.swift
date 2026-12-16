@@ -56,7 +56,7 @@ struct BuildLogSection: View {
 
   /// Hides the entry with Undo offered for a few seconds, then deletes it.
   private func delete(_ entry: BuildLogEntry) {
-    modelContext.deleteWithUndo([entry], message: "Entry deleted", describing: "a build log entry", through: pendingDeletes)
+    modelContext.deleteWithUndo([entry], message: String(localized: "Entry deleted"), describing: "a build log entry", through: pendingDeletes)
   }
 }
 
@@ -178,7 +178,7 @@ struct BuildLogComposer: View {
     }
   }
 
-  private static let loadFailedMessage = "That photo couldn't be loaded."
+  private static let loadFailedMessage = String(localized: "That photo couldn't be loaded.")
 
   /// Keeps the stored-size photo and decodes its preview once.
   private func usePhoto(_ jpeg: Data) async -> PhotoInput.Outcome {
@@ -218,7 +218,7 @@ struct BuildLogComposer: View {
         .error("Saving a build log entry failed: \(error.localizedDescription, privacy: .public)")
       modelContext.delete(entry)
       set.lastWorkedOn = previous
-      errorMessage = "The entry couldn't be saved. Try again."
+      errorMessage = String(localized: "The entry couldn't be saved. Try again.")
     }
   }
 }

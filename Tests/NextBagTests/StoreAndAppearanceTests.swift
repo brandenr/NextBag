@@ -6,7 +6,6 @@ import Testing
 @testable import NextBag
 
 /// Store behavior checked against a real (in-memory) SwiftData store.
-@MainActor
 struct StoreTests {
   private func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema
@@ -176,7 +175,6 @@ struct ContrastTests {
 }
 
 /// Views render at the largest text sizes and in dark mode.
-@MainActor
 struct AppearanceRenderingTests {
   private func renderedHeight(_ view: some View, width: CGFloat = 320) -> Int? {
     let renderer = ImageRenderer(content: view.frame(width: width))

@@ -3,7 +3,6 @@ import Observation
 
 /// Looks a typed set number up in the catalog for the editor, and says how
 /// it went: busy, filled, needs a key, or why it failed.
-@MainActor
 @Observable
 final class CatalogDetailsFill {
   private(set) var isFilling = false
@@ -32,8 +31,8 @@ final class CatalogDetailsFill {
       needsKey = true
       // A key that's there but refused (`ServiceError.unauthorized`) reads as not configured too.
       message = hasKey
-        ? "Rebrickable didn't accept your key. Check it in Settings."
-        : "Looking up a set needs your Rebrickable key."
+        ? String(localized: "Rebrickable didn't accept your key. Check it in Settings.")
+        : String(localized: "Looking up a set needs your Rebrickable key.")
       return nil
     } catch {
       message = PhotoSetLookup.describe(error)
@@ -42,7 +41,7 @@ final class CatalogDetailsFill {
   }
 
   /// The details were used.
-  func markFilled() { message = "Filled in from Rebrickable." }
+  func markFilled() { message = String(localized: "Filled in from Rebrickable.") }
 
   /// The form's details came from somewhere else, such as a photo match.
   func clearMessage() { message = nil }
