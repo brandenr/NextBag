@@ -39,8 +39,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Models/SetKind.swift` | Project Set (rebuilding from loose pieces, percent progress), New Build (numbered bags, "Bag 3 of 8") or Built Set (still built, no progress), and the list's kind filter |
 | `Source/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
 | `Source/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
-| `Source/Views/` | Split-view list, set detail (two columns when wide), the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, `PhotoViewer` (zoom, cover, delete), `SetGridView` (cards beside the list), `PendingDeletes` and `UndoToast`, `CollectionCommands` (File > Add Set, Command-N), the Duo tented and tabletop screens, preview sample data |
-| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable and Brickset keys), `ImageDownscaler` |
+| `Source/Views/` | Split-view list, set detail (two columns when wide), the add and edit sheet (`SetEditorView`), the shared `SetProgressPanel` and `SetPhotoImage`, `PhotoViewer` (zoom, cover, delete), `SetGridView` (cards beside the list), `PendingDeletes` and `UndoToast`, `CollectionCommands` (File > Add Set, Command-N), the Duo tented and tabletop screens, preview sample data (`SampleData`, used as `#Preview(traits: .sampleData)`) |
+| `Source/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` in the environment, `ServiceError` and `ServiceFailure` (`CatalogTypes.swift`), `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings` and `KeychainStore` (the Rebrickable and Brickset keys), `SettingsKey` (every `@AppStorage`/`UserDefaults` key), `ImageDownscaler` |
 | `Source/Services/Rebrickable/`, `Source/Services/Brickognize/`, `Source/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
 | `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogPictureFetcher` (in `Services`) looks one set up |
 | `Source/Features/PartsList/` | The set page's parts list with stickers and printed parts, and missing-piece counts |
@@ -67,7 +67,16 @@ features. In this repo that means:
   `InstructionsProvider` (Brickset) and `PartRecognizer` (Brickognize) live
   in `Source/Services/ServiceProtocols.swift`. Views read them from
   `@Environment(\.services)`, never construct a client. Web services take an
-  `HTTPClient`, so tests never go online.
+  `HTTPClient`, so tests never go online. `AppServices.http` is the one
+  client for keyless downloads (set pictures, instruction PDFs), and
+  `AppServices.liveHTTP` (`URLSession.shared`) is the only place the app
+  picks a live session.
+- **Service errors are named, not numbered.** Every `HTTPClient` maps a
+  status through `ServiceError(httpStatus:)`: 401/403 `.unauthorized`
+  (keyed services turn it into `.notConfigured`), 404 `.notFound`, 429
+  `.rateLimited`, anything else `.badResponse(statusCode:)`. Features word a
+  failure from `ServiceFailure(error)` (`needsKey`, `busy`, `notFound`,
+  `offline`, ...) in their own `describe`, never by matching status codes.
 - **Adding an integration:** write the live type conforming to its protocol,
   build it in `AppServices.live(rebrickableKey:)`, and test against a fake
   (`FakeHTTPClient` for web services) (see
@@ -87,6 +96,8 @@ features. In this repo that means:
 
 ## Invariants
 
+- `@AppStorage` and `UserDefaults` keys live in `SettingsKey`. Their strings
+  are what's saved on devices: never rename one (`SettingsKeyTests` pins them).
 - API keys are the user's own, typed in Settings and kept in the Keychain
   (`KeychainStore`, synced with iCloud Keychain). Never commit a key or put
   one in the Info.plist. `ServiceSettings` rebuilds `AppServices` when the
