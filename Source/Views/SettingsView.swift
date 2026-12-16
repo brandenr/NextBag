@@ -1,20 +1,59 @@
 import SwiftUI
 
-/// App settings: for now, the Rebrickable key that set lookups need.
+/// App settings: the Rebrickable key that set lookups need, and the brick
+/// spill toy.
 struct SettingsView: View {
   @Environment(\.dismiss) private var dismiss
+  @Environment(ServiceSettings.self) private var settings: ServiceSettings?
+  @AppStorage(BrickSpillSettings.enabledKey) private var spillEnabled = true
 
   var body: some View {
     NavigationStack {
-      RebrickableKeyForm()
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { dismiss() }
+      Form {
+        Section("Catalog") {
+          NavigationLink {
+            RebrickableKeyForm()
+          } label: {
+            LabeledContent("Rebrickable Key", value: settings?.hasRebrickableKey == true ? "Saved" : "Not Set")
           }
         }
+
+        Section {
+          Toggle(spillToggleTitle, isOn: $spillEnabled)
+        } header: {
+          Text("Play")
+        } footer: {
+          Text(spillFooter)
+        }
+      }
+      .formStyle(.grouped)
+      .scrollContentBackground(.hidden)
+      .background(BrickPalette.baseplate)
+      .navigationTitle("Settings")
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done") { dismiss() }
+        }
+      }
     }
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 360)
+    #endif
+  }
+
+  private var spillToggleTitle: String {
+    #if os(macOS)
+    "Spill Bricks"
+    #else
+    "Shake to Spill Bricks"
+    #endif
+  }
+
+  private var spillFooter: String {
+    #if os(macOS)
+    "Choose View > Spill Bricks to tip a handful of bricks onto the window. Drag them around and fling them. Off while Reduce Motion is on."
+    #else
+    "Shake your device to tip a handful of bricks onto the screen. Tilt to roll them, and drag or flick them with your finger. Held upright, they fall away. Off while Reduce Motion is on."
     #endif
   }
 }

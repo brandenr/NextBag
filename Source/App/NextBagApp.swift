@@ -7,14 +7,19 @@ struct NextBagApp: App {
   @Environment(\.scenePhase) private var scenePhase
   private let container = NextBagApp.makeContainer()
   @State private var serviceSettings = ServiceSettings()
+  @State private var motionMonitor = BrickMotionMonitor()
 
   var body: some Scene {
     WindowGroup {
       ContentView()
+        // Inside the environment below, which it reads the motion monitor from.
+        .brickSpill()
         .environment(\.services, serviceSettings.services)
         .environment(serviceSettings)
+        .environment(motionMonitor)
     }
     .modelContainer(container)
+    .commands { BrickSpillCommands() }
     .onChange(of: scenePhase) { _, phase in
       // Sets that early builds seeded on two devices before their first sync
       // arrive as duplicates.
