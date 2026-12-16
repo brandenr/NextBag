@@ -38,6 +38,19 @@ struct SetDetailsDraftTests {
     #expect(set.pieceCount == 108)
   }
 
+  @Test func restoringPutsTheSetBackExactly() {
+    let set = EditableSet(setNumber: "70708", name: " Hive Crawler", theme: "Galaxy Squad", pieceCount: 412)
+    let before = SetDetailsDraft(set)
+    var draft = before
+    draft.name = "Bug Obliterator"
+    draft.pieceCount = nil
+    draft.apply(to: set, changedFrom: before)
+
+    before.restore(set)
+
+    #expect(SetDetailsDraft(set) == before)
+  }
+
   @Test func savingAnEditLeavesUntouchedFieldsAlone() {
     let set = EditableSet(setNumber: "", name: "Blacktron set", theme: "Space")
     let original = SetDetailsDraft(set)

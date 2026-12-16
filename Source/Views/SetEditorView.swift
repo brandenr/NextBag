@@ -151,6 +151,7 @@ struct SetEditorView: View {
   private func save() {
     saveFailed = false
     var added: LegoSet?
+    var edited: (set: LegoSet, before: SetDetailsDraft)?
     switch mode {
     case .add:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
@@ -158,6 +159,7 @@ struct SetEditorView: View {
       modelContext.insert(newSet)
       added = newSet
     case .edit(let set):
+      edited = (set, SetDetailsDraft(set))
       draft.apply(to: set, changedFrom: original)
     }
     do {
@@ -166,7 +168,10 @@ struct SetEditorView: View {
       Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
         .error("Saving set details failed: \(error.localizedDescription, privacy: .public)")
       // Keep the sheet open with the draft, so Save can be tried again.
+      // Roll back what this save changed, so Cancel leaves the set as it
+      // was and a later save elsewhere doesn't write it.
       if let added { modelContext.delete(added) }
+      if let edited { edited.before.restore(edited.set) }
       saveFailed = true
       return
     }
