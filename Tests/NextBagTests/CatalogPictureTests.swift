@@ -60,7 +60,7 @@ private struct FakePictureSource: SetPictureSource {
 /// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
 /// state is only ever touched from there.
 private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
-  let setNumber: String
+  var setNumber: String
   var hasPicture: Bool
   var isGone = false
   private(set) var attached: Data?
@@ -214,6 +214,21 @@ struct CatalogPictureBackfillTests {
 
     #expect(backfill.phase == .finished(.init(added: 1)))
     #expect(second.attached == nil)
+  }
+
+  @Test func aSetRenumberedDuringItsDownloadKeepsNoPicture() async {
+    let target = FakeTarget("70708")
+    let source = FakePictureSource(answers: ["70708": .success(jpeg)]) { _ in
+      // Edit Details or iCloud changes the number while the old one downloads.
+      target.setNumber = "70705"
+    }
+    let backfill = CatalogPictureBackfill(pace: .zero)
+    backfill.start([target], source: source)
+    await backfill.waitUntilDone()
+
+    #expect(backfill.phase == .finished(.init()))
+    #expect(target.attached == nil)
+    #expect(target.needsCatalogPicture)
   }
 
   @Test func aDeletedSetIsntCounted() async {

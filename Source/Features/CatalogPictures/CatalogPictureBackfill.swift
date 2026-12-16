@@ -93,9 +93,13 @@ final class CatalogPictureBackfill {
         }
         lookedUpBefore = true
         do {
-          let jpeg = try await source.picture(forSetNumber: target.setNumber)
-          // Keep a picture that arrived even if the run was cancelled meanwhile.
-          if target.needsCatalogPicture, target.attachCatalogPicture(jpeg) {
+          let requested = target.setNumber
+          let jpeg = try await source.picture(forSetNumber: requested)
+          // Keep a picture that arrived even if the run was cancelled meanwhile,
+          // but not one for a number the set no longer has. A later fill
+          // fetches the picture for the new number.
+          if target.setNumber == requested, target.needsCatalogPicture,
+             target.attachCatalogPicture(jpeg) {
             summary.added += 1
           }
         } catch {
