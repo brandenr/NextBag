@@ -89,7 +89,9 @@ struct SetDetailsDraft: Equatable, Sendable {
     set.setNumber = setNumber
     set.theme = theme
     set.pieceCount = pieceCount
-    set.kind = kind
+    // Only when it differs: a kind this build doesn't know reads as a project,
+    // and writing that back would replace the stored kind.
+    if set.kind != kind { set.kind = kind }
   }
 
 

@@ -18,7 +18,34 @@ private final class EditableSet: SetDetailsEditable {
   }
 }
 
+/// Counts writes to `kind`, to check what restoring touches.
+private final class CountingSet: SetDetailsEditable {
+  var setNumber = ""
+  var name = "Green Hill"
+  var theme = ""
+  var pieceCount: Int?
+  var kind: SetKind = .project {
+    didSet { kindWrites += 1 }
+  }
+  var kindWrites = 0
+}
+
 struct SetDetailsDraftTests {
+  @Test func restoringLeavesAnUnchangedKindUnwritten() {
+    // A kind this build doesn't know reads as a project; restoring must not
+    // write "project" over it.
+    let set = CountingSet()
+    let before = SetDetailsDraft(set)
+    var draft = before
+    draft.name = "Green Hill Zone"
+    draft.apply(to: set, changedFrom: before)
+
+    before.restore(set)
+
+    #expect(set.kindWrites == 0)
+    #expect(set.name == "Green Hill")
+  }
+
   @Test func carriesTheKind() {
     let set = EditableSet(name: "Sonic's Speed Sphere Challenge", kind: .built)
     var draft = SetDetailsDraft(set)
