@@ -18,6 +18,8 @@ struct BrickStackView: View {
   private var visible: Int { min(count, maximumVisible) }
 
   var body: some View {
+    // Copied out: the animator's content closure is Sendable.
+    let reduceMotion = reduceMotion
     // Negative spacing tucks each brick's studs under the brick above.
     VStack(spacing: -BrickMetrics.studHeight) {
       if visible > 0 {

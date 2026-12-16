@@ -78,7 +78,7 @@ private actor ConcurrencyGauge {
 
 /// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
 /// state is only ever touched from there.
-private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
+private final nonisolated class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
   var setNumber: String
   var hasPicture: Bool
   var isGone = false
