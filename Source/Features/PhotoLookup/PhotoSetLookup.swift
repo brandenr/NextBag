@@ -93,18 +93,17 @@ final class PhotoSetLookup {
   }
 
   nonisolated static func describe(_ error: any Error) -> String {
-    if error is URLError {
-      return "Couldn't reach the lookup service. Check your connection and try again."
-    }
-    switch error as? ServiceError {
-    case .notConfigured:
-      return "Add or check your Rebrickable key in Settings to look up sets."
-    case .badResponse(statusCode: 429):
-      return "The lookup service is busy. Try again in a minute."
+    switch ServiceFailure(error) {
+    case .offline, .unreachable:
+      "Couldn't reach the lookup service. Check your connection and try again."
+    case .needsKey:
+      "Add or check your Rebrickable key in Settings to look up sets."
+    case .busy:
+      "The lookup service is busy. Try again in a minute."
     case .notFound:
-      return "That set wasn't found in the catalog."
-    default:
-      return "The lookup didn't work this time. Try again."
+      "That set wasn't found in the catalog."
+    case .cancelled, .other:
+      "The lookup didn't work this time. Try again."
     }
   }
 }

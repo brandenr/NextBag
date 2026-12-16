@@ -39,7 +39,7 @@ private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
 
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
     lock.withLock { recorded.append(request) }
-    guard (200..<300).contains(status) else { throw ServiceError.badResponse(statusCode: status) }
+    if let error = ServiceError(httpStatus: status) { throw error }
     return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
   }
 }
@@ -294,7 +294,7 @@ struct CatalogPictureBackfillTests {
     let targets = [FakeTarget("70708"), FakeTarget("75316"), FakeTarget("6038")]
     let source = FakePictureSource(answers: [
       "70708": .success(jpeg),
-      "75316": .failure(.badResponse(statusCode: 429)),
+      "75316": .failure(.rateLimited),
       "6038": .success(jpeg),
     ])
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
@@ -354,7 +354,7 @@ struct CatalogPictureBackfillTests {
     let targets = [FakeTarget("70708"), FakeTarget("75316")]
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 2)
     let source = FakePictureSource(answers: [
-      "70708": .failure(.badResponse(statusCode: 429)),
+      "70708": .failure(.rateLimited),
       "75316": .success(jpeg),
     ]) { number in
       // The good picture arrives after the busy answer.
@@ -369,7 +369,7 @@ struct CatalogPictureBackfillTests {
 
   @Test func errorsThatWouldFailEverySetEndTheRun() {
     #expect(CatalogPictureBackfill.stopReason(for: ServiceError.notConfigured(feature: "Set catalog")) == .needsKey)
-    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.badResponse(statusCode: 429)) == .busy)
+    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.rateLimited) == .busy)
     #expect(CatalogPictureBackfill.stopReason(for: URLError(.notConnectedToInternet)) == .offline)
     #expect(CatalogPictureBackfill.stopReason(for: CancellationError()) == .cancelled)
     #expect(CatalogPictureBackfill.stopReason(for: ServiceError.notFound) == nil)
@@ -392,7 +392,7 @@ struct CatalogPictureBackfillTests {
   @Test func aBricksetProblemStopsAnInstructionsOnlyFill() async throws {
     let fetcher = CatalogPictureFetcher(
       catalog: PictureCatalog(imageURLs: [:]),
-      instructions: FailingInstructions(error: .badResponse(statusCode: 429)),
+      instructions: FailingInstructions(error: .rateLimited),
       http: ImageHTTPClient(body: Data())
     )
     do {

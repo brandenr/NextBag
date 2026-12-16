@@ -209,22 +209,15 @@ final class CatalogPictureBackfill {
   /// Errors that would fail every remaining set the same way end the run;
   /// anything else counts against one set.
   nonisolated static func stopReason(for error: any Error) -> StopReason? {
-    if error is CancellationError { return .cancelled }
     if let wrapped = error as? CatalogPictureFetcher.InstructionsServiceError {
       return stopReason(for: wrapped.underlying)
     }
-    if let urlError = error as? URLError {
-      switch urlError.code {
-      case .cancelled: return .cancelled
-      case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff, .cannotFindHost:
-        return .offline
-      default: return nil
-      }
-    }
-    switch error as? ServiceError {
-    case .notConfigured: return .needsKey
-    case .badResponse(statusCode: 429): return .busy
-    default: return nil
+    return switch ServiceFailure(error) {
+    case .cancelled: .cancelled
+    case .offline: .offline
+    case .needsKey: .needsKey
+    case .busy: .busy
+    case .unreachable, .notFound, .other: nil
     }
   }
 

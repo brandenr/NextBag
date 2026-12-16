@@ -111,12 +111,7 @@ struct CatalogPictureFetcher: SetPictureSource {
     guard let url = set.imageURL, url.scheme?.lowercased() == "https" else { throw ServiceError.notFound }
     var request = URLRequest(url: url)
     request.timeoutInterval = 30
-    let data: Data
-    do {
-      data = try await http.send(request).0
-    } catch ServiceError.badResponse(statusCode: 404) {
-      throw ServiceError.notFound
-    }
+    let data = try await http.send(request).0
     guard let jpeg = await Self.shrink(data, maxEdge: maxEdge) else { throw ServiceError.unreadableResponse }
     return jpeg
   }

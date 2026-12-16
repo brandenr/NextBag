@@ -34,7 +34,7 @@ final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
       return next
     }
     let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
-    guard (200..<300).contains(reply.status) else { throw ServiceError.badResponse(statusCode: reply.status) }
+    if let error = ServiceError(httpStatus: reply.status) { throw error }
     return (Data(reply.body.utf8), response)
   }
 }

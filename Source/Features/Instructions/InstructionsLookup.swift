@@ -56,18 +56,17 @@ final class InstructionsLookup {
   }
 
   nonisolated static func describe(_ error: any Error) -> String {
-    if error is URLError {
-      return "Couldn't reach Brickset. Check your connection and try again."
-    }
-    switch error as? ServiceError {
-    case .notConfigured:
-      return "Add or check your Brickset key in Settings to find instructions."
+    switch ServiceFailure(error) {
+    case .offline, .unreachable:
+      "Couldn't reach Brickset. Check your connection and try again."
+    case .needsKey:
+      "Add or check your Brickset key in Settings to find instructions."
     case .notFound:
-      return "Brickset doesn't list this set number."
-    case .badResponse(statusCode: 429):
-      return "Brickset's daily limit for your key is used up. Try again tomorrow."
-    default:
-      return "The instructions couldn't be loaded this time. Try again."
+      "Brickset doesn't list this set number."
+    case .busy:
+      "Brickset's daily limit for your key is used up. Try again tomorrow."
+    case .cancelled, .other:
+      "The instructions couldn't be loaded this time. Try again."
     }
   }
 }

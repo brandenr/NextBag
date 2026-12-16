@@ -21,7 +21,7 @@ struct BricksetInstructions: InstructionsProvider {
     let data: Data
     do {
       data = try await http.send(request).0
-    } catch ServiceError.badResponse(statusCode: 401), ServiceError.badResponse(statusCode: 403) {
+    } catch ServiceError.unauthorized {
       throw ServiceError.notConfigured(feature: "Brickset key")
     }
 
@@ -91,7 +91,7 @@ struct BricksetInstructions: InstructionsProvider {
   static func error(forMessage message: String?) -> ServiceError {
     let lowered = (message ?? "").lowercased()
     if lowered.contains("key") { return .notConfigured(feature: "Brickset key") }
-    if lowered.contains("limit") { return .badResponse(statusCode: 429) }
+    if lowered.contains("limit") { return .rateLimited }
     if lowered.contains("not found") || lowered.contains("no set") { return .notFound }
     return .unreadableResponse
   }

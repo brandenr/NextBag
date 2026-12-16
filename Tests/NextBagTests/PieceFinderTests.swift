@@ -14,7 +14,7 @@ private struct PieceCatalog: SetCatalog {
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     if notConfigured { throw ServiceError.notConfigured(feature: "Part lookup") }
-    if failingParts.contains(partNumber) { throw ServiceError.badResponse(statusCode: 429) }
+    if failingParts.contains(partNumber) { throw ServiceError.rateLimited }
     guard let sets = setsByPart[partNumber] else { throw ServiceError.notFound }
     return sets
   }
@@ -94,7 +94,7 @@ struct PieceFinderTests {
 
   @Test func failuresWithNothingAnsweredAreThrown() async {
     let catalog = PieceCatalog(failingParts: ["a"])
-    await #expect(throws: ServiceError.badResponse(statusCode: 429)) {
+    await #expect(throws: ServiceError.rateLimited) {
       try await PieceFinder(catalog: catalog).ownedSets(for: [guess("a")], ownedSetNumbers: ["1"])
     }
   }

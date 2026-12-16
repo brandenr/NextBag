@@ -25,7 +25,8 @@ protocol PartRecognizer: Sendable {
 
 /// The network seam every web-backed service uses, so tests never go online.
 protocol HTTPClient: Sendable {
-  /// Sends the request and returns the body of a 2xx response.
+  /// Sends the request and returns the body of a 2xx response. Any other
+  /// status throws the `ServiceError` that `ServiceError(httpStatus:)` names.
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
@@ -35,9 +36,7 @@ extension URLSession: HTTPClient {
     guard let httpResponse = response as? HTTPURLResponse else {
       throw ServiceError.badResponse(statusCode: -1)
     }
-    guard (200..<300).contains(httpResponse.statusCode) else {
-      throw ServiceError.badResponse(statusCode: httpResponse.statusCode)
-    }
+    if let error = ServiceError(httpStatus: httpResponse.statusCode) { throw error }
     return (data, httpResponse)
   }
 }

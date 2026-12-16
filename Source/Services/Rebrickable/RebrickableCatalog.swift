@@ -40,7 +40,7 @@ actor RebrickableCatalog: SetCatalog {
       do {
         let set: RBSet = try await get("sets/\(attempt)/")
         return try await catalogSet(set)
-      } catch ServiceError.badResponse(statusCode: 404) {
+      } catch ServiceError.notFound {
         continue
       }
     }
@@ -89,7 +89,7 @@ actor RebrickableCatalog: SetCatalog {
     do {
       let part: RBPart = try await get("parts/\(partNumber)/")
       return part.partNum
-    } catch ServiceError.badResponse(statusCode: 404) {
+    } catch ServiceError.notFound {
       let page: RBPage<RBPart> = try await get("parts/", query: [URLQueryItem(name: "bricklink_id", value: partNumber)])
       guard let first = page.results.first else { throw ServiceError.notFound }
       return first.partNum
@@ -174,10 +174,10 @@ actor RebrickableCatalog: SetCatalog {
         } catch {
           throw ServiceError.unreadableResponse
         }
-      } catch ServiceError.badResponse(statusCode: 429) where attempt < 2 {
+      } catch ServiceError.rateLimited where attempt < 2 {
         attempt += 1
         try await Task.sleep(for: retryDelay)
-      } catch ServiceError.badResponse(statusCode: 401), ServiceError.badResponse(statusCode: 403) {
+      } catch ServiceError.unauthorized {
         throw ServiceError.notConfigured(feature: "Rebrickable key")
       }
     }

@@ -96,7 +96,7 @@ struct InstructionsViewer: View {
         ? "The download took too long. Try again."
         : "Couldn't download the booklet. Check your connection and try again."
     }
-    if error as? ServiceError == .badResponse(statusCode: 404) {
+    if error as? ServiceError == .notFound {
       return "The booklet is no longer at its link."
     }
     return "The booklet couldn't be downloaded. Try again."

@@ -68,7 +68,7 @@ struct BricksetInstructionsTests {
   }
 
   @Test func otherErrorsMapToServiceErrors() async {
-    #expect(BricksetInstructions.error(forMessage: "API limit exceeded") == .badResponse(statusCode: 429))
+    #expect(BricksetInstructions.error(forMessage: "API limit exceeded") == .rateLimited)
     #expect(BricksetInstructions.error(forMessage: "Something odd") == .unreadableResponse)
     #expect(BricksetInstructions.error(forMessage: nil) == .unreadableResponse)
 
@@ -115,7 +115,7 @@ struct InstructionsLookupTests {
     #expect(lookup.phase == .failed("Brickset has no instructions for this set yet."))
     await lookup.load(setNumber: "75316", from: FixedInstructions(result: .failure(.notConfigured(feature: "Brickset key"))))
     #expect(lookup.phase == .needsKey)
-    await lookup.load(setNumber: "75316", from: FixedInstructions(result: .failure(.badResponse(statusCode: 429))))
-    #expect(lookup.phase == .failed(InstructionsLookup.describe(ServiceError.badResponse(statusCode: 429))))
+    await lookup.load(setNumber: "75316", from: FixedInstructions(result: .failure(.rateLimited)))
+    #expect(lookup.phase == .failed(InstructionsLookup.describe(ServiceError.rateLimited)))
   }
 }

@@ -73,7 +73,14 @@ struct RecognizedItem: Hashable, Sendable, Identifiable {
 enum ServiceError: Error, Equatable, Sendable {
   /// The feature has no backing service yet, or it isn't set up on this device.
   case notConfigured(feature: String)
+  /// The service has no such item (HTTP 404, or its own "not found").
   case notFound
+  /// The service refused the request's key (HTTP 401 or 403). Services that
+  /// need a key turn this into `notConfigured`, naming their key.
+  case unauthorized
+  /// Too many requests (HTTP 429), or a daily limit used up.
+  case rateLimited
+  /// Any other status outside 2xx; -1 when the response wasn't HTTP.
   case badResponse(statusCode: Int)
   /// The service answered with something the app couldn't read.
   case unreadableResponse
@@ -84,4 +91,61 @@ extension ServiceError {
     if case .notConfigured = self { return true }
     return false
   }
+
+  /// The error an HTTP status means, or nil for a 2xx success. Every
+  /// `HTTPClient` maps statuses here, so callers match named cases rather
+  /// than status numbers.
+  init?(httpStatus status: Int) {
+    switch status {
+    case 200..<300: return nil
+    case 401, 403: self = .unauthorized
+    case 404: self = .notFound
+    case 429: self = .rateLimited
+    default: self = .badResponse(statusCode: status)
+    }
+  }
+}
+
+/// What a failed service call means for the user, worked out once so each
+/// feature only picks its own words for it.
+enum ServiceFailure: Equatable, Sendable {
+  /// The task or its request was cancelled.
+  case cancelled
+  /// No connection: offline, the connection dropped or the host wasn't found.
+  case offline
+  /// Another network failure, such as a timeout.
+  case unreachable
+  /// There's no key, or the service refused it.
+  case needsKey
+  /// Too many requests, or a daily limit is used up.
+  case busy
+  /// The service has no such item.
+  case notFound
+  /// Anything else, such as a response the app couldn't read.
+  case other
+
+  init(_ error: any Error) {
+    if error is CancellationError {
+      self = .cancelled
+    } else if let urlError = error as? URLError {
+      switch urlError.code {
+      case .cancelled: self = .cancelled
+      case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff, .cannotFindHost:
+        self = .offline
+      default: self = .unreachable
+      }
+    } else {
+      switch error as? ServiceError {
+      case .notConfigured: self = .needsKey
+      case .rateLimited: self = .busy
+      case .notFound: self = .notFound
+      // A keyed service turns `.unauthorized` into `.notConfigured` with its
+      // key's name; one still here came from a service that takes no key.
+      case .unauthorized, .badResponse, .unreadableResponse, nil: self = .other
+      }
+    }
+  }
+
+  /// The service couldn't be reached at all.
+  var isConnectionProblem: Bool { self == .offline || self == .unreachable }
 }

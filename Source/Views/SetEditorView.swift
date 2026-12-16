@@ -371,7 +371,7 @@ struct SetEditorView: View {
         catalogMessage = "Filled in from Rebrickable."
       } catch ServiceError.notConfigured {
         catalogNeedsKey = true
-        // A key that's there but refused (401/403) reads as not configured too.
+        // A key that's there but refused (`ServiceError.unauthorized`) reads as not configured too.
         catalogMessage = serviceSettings?.hasRebrickableKey == true
           ? "Rebrickable didn't accept your key. Check it in Settings."
           : "Looking up a set needs your Rebrickable key."

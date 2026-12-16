@@ -75,21 +75,19 @@ final class SetPartsLoader {
 
   /// A short, plain reason a parts list couldn't be loaded.
   nonisolated static func describe(_ error: any Error) -> String {
-    if error is CancellationError {
-      return "The parts list didn't finish loading. Try again."
-    }
-    if error is URLError {
-      return "Couldn't reach Rebrickable. Check your connection and try again."
-    }
-    switch error as? ServiceError {
-    case .notConfigured:
-      return "Add or check your Rebrickable key in Settings to see this set's parts."
-    case .notFound, .badResponse(statusCode: 404):
-      return "Rebrickable has no parts list for this set number."
-    case .badResponse(statusCode: 429):
-      return "Rebrickable is busy. Try again in a minute."
-    default:
-      return "The parts list couldn't be loaded this time. Try again."
+    switch ServiceFailure(error) {
+    case .cancelled:
+      "The parts list didn't finish loading. Try again."
+    case .offline, .unreachable:
+      "Couldn't reach Rebrickable. Check your connection and try again."
+    case .needsKey:
+      "Add or check your Rebrickable key in Settings to see this set's parts."
+    case .notFound:
+      "Rebrickable has no parts list for this set number."
+    case .busy:
+      "Rebrickable is busy. Try again in a minute."
+    case .other:
+      "The parts list couldn't be loaded this time. Try again."
     }
   }
 }
