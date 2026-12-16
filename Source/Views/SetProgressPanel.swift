@@ -127,8 +127,9 @@ struct SetProgressPanel: View {
     let before = Snapshot(set)
     withAnimation(reduceMotion ? BrickMotion.fade : BrickMotion.snap) {
       set.setBagsDone(set.bagsDone + delta)
+    } completion: {
+      save(restoring: before)
     }
-    save(restoring: before)
   }
 
   @ViewBuilder
@@ -181,9 +182,12 @@ struct SetProgressPanel: View {
     let before = Snapshot(set)
     withAnimation(reduceMotion ? BrickMotion.fade : BrickMotion.snap) {
       set.buildProgress = progress
+    } completion: {
+      // After the bricks land, so the save and the lists it refreshes
+      // don't land in the same frame as the drop.
+      set.markWorkedOn()
+      save(restoring: before)
     }
-    set.markWorkedOn()
-    save(restoring: before)
   }
 
   /// Saves the change; on failure puts back what it changed (when known),
