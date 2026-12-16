@@ -1,7 +1,7 @@
 import Foundation
 
 /// Answers "which of my sets could this piece be from?" by combining a
-/// catalog lookup with the sets Branden owns. Pure logic over the protocols,
+/// catalog lookup with the sets the user owns. Pure logic over the protocols,
 /// so it works with any catalog and is tested with a fake.
 struct OwnedSetMatcher: Sendable {
   var catalog: any SetCatalog

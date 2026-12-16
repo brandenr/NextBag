@@ -1,8 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// A few of Branden's sets at different stages, in an in-memory store, for
-/// previews.
+/// A few sample sets at different stages, in an in-memory store, for previews.
 @MainActor
 enum PreviewSampleData {
   static func container() -> ModelContainer {
@@ -21,12 +20,12 @@ enum PreviewSampleData {
 
   private static func sampleSets() -> [LegoSet] {
     [
-      LegoSet(setNumber: "71040", name: "The Disney Castle", theme: "Disney", pieceCount: 4080, buildProgress: 0.6),
-      LegoSet(setNumber: "76178", name: "Daily Bugle", theme: "Marvel Super Heroes", buildProgress: 0.3),
-      LegoSet(setNumber: "71006", name: "The Simpsons House", theme: "The Simpsons", buildProgress: 1),
-      LegoSet(setNumber: "75360", name: "Yoda's Jedi Starfighter", theme: "Star Wars"),
-      LegoSet(setNumber: "21129", name: "The Mushroom Island", theme: "Minecraft", buildProgress: 0.85),
-      LegoSet(setNumber: "21314", name: "TRON: Legacy", theme: "Ideas", buildProgress: 0.1),
+      LegoSet(setNumber: "75192", name: "Millennium Falcon", theme: "Star Wars", pieceCount: 7541, buildProgress: 0.6),
+      LegoSet(setNumber: "76139", name: "1989 Batmobile", theme: "DC Comics Super Heroes", buildProgress: 0.3),
+      LegoSet(setNumber: "10255", name: "Assembly Square", theme: "Creator Expert", buildProgress: 1),
+      LegoSet(setNumber: "10497", name: "Galaxy Explorer", theme: "Icons"),
+      LegoSet(setNumber: "21318", name: "Tree House", theme: "Ideas", buildProgress: 0.85),
+      LegoSet(setNumber: "42115", name: "Lamborghini Sián FKP 37", theme: "Technic", buildProgress: 0.1),
     ]
   }
 }

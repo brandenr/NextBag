@@ -11,11 +11,11 @@ struct NextBagApp: App {
     WindowGroup {
       ContentView()
         .environment(\.services, AppServices.current)
-        .task { SeedImporter.seedIfNeeded(container.mainContext) }
     }
     .modelContainer(container)
     .onChange(of: scenePhase) { _, phase in
-      // Sets seeded on two devices before their first sync arrive as duplicates.
+      // Sets that early builds seeded on two devices before their first sync
+      // arrive as duplicates.
       if phase == .active { SeedImporter.mergeSeededDuplicates(container.mainContext) }
     }
   }

@@ -7,7 +7,7 @@ applyTo: "**"
 ## Project at a glance
 
 - One native SwiftUI app for iPhone, iPad and Mac (iOS/iPadOS/macOS 26+),
-  tracking the LEGO sets Branden owns and how far each rebuild has got.
+  tracking the LEGO sets you own and how far each rebuild has got.
 - Persistence: SwiftData (`LegoSet`, `SetPhoto`) synced through CloudKit
   (private database). Photos use external storage, uploaded as CloudKit assets.
 - Strict Swift 6 concurrency. Ships to TestFlight through Xcode Cloud.

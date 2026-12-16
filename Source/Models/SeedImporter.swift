@@ -13,35 +13,11 @@ extension LegoSet: SeedMergeCandidate {
   var photoCount: Int { photos?.count ?? 0 }
 }
 
+/// Early builds imported a starting set list on first launch. The app now
+/// starts empty, but libraries that two devices both seeded can still hold
+/// duplicates (marked by `LegoSet.seedKey`), so this merges them.
 enum SeedImporter {
-  static let didSeedKey = "didSeedOwnedSets"
   private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Seed")
-
-  static func key(for seed: SeedSet) -> String {
-    "\(seed.number)|\(seed.name)"
-  }
-
-  /// Inserts the owned-set list once per device, and only into an empty library.
-  /// A second device can seed before iCloud delivers the first one's sets;
-  /// `mergeSeededDuplicates` cleans that up once both copies have synced.
-  @MainActor
-  static func seedIfNeeded(_ context: ModelContext, defaults: UserDefaults = .standard) {
-    guard !defaults.bool(forKey: didSeedKey) else { return }
-    do {
-      guard try context.fetchCount(FetchDescriptor<LegoSet>()) == 0 else {
-        defaults.set(true, forKey: didSeedKey)
-        return
-      }
-      for seed in OwnedSetSeed.sets {
-        context.insert(LegoSet(setNumber: seed.number, name: seed.name, theme: seed.theme, seedKey: key(for: seed)))
-      }
-      try context.save()
-      defaults.set(true, forKey: didSeedKey)
-    } catch {
-      context.rollback()
-      logger.error("Seeding owned sets failed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
 
   /// Merges seeded sets that exist more than once, keeping the copy with the most
   /// work in it and moving the other copies' photos and notes onto it.

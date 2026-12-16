@@ -40,7 +40,7 @@ A PR can be merged only when:
 
 ## Issue labels
 
-A shared baseline label set is kept in sync across Branden's personal repos
+A shared baseline label set is kept in sync across the owner's personal repos
 from `governance/labels.json` in `brandenr/claude-plugins`. A repo's own labels
 go in `.github/labels.local.json`; labels in neither file are left alone:
 
@@ -63,7 +63,7 @@ go in `.github/labels.local.json`; labels in neither file are left alone:
 
 ### Ownership routing
 
-- **`waiting for Branden`** -- the ball is in Branden's court (his action or decision).
+- **`waiting for Branden`** -- the ball is in the owner's court (their action or decision).
 - **`waiting for Alex`** -- the ball is in Alex's court.
 - Work that is Alex's to do is **assigned to him** (`@Berggs-2`) in addition to,
   or instead of, the label.
