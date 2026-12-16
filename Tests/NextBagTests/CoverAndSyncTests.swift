@@ -70,7 +70,7 @@ struct ChooseCoverTests {
 struct SyncActivityTests {
   @Test func aStoreWithoutICloudIsOff() {
     var activity = SyncActivity(isEnabled: false)
-    activity.record(id: UUID(), isImport: true, finished: false, succeeded: false)
+    activity.record(id: UUID(), operation: .download, finished: false, succeeded: false)
     #expect(activity.state == .off)
     #expect(!activity.isFirstSyncRunning)
     #expect(activity.summary == "Not syncing with iCloud")
@@ -82,16 +82,16 @@ struct SyncActivityTests {
     #expect(activity.summary == nil)
 
     let download = UUID()
-    activity.record(id: download, isImport: true, finished: false, succeeded: false)
+    activity.record(id: download, operation: .download, finished: false, succeeded: false)
     #expect(activity.state == .syncing)
     #expect(activity.isFirstSyncRunning)
 
-    activity.record(id: download, isImport: true, finished: true, succeeded: true)
+    activity.record(id: download, operation: .download, finished: true, succeeded: true)
     #expect(activity.state == .upToDate)
     #expect(!activity.isFirstSyncRunning)
 
     // Later syncs don't bring the first-sync screen back.
-    activity.record(id: UUID(), isImport: true, finished: false, succeeded: false)
+    activity.record(id: UUID(), operation: .download, finished: false, succeeded: false)
     #expect(activity.state == .syncing)
     #expect(!activity.isFirstSyncRunning)
   }
@@ -99,14 +99,14 @@ struct SyncActivityTests {
   @Test func aFailedSyncSaysSoUntilOneSucceeds() {
     var activity = SyncActivity(isEnabled: true)
     let setup = UUID()
-    activity.record(id: setup, isImport: false, finished: false, succeeded: false)
-    activity.record(id: setup, isImport: false, finished: true, succeeded: false)
+    activity.record(id: setup, operation: .setup, finished: false, succeeded: false)
+    activity.record(id: setup, operation: .setup, finished: true, succeeded: false)
     #expect(activity.state == .failed)
     #expect(activity.summary != nil)
 
     let upload = UUID()
-    activity.record(id: upload, isImport: false, finished: false, succeeded: false)
-    activity.record(id: upload, isImport: false, finished: true, succeeded: true)
+    activity.record(id: upload, operation: .upload, finished: false, succeeded: false)
+    activity.record(id: upload, operation: .upload, finished: true, succeeded: true)
     #expect(activity.state == .waiting)
   }
 }
@@ -175,10 +175,28 @@ struct PendingDeletesTests {
   }
 }
 
+struct SyncActivityFailureTests {
+  @Test func aDownloadDoesntHideAFailingUpload() {
+    var activity = SyncActivity(isEnabled: true)
+    let upload = UUID()
+    activity.record(id: upload, operation: .upload, finished: false, succeeded: false)
+    activity.record(id: upload, operation: .upload, finished: true, succeeded: false)
+    let download = UUID()
+    activity.record(id: download, operation: .download, finished: false, succeeded: false)
+    activity.record(id: download, operation: .download, finished: true, succeeded: true)
+    #expect(activity.state == .failed)
+
+    let retry = UUID()
+    activity.record(id: retry, operation: .upload, finished: false, succeeded: false)
+    activity.record(id: retry, operation: .upload, finished: true, succeeded: true)
+    #expect(activity.state == .upToDate)
+  }
+}
+
 struct SyncActivityLaunchTests {
   @Test func anEarlierDownloadMeansAnEmptyStoreIsReallyEmpty() {
     var activity = SyncActivity(isEnabled: true, hasImported: true)
-    activity.record(id: UUID(), isImport: true, finished: false, succeeded: false)
+    activity.record(id: UUID(), operation: .download, finished: false, succeeded: false)
     #expect(activity.state == .syncing)
     #expect(!activity.isFirstSyncRunning)
   }

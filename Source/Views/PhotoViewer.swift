@@ -5,6 +5,8 @@ import SwiftUI
 /// around while zoomed. Also where a photo is made the set's cover.
 struct PhotoViewer: View {
   let photo: SetPhoto
+  /// Whether the photo is the set's chosen cover, as the set decides it.
+  var isCover: Bool
   var onToggleCover: () -> Void
   var onDelete: () -> Void
 
@@ -31,7 +33,7 @@ struct PhotoViewer: View {
         }
         .padding()
         .background(BrickPalette.baseplate)
-        .navigationTitle(photo.isChosenCover ? "Cover Photo" : "Photo")
+        .navigationTitle(isCover ? "Cover Photo" : "Photo")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -41,11 +43,11 @@ struct PhotoViewer: View {
           }
           ToolbarItemGroup(placement: .primaryAction) {
             Button(
-              photo.isChosenCover ? "Stop Using as Cover" : "Use as Cover",
-              systemImage: photo.isChosenCover ? "star.fill" : "star",
+              isCover ? "Stop Using as Cover" : "Use as Cover",
+              systemImage: isCover ? "star.fill" : "star",
               action: onToggleCover
             )
-            .help(photo.isChosenCover ? "Go back to showing the newest photo on the set's card" : "Show this photo on the set's card")
+            .help(isCover ? "Go back to showing the newest photo on the set's card" : "Show this photo on the set's card")
             Button("Delete Photo", systemImage: "trash", role: .destructive, action: onDelete)
           }
         }

@@ -18,10 +18,19 @@ struct SyncActivity: Equatable, Sendable {
     case failed
   }
 
+  /// The kinds of sync work the store reports.
+  enum Operation: Hashable, Sendable {
+    case setup
+    case download
+    case upload
+  }
+
   let isEnabled: Bool
   private(set) var running: Set<UUID> = []
   private(set) var hasImported = false
-  private(set) var lastFailed = false
+  /// Kinds of work whose last try failed. Each clears only when that kind
+  /// succeeds, so a download can't hide an upload that's still failing.
+  private(set) var failing: Set<Operation> = []
 
   /// - Parameter hasImported: A download from iCloud finished on an
   ///   earlier launch, so an empty collection really is empty.
@@ -31,12 +40,18 @@ struct SyncActivity: Equatable, Sendable {
   }
 
   /// Records an event starting (`finished` false) or ending.
-  mutating func record(id: UUID, isImport: Bool, finished: Bool, succeeded: Bool) {
+  mutating func record(id: UUID, operation: Operation, finished: Bool, succeeded: Bool) {
     guard isEnabled else { return }
     if finished {
       running.remove(id)
-      lastFailed = !succeeded
-      if succeeded, isImport { hasImported = true }
+      if succeeded {
+        failing.remove(operation)
+        // A download or upload that worked means setup did too.
+        if operation != .setup { failing.remove(.setup) }
+        if operation == .download { hasImported = true }
+      } else {
+        failing.insert(operation)
+      }
     } else {
       running.insert(id)
     }
@@ -45,7 +60,7 @@ struct SyncActivity: Equatable, Sendable {
   var state: State {
     guard isEnabled else { return .off }
     if !running.isEmpty { return .syncing }
-    if lastFailed { return .failed }
+    if !failing.isEmpty { return .failed }
     return hasImported ? .upToDate : .waiting
   }
 
@@ -88,13 +103,17 @@ final class SyncMonitor {
       guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
         as? NSPersistentCloudKitContainer.Event else { return }
       let id = event.identifier
-      let isImport = event.type == .import
+      let operation: SyncActivity.Operation = switch event.type {
+      case .import: .download
+      case .export: .upload
+      default: .setup
+      }
       let finished = event.endDate != nil
       let succeeded = event.succeeded
       // Delivered on the main queue, as asked for above.
       MainActor.assumeIsolated {
         guard let self else { return }
-        self.activity.record(id: id, isImport: isImport, finished: finished, succeeded: succeeded)
+        self.activity.record(id: id, operation: operation, finished: finished, succeeded: succeeded)
         if self.activity.hasImported { UserDefaults.standard.set(true, forKey: Self.hasImportedKey) }
       }
     }

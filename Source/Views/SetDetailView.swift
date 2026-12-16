@@ -65,7 +65,7 @@ struct SetDetailView: View {
       SetEditorView(mode: .edit(set))
     }
     .photoViewer(item: $viewingPhoto) { photo in
-      PhotoViewer(photo: photo, onToggleCover: { toggleCover(photo) }) {
+      PhotoViewer(photo: photo, isCover: set.isChosenCover(photo), onToggleCover: { toggleCover(photo) }) {
         viewingPhoto = nil
         delete(photo)
       }
@@ -170,7 +170,7 @@ struct SetDetailView: View {
       SetPhotoImage(photo: photo, thumbnailEdge: Self.photoEdge)
         .frame(width: Self.photoEdge, height: Self.photoEdge)
         .overlay(alignment: .topLeading) {
-          if photo.isChosenCover {
+          if set.isChosenCover(photo) {
             BrickTag("Cover", color: .yellow)
               .padding(6)
               .accessibilityHidden(true)
@@ -181,7 +181,8 @@ struct SetDetailView: View {
     .buttonStyle(.plain)
     .accessibilityHint("Shows the photo full size")
     .contextMenu {
-      Button(photo.isChosenCover ? "Stop Using as Cover" : "Use as Cover", systemImage: photo.isChosenCover ? "star.slash" : "star") {
+      let isCover = set.isChosenCover(photo)
+      Button(isCover ? "Stop Using as Cover" : "Use as Cover", systemImage: isCover ? "star.slash" : "star") {
         toggleCover(photo)
       }
       Button("Delete Photo", systemImage: "trash", role: .destructive) { delete(photo) }
@@ -189,7 +190,7 @@ struct SetDetailView: View {
   }
 
   private func toggleCover(_ photo: SetPhoto) {
-    set.chooseCover(photo.isChosenCover ? nil : photo)
+    set.chooseCover(set.isChosenCover(photo) ? nil : photo)
     do {
       try modelContext.save()
     } catch {
@@ -217,19 +218,18 @@ struct SetDetailView: View {
     isLoadingPhotos = true
     defer { isLoadingPhotos = false }
     var failures = 0
-    var saved = 0
+    var added: [SetPhoto] = []
     for item in items {
       do {
         // Stored downscaled: a full-size camera photo is several MB that
         // every device would download through iCloud.
         if let data = try await item.loadTransferable(type: Data.self),
            let stored = await Self.preparedForStorage(data) {
-          // Deleted (here, or on another device) while photos loaded.
-          guard !set.isDeleted else { return }
+          guard isSetStillHere else { break }
           let photo = SetPhoto(imageData: stored)
           modelContext.insert(photo)
           photo.legoSet = set
-          saved += 1
+          added.append(photo)
         } else {
           failures += 1
         }
@@ -237,10 +237,32 @@ struct SetDetailView: View {
         failures += 1
       }
     }
-    if saved > 0 { photoSaves += 1 }
-    if failures > 0 {
-      photoError = failures == 1 ? "One photo couldn't be loaded." : "\(failures) photos couldn't be loaded."
+    if failures > 0 { reportPhotoFailures(failures) }
+    guard !added.isEmpty else { return }
+    // Deleted (here, or on another device) while photos loaded: drop the
+    // photos rather than save them onto a set that's gone.
+    guard isSetStillHere else {
+      for photo in added { modelContext.delete(photo) }
+      return
     }
+    // Saved now so each photo has its lasting ID before it can be deleted
+    // with Undo, which hides photos by ID.
+    do {
+      try modelContext.save()
+      photoSaves += 1
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving photos failed: \(error.localizedDescription, privacy: .public)")
+      for photo in added { modelContext.delete(photo) }
+      photoError = "The photos couldn't be saved. Try again."
+    }
+  }
+
+  /// A saved delete detaches the set rather than marking it deleted.
+  private var isSetStillHere: Bool { !set.isDeleted && set.modelContext != nil }
+
+  private func reportPhotoFailures(_ failures: Int) {
+    photoError = failures == 1 ? "One photo couldn't be loaded." : "\(failures) photos couldn't be loaded."
   }
 
   @concurrent

@@ -101,6 +101,13 @@ extension LegoSet {
     return SetPictureRules.coverIndex(captions: photos.map(\.caption)).map { photos[$0] }
   }
 
+  /// Whether the photo is the cover the user picked. When two devices each
+  /// picked one before syncing, only the one that wins (the newest) counts,
+  /// so a badge never shows on a photo the card doesn't use.
+  func isChosenCover(_ photo: SetPhoto) -> Bool {
+    photo.isChosenCover && coverPhoto == photo
+  }
+
   /// Makes the photo the set's cover, or with nil goes back to the newest
   /// photo. Only marks captions; the caller saves.
   func chooseCover(_ chosen: SetPhoto?) {

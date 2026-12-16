@@ -38,15 +38,19 @@ final class ServiceSettings {
     return saved
   }
 
-  /// Picks up a key saved on another device, which arrives through iCloud
-  /// Keychain while the app is running. Call when the app becomes active.
-  /// A read that finds nothing changes nothing: the Keychain can refuse a
-  /// read for a moment, and that mustn't sign the catalog out.
+  /// Picks up a key saved or removed on another device, which arrives
+  /// through iCloud Keychain while the app is running. Call when the app
+  /// becomes active. A read the Keychain refuses (it can for a moment, as
+  /// when the device is locked) changes nothing.
   func reloadFromKeychain() {
-    guard !keyIsOnlyInMemory,
-          let stored = keychain.string(for: Self.rebrickableAccount),
-          stored != rebrickableKey
-    else { return }
+    guard !keyIsOnlyInMemory else { return }
+    let stored: String
+    switch keychain.read(Self.rebrickableAccount) {
+    case .value(let value): stored = value
+    case .missing: stored = ""
+    case .failed: return
+    }
+    guard stored != rebrickableKey else { return }
     rebrickableKey = stored
     services = .live(rebrickableKey: stored)
   }
