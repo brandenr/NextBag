@@ -6,6 +6,7 @@ protocol SetDetailsEditable: AnyObject {
   var name: String { get set }
   var theme: String { get set }
   var pieceCount: Int? { get set }
+  var kind: SetKind { get set }
 }
 
 extension LegoSet: SetDetailsEditable {}
@@ -17,27 +18,32 @@ struct SetDetailsDraft: Equatable, Sendable {
   var setNumber = ""
   var theme = ""
   var pieceCount: Int?
+  /// Switching kinds never touches the set's saved rebuild progress.
+  var kind = SetKind.project
 
-  init(name: String = "", setNumber: String = "", theme: String = "", pieceCount: Int? = nil) {
+  init(name: String = "", setNumber: String = "", theme: String = "", pieceCount: Int? = nil, kind: SetKind = .project) {
     self.name = name
     self.setNumber = setNumber
     self.theme = theme
     self.pieceCount = pieceCount
+    self.kind = kind
   }
 
   init(_ set: some SetDetailsEditable) {
-    self.init(name: set.name, setNumber: set.setNumber, theme: set.theme, pieceCount: set.pieceCount)
+    self.init(name: set.name, setNumber: set.setNumber, theme: set.theme, pieceCount: set.pieceCount, kind: set.kind)
   }
 
   /// A draft filled in from a catalog's details. The theme takes an
-  /// existing theme's spelling when it differs only in case.
-  init(_ catalogSet: CatalogSet, existingThemes: [String] = []) {
+  /// existing theme's spelling when it differs only in case. The catalog
+  /// doesn't know whether yours is still built, so `kind` is passed in.
+  init(_ catalogSet: CatalogSet, existingThemes: [String] = [], kind: SetKind = .project) {
     let theme = existingThemes.first { $0.caseInsensitiveCompare(catalogSet.theme) == .orderedSame } ?? catalogSet.theme
     self.init(
       name: catalogSet.name,
       setNumber: Self.cleanedSetNumber(catalogSet.setNumber),
       theme: theme,
-      pieceCount: catalogSet.pieceCount
+      pieceCount: catalogSet.pieceCount,
+      kind: kind
     )
   }
 
@@ -48,7 +54,8 @@ struct SetDetailsDraft: Equatable, Sendable {
       name: name.trimmingCharacters(in: .whitespacesAndNewlines),
       setNumber: Self.cleanedSetNumber(setNumber),
       theme: theme.trimmingCharacters(in: .whitespacesAndNewlines),
-      pieceCount: pieceCount.flatMap { $0 > 0 ? $0 : nil }
+      pieceCount: pieceCount.flatMap { $0 > 0 ? $0 : nil },
+      kind: kind
     )
   }
 
@@ -72,6 +79,7 @@ struct SetDetailsDraft: Equatable, Sendable {
     if original?.setNumber != setNumber { set.setNumber = cleaned.setNumber }
     if original?.theme != theme { set.theme = cleaned.theme }
     if original?.pieceCount != pieceCount { set.pieceCount = cleaned.pieceCount }
+    if original?.kind != kind { set.kind = kind }
   }
 
   /// Writes these values back exactly as they are, without cleaning. Used
@@ -81,6 +89,7 @@ struct SetDetailsDraft: Equatable, Sendable {
     set.setNumber = setNumber
     set.theme = theme
     set.pieceCount = pieceCount
+    set.kind = kind
   }
 
 

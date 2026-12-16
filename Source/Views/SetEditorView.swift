@@ -157,6 +157,20 @@ struct SetEditorView: View {
         }
         .multilineTextAlignment(.trailing)
 
+        Section {
+          Picker("Kind of set", selection: $draft.kind) {
+            ForEach(SetKind.allCases) { kind in
+              Text(kind.title).tag(kind)
+            }
+          }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+        } header: {
+          Text("Collection")
+        } footer: {
+          Text(draft.kind.explanation)
+        }
+
         if catalogNeedsKey {
           Section {
             NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
@@ -242,7 +256,7 @@ struct SetEditorView: View {
   }
 
   private func pick(_ candidate: SetCandidate) {
-    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices)
+    draft = SetDetailsDraft(candidate.set, existingThemes: themeChoices, kind: draft.kind)
     catalogMessage = nil
   }
 

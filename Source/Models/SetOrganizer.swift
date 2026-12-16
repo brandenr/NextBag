@@ -6,6 +6,7 @@ protocol SetSortable {
   var name: String { get }
   var theme: String { get }
   var buildProgress: Double { get }
+  var kind: SetKind { get }
 }
 
 enum BuildStatus: String, CaseIterable, Sendable {
@@ -40,6 +41,41 @@ enum SetSortOrder: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
+/// How the collection splits between rebuilds and sets that were still built.
+struct CollectionCounts: Equatable, Sendable {
+  var rebuilt = 0
+  var inProgress = 0
+  var notStarted = 0
+  var stillBuilt = 0
+
+  init(rebuilt: Int = 0, inProgress: Int = 0, notStarted: Int = 0, stillBuilt: Int = 0) {
+    self.rebuilt = rebuilt
+    self.inProgress = inProgress
+    self.notStarted = notStarted
+    self.stillBuilt = stillBuilt
+  }
+
+  init(_ items: [some SetSortable]) {
+    for item in items {
+      switch SetOrganizer.stage(of: item) {
+      case nil: stillBuilt += 1
+      case .complete: rebuilt += 1
+      case .inProgress: inProgress += 1
+      case .notStarted: notStarted += 1
+      }
+    }
+  }
+
+  /// Project sets: the ones that needed rebuilding.
+  var projects: Int { rebuilt + inProgress + notStarted }
+
+  /// "3 rebuilt, 1 in progress", for the collection header.
+  var rebuildSummary: String { "\(rebuilt) rebuilt, \(inProgress) in progress" }
+
+  /// "5 still built", or nil when every set is a project set.
+  var builtSummary: String? { stillBuilt > 0 ? "\(stillBuilt) still built" : nil }
+}
+
 struct SetSection<Item>: Identifiable {
   let title: String
   let items: [Item]
@@ -54,9 +90,25 @@ enum SetOrganizer {
     return trimmed.isEmpty ? noTheme : trimmed
   }
 
-  /// How many items are at the given stage of their rebuild.
+  /// Where a project set's rebuild stands; nil for a built set, which has
+  /// no rebuild (its saved progress is ignored until it's a project again).
+  static func stage(of item: some SetSortable) -> BuildStatus? {
+    item.kind == .project ? BuildStatus(progress: item.buildProgress) : nil
+  }
+
+  /// How many project sets are at the given stage of their rebuild.
   static func count<Item: SetSortable>(_ items: [Item], status: BuildStatus) -> Int {
-    items.count(where: { BuildStatus(progress: $0.buildProgress) == status })
+    items.count(where: { stage(of: $0) == status })
+  }
+
+  /// How many items are of the given kind.
+  static func count<Item: SetSortable>(_ items: [Item], kind: SetKind) -> Int {
+    items.count(where: { $0.kind == kind })
+  }
+
+  /// The items a list filter keeps.
+  static func filter<Item: SetSortable>(_ items: [Item], by filter: SetKindFilter) -> [Item] {
+    filter == .all ? items : items.filter { filter.includes($0.kind) }
   }
 
   /// The first candidate still in `items`, else the first item. Picks the
@@ -80,14 +132,17 @@ enum SetOrganizer {
         .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         .map { title in SetSection(title: title, items: grouped[title, default: []].sorted { byName($0, $1) }) }
     case .progress:
-      let grouped = Dictionary(grouping: items) { BuildStatus(progress: $0.buildProgress) }
-      return BuildStatus.allCases.compactMap { status in
+      // Rebuild stages first, then the sets that were still built.
+      let grouped = Dictionary(grouping: items) { stage(of: $0) }
+      let stages: [SetSection<Item>] = BuildStatus.allCases.compactMap { status in
         guard let members = grouped[status], !members.isEmpty else { return nil }
         let sorted = members.sorted {
           $0.buildProgress == $1.buildProgress ? byName($0, $1) : $0.buildProgress > $1.buildProgress
         }
         return SetSection(title: status.rawValue, items: sorted)
       }
+      guard let built = grouped[BuildStatus?.none], !built.isEmpty else { return stages }
+      return stages + [SetSection(title: SetKind.built.statusTitle, items: built.sorted { byName($0, $1) })]
     case .name:
       return items.isEmpty ? [] : [SetSection(title: "All sets", items: items.sorted { byName($0, $1) })]
     case .setNumber:

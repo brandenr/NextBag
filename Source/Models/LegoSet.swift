@@ -13,8 +13,11 @@ final class LegoSet {
   var name: String = ""
   var theme: String = ""
   var pieceCount: Int?
-  /// Rebuild progress from 0 (still in pieces) to 1 (fully rebuilt).
+  /// Rebuild progress from 0 (still in pieces) to 1 (fully rebuilt). Kept
+  /// while the set is a built set, so switching it back restores it.
   var buildProgress: Double = 0
+  /// `SetKind`'s raw value. Read and write it through `kind`.
+  var kindRawValue: String = SetKind.project.rawValue
   var notes: String = ""
   var dateAdded: Date = Date.now
   /// Set only on rows created from the owned-set list, so copies that two
@@ -30,6 +33,7 @@ final class LegoSet {
     theme: String,
     pieceCount: Int? = nil,
     buildProgress: Double = 0,
+    kind: SetKind = .project,
     notes: String = "",
     dateAdded: Date = .now,
     seedKey: String? = nil
@@ -39,9 +43,16 @@ final class LegoSet {
     self.theme = theme
     self.pieceCount = pieceCount
     self.buildProgress = buildProgress
+    self.kindRawValue = kind.rawValue
     self.notes = notes
     self.dateAdded = dateAdded
     self.seedKey = seedKey
+  }
+
+  /// A project set tracks its rebuild; a built set was still built when added.
+  var kind: SetKind {
+    get { SetKind(storedValue: kindRawValue) }
+    set { kindRawValue = newValue.rawValue }
   }
 
   /// Photos newest first. Use this rather than `photos`, which CloudKit requires to be optional.

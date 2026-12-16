@@ -7,6 +7,7 @@ private struct Item: SetSortable, Equatable {
   var name: String
   var theme: String
   var buildProgress: Double = 0
+  var kind: SetKind = .project
 }
 
 struct SetOrganizerTests {
@@ -91,6 +92,59 @@ struct SetOrganizerTests {
     #expect(SetOrganizer.count(items, status: .complete) == 1)
     #expect(SetOrganizer.count(items, status: .inProgress) == 2)
     #expect(SetOrganizer.count(items, status: .notStarted) == 1)
+  }
+
+  @Test func builtSetsSortAfterTheRebuildsAndIgnoreSavedProgress() {
+    let items = [
+      Item(setNumber: "1", name: "Done", theme: "A", buildProgress: 1),
+      Item(setNumber: "2", name: "Sonic Mania", theme: "B", buildProgress: 0.4, kind: .built),
+      Item(setNumber: "3", name: "Half", theme: "A", buildProgress: 0.5),
+      Item(setNumber: "4", name: "Green Hill", theme: "B", kind: .built),
+    ]
+
+    let sections = SetOrganizer.sections(for: items, order: .progress)
+
+    #expect(sections.map(\.title) == ["In progress", "Rebuilt", "Still built"])
+    #expect(sections[2].items.map(\.name) == ["Green Hill", "Sonic Mania"])
+  }
+
+  @Test func onlyBuiltSetsMakeNoStillBuiltSection() {
+    let items = [Item(setNumber: "1", name: "Half", theme: "A", buildProgress: 0.5)]
+    #expect(SetOrganizer.sections(for: items, order: .progress).map(\.title) == ["In progress"])
+  }
+
+  @Test func rebuildCountsSkipBuiltSets() {
+    let items = [
+      Item(setNumber: "1", name: "Done", theme: "A", buildProgress: 1),
+      Item(setNumber: "2", name: "Kept built", theme: "A", buildProgress: 1, kind: .built),
+      Item(setNumber: "3", name: "Boxed", theme: "A"),
+      Item(setNumber: "4", name: "Also built", theme: "A", kind: .built),
+    ]
+
+    #expect(SetOrganizer.count(items, status: .complete) == 1)
+    #expect(SetOrganizer.count(items, status: .notStarted) == 1)
+    #expect(SetOrganizer.count(items, kind: .built) == 2)
+    #expect(SetOrganizer.stage(of: items[1]) == nil)
+    #expect(CollectionCounts(items) == CollectionCounts(rebuilt: 1, notStarted: 1, stillBuilt: 2))
+    #expect(CollectionCounts(items).projects == 2)
+  }
+
+  @Test func collectionSummaries() {
+    let counts = CollectionCounts(rebuilt: 12, inProgress: 3, notStarted: 2, stillBuilt: 8)
+    #expect(counts.rebuildSummary == "12 rebuilt, 3 in progress")
+    #expect(counts.builtSummary == "8 still built")
+    #expect(CollectionCounts(rebuilt: 1).builtSummary == nil)
+  }
+
+  @Test func filterKeepsOneKindOrAll() {
+    let items = [
+      Item(setNumber: "1", name: "Project", theme: "A"),
+      Item(setNumber: "2", name: "Built", theme: "A", kind: .built),
+    ]
+
+    #expect(SetOrganizer.filter(items, by: .all) == items)
+    #expect(SetOrganizer.filter(items, by: .project).map(\.name) == ["Project"])
+    #expect(SetOrganizer.filter(items, by: .built).map(\.name) == ["Built"])
   }
 
   @Test func buildStatusThresholds() {
