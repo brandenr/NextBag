@@ -118,10 +118,12 @@ public final class SyncMonitor {
     guard isEnabled, observesStore else { return }
     // SwiftData syncs through NSPersistentCloudKitContainer, which posts
     // an event when each setup, download or upload starts and ends. The
-    // task runs on the main actor, like the monitor, and holds it weakly so
-    // it can go away; `deinit` then ends the task.
+    // sequence is made here, not in the task, so it starts listening now and
+    // buffers events posted before the task first runs. The task runs on the
+    // main actor, like the monitor, and holds it weakly so it can go away;
+    // `deinit` then ends the task.
+    let events = NotificationCenter.default.notifications(named: NSPersistentCloudKitContainer.eventChangedNotification)
     observation = Task { @MainActor [weak self] in
-      let events = NotificationCenter.default.notifications(named: NSPersistentCloudKitContainer.eventChangedNotification)
       for await note in events {
         guard let self else { return }
         guard let event = note.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]

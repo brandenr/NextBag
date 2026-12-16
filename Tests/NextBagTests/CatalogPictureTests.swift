@@ -80,9 +80,7 @@ private actor ConcurrencyGauge {
 /// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
 /// state is only ever touched from there.
 private final nonisolated class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
-  // Unsafe so a fake source can renumber it mid-download; it would
-  // otherwise take the protocol's main-actor isolation.
-  nonisolated(unsafe) var setNumber: String
+  var setNumber: String
   var hasPicture: Bool
   var isGone = false
   private(set) var attached: Data?
@@ -222,8 +220,9 @@ struct CatalogPictureBackfillTests {
   @Test func aSetRenumberedDuringItsDownloadKeepsNoPicture() async {
     let target = FakeTarget("70708")
     let source = FakePictureSource(answers: ["70708": .success(jpeg)]) { _ in
-      // Edit Details or iCloud changes the number while the old one downloads.
-      target.setNumber = "70705"
+      // Edit Details or iCloud changes the number while the old one
+      // downloads. The lookup runs off the main actor, so hop there first.
+      await MainActor.run { target.setNumber = "70705" }
     }
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start([target], source: source)

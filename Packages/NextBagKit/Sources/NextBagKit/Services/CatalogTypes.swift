@@ -161,7 +161,4 @@ public nonisolated enum ServiceFailure: Equatable, Sendable {
     case .unreachable, .notFound, .other: false
     }
   }
-
-  /// The service couldn't be reached at all.
-  public var isConnectionProblem: Bool { self == .offline || self == .unreachable }
 }

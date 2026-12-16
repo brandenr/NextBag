@@ -76,8 +76,6 @@ private final nonisolated class StatusStubProtocol: URLProtocol {
     #expect(ServiceFailure(URLError(.notConnectedToInternet)) == .offline)
     #expect(ServiceFailure(URLError(.cannotFindHost)) == .offline)
     #expect(ServiceFailure(URLError(.timedOut)) == .unreachable)
-    #expect(ServiceFailure(URLError(.timedOut)).isConnectionProblem)
-    #expect(!ServiceFailure(ServiceError.notFound).isConnectionProblem)
     #expect(ServiceFailure(CocoaError(.fileReadUnknown)) == .other)
   }
 
