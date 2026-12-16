@@ -1,7 +1,8 @@
+import SwiftData
 import SwiftUI
 
-/// App settings: the Rebrickable key that set lookups need, and the brick
-/// spill toy.
+/// App settings: the Rebrickable key that set lookups need, filling in set
+/// pictures from the catalog, and the brick spill toy.
 struct SettingsView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(ServiceSettings.self) private var settings: ServiceSettings?
@@ -17,6 +18,8 @@ struct SettingsView: View {
             LabeledContent("Rebrickable Key", value: settings?.hasRebrickableKey == true ? "Saved" : "Not Set")
           }
         }
+
+        CatalogPictureSection()
 
         Section {
           Toggle(spillToggleTitle, isOn: $spillEnabled)
@@ -121,4 +124,6 @@ struct RebrickableKeyForm: View {
 #Preview {
   SettingsView()
     .environment(ServiceSettings())
+    .environment(CatalogPictureBackfill())
+    .modelContainer(PreviewSampleData.container())
 }

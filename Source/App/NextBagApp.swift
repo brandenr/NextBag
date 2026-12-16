@@ -8,6 +8,8 @@ struct NextBagApp: App {
   private let container = NextBagApp.makeContainer()
   @State private var serviceSettings = ServiceSettings()
   @State private var motionMonitor = BrickMotionMonitor()
+  /// App-wide so a picture fill keeps going after Settings closes.
+  @State private var pictureBackfill = CatalogPictureBackfill()
 
   var body: some Scene {
     WindowGroup {
@@ -17,6 +19,7 @@ struct NextBagApp: App {
         .environment(\.services, serviceSettings.services)
         .environment(serviceSettings)
         .environment(motionMonitor)
+        .environment(pictureBackfill)
     }
     .modelContainer(container)
     .commands { BrickSpillCommands() }

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -13,6 +14,18 @@ enum ImageDownscaler {
   /// A JPEG of the image with its longest edge at most `maxEdge` pixels,
   /// upright, or nil if the data isn't an image.
   static func jpeg(from data: Data, maxEdge: Int, quality: Double = 0.8) -> Data? {
+    guard let image = Self.image(from: data, maxEdge: maxEdge) else { return nil }
+    let output = NSMutableData()
+    guard let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+    guard CGImageDestinationFinalize(destination) else { return nil }
+    return output as Data
+  }
+
+  /// The image decoded upright with its longest edge at most `maxEdge`
+  /// pixels, without decoding it at full size first. Nil if the data isn't
+  /// an image.
+  static func image(from data: Data, maxEdge: Int) -> CGImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -20,11 +33,6 @@ enum ImageDownscaler {
       kCGImageSourceShouldCacheImmediately: true,
       kCGImageSourceThumbnailMaxPixelSize: maxEdge,
     ]
-    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-    let output = NSMutableData()
-    guard let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-    guard CGImageDestinationFinalize(destination) else { return nil }
-    return output as Data
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
   }
 }

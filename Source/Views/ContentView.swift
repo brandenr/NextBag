@@ -320,8 +320,22 @@ private struct SectionHeader: View {
 
 private struct SetRow: View {
   let set: LegoSet
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
+    // At accessibility text sizes the picture goes above, leaving the name the full width.
+    let layout = dynamicTypeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+      : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+    layout {
+      SetThumbnail(set: set)
+      details
+    }
+    .padding(.vertical, 4)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var details: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .firstTextBaseline) {
         Text(set.name)
@@ -343,8 +357,6 @@ private struct SetRow: View {
         .font(.caption)
         .foregroundStyle(BrickPalette.inkSecondary)
     }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
   }
 }
 

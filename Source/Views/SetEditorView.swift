@@ -215,7 +215,7 @@ struct SetEditorView: View {
       draft.apply(to: newSet)
       modelContext.insert(newSet)
       if keepsLookupPhoto, !photoLookup.candidates.isEmpty, let photoData = photoLookup.photoData {
-        let photo = SetPhoto(imageData: photoData, caption: "Pieces photo")
+        let photo = SetPhoto(imageData: photoData, caption: SetPictureRules.piecesCaption)
         modelContext.insert(photo)
         photo.legoSet = newSet
       }
