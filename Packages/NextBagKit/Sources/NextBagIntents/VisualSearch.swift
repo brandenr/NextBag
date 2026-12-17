@@ -14,7 +14,7 @@ import VisualIntelligence
 /// screenshot): a set the collection has, a catalog set, or a piece.
 @available(iOS 26, macOS 27, *)
 @UnionValue
-public enum VisualSearchResult {
+public enum VisualSearchResult: Sendable {
   case ownedSet(SetEntity)
   case catalogSet(CatalogSetEntity)
   case piece(PieceEntity)
