@@ -1,10 +1,13 @@
-#if canImport(VisualIntelligence)
 import AppIntents
 import CoreImage
 import CoreVideo
 import Foundation
 import NextBagKit
 import SwiftData
+
+// Visual Intelligence is in the device SDKs only, not the simulator's, so
+// CI compiles this part in its device build ("Build for iOS devices").
+#if canImport(VisualIntelligence)
 import VisualIntelligence
 
 /// One result Next Bag offers in Visual Intelligence (the camera or a
