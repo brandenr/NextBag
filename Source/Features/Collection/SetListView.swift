@@ -8,6 +8,8 @@ struct SetListActions {
   /// Asks before deleting.
   var confirmDeleting: @MainActor ([LegoSet]) -> Void
   var findPiece: @MainActor () -> Void
+  /// Looks up any set in the catalog, owned or not.
+  var findSet: @MainActor () -> Void
   var importSets: @MainActor () -> Void
   /// iOS and iPadOS only; a Mac opens its Settings window instead.
   var showSettings: @MainActor () -> Void
@@ -165,6 +167,7 @@ private struct CollectionToolbar: ToolbarContent {
     }
     ToolbarItem {
       Menu("More", systemImage: "ellipsis.circle") {
+        Button("Find a Set", systemImage: "magnifyingglass") { actions.findSet() }
         Button("Find a Piece's Set", systemImage: "puzzlepiece") { actions.findPiece() }
         Button("Import Sets…", systemImage: "square.and.arrow.down") { actions.importSets() }
       }

@@ -56,6 +56,14 @@ nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRe
     throw ServiceError.notConfigured(feature: "Part lookup")
   }
 
+  func searchSets(_ query: CatalogQuery) async throws -> CatalogPage {
+    throw ServiceError.notConfigured(feature: "Set catalog")
+  }
+
+  func themes() async throws -> [CatalogTheme] {
+    throw ServiceError.notConfigured(feature: "Set catalog")
+  }
+
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] {
     throw ServiceError.notConfigured(feature: "Instructions")
   }

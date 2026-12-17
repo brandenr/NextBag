@@ -106,15 +106,7 @@ private struct CandidateRow: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      AsyncImage(url: candidate.set.imageURL) { image in
-        image.resizable().aspectRatio(contentMode: .fit)
-      } placeholder: {
-        Image(systemName: "shippingbox")
-          .foregroundStyle(BrickPalette.inkSecondary)
-      }
-      .frame(width: 56, height: 56)
-      .background(BrickPalette.tile, in: .rect(cornerRadius: 6))
-      .accessibilityHidden(true)
+      CatalogThumbnail(url: candidate.set.imageURL)
 
       VStack(alignment: .leading, spacing: 3) {
         Text(candidate.set.name)

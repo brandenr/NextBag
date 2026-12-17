@@ -4,7 +4,7 @@ import Testing
 @testable import NextBagKit
 
 /// A catalog with fixed answers, the pattern every service test follows.
-private nonisolated struct FakeCatalog: SetCatalog {
+private nonisolated struct FakeCatalog: PartialSetCatalog {
   var setsByPart: [String: [CatalogSet]] = [:]
 
   func set(number: String) async throws -> CatalogSet { throw ServiceError.notFound }

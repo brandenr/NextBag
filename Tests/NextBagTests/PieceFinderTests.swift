@@ -3,7 +3,7 @@ import Testing
 @testable import NextBag
 @testable import NextBagKit
 
-private nonisolated struct PieceCatalog: SetCatalog {
+private nonisolated struct PieceCatalog: PartialSetCatalog {
   var setsByPart: [String: [CatalogSet]] = [:]
   var notConfigured = false
   /// Parts whose lookup fails as if Rebrickable stayed rate-limited.

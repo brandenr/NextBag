@@ -1,6 +1,6 @@
 import Foundation
 
-/// Set details, parts lists and "which sets contain this part" from
+/// Set details, parts lists, catalog search and "which sets contain this part" from
 /// Rebrickable's API (v3), which needs a free API key from a Rebrickable
 /// account. An actor, so the theme cache is shared safely. Calls can still
 /// interleave at each request, so callers that need to stay within
@@ -15,6 +15,12 @@ actor RebrickableCatalog: SetCatalog {
   private let colorsPerPart: Int
   /// Pause before retrying a rate-limited request. Tests set it to zero.
   private let retryDelay: Duration
+  /// Sets on one page of search results. Small, so each page comes back
+  /// quickly; scrolling asks for the next.
+  private let searchPageSize = 40
+  /// Every theme, loaded once and shared by theme naming and the search's
+  /// theme list. Callers that ask while it loads share the same request.
+  private var themesTask: Task<[RBTheme], any Error>?
   private var themeNames: [Int: String]?
   private var decoder: JSONDecoder {
     let decoder = JSONDecoder()
@@ -81,6 +87,31 @@ actor RebrickableCatalog: SetCatalog {
     return found
   }
 
+  func searchSets(_ query: CatalogQuery) async throws -> CatalogPage {
+    var items = [
+      URLQueryItem(name: "page_size", value: String(searchPageSize)),
+      URLQueryItem(name: "page", value: String(max(query.page, 1))),
+    ]
+    if !query.searchText.isEmpty { items.append(URLQueryItem(name: "search", value: query.searchText)) }
+    if let theme = query.theme { items.append(URLQueryItem(name: "theme_id", value: String(theme.id))) }
+    // Books, gear and other items without pieces aren't sets to build.
+    items.append(URLQueryItem(name: "min_parts", value: "1"))
+    items.append(URLQueryItem(name: "ordering", value: "-year,set_num"))
+    let page: RBPage<RBSet> = try await get("sets/", query: items)
+    var sets: [CatalogSet] = []
+    for set in page.results {
+      sets.append(try await catalogSet(set))
+    }
+    return CatalogPage(sets: sets, totalCount: page.count ?? sets.count, hasMore: page.next != nil)
+  }
+
+  func themes() async throws -> [CatalogTheme] {
+    try await loadThemes()
+      .filter { $0.parentId == nil }
+      .map { CatalogTheme(id: $0.id, name: $0.name) }
+      .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
+
   // MARK: Helpers
 
   /// Brickognize names parts by their BrickLink number. Rebrickable mostly
@@ -112,10 +143,22 @@ actor RebrickableCatalog: SetCatalog {
   private func themeName(_ themeID: Int?) async throws -> String {
     guard let themeID else { return "" }
     if themeNames == nil {
-      let themes: [RBTheme] = try await allPages("themes/", maxPages: 3)
-      themeNames = Self.topLevelThemeNames(themes)
+      themeNames = Self.topLevelThemeNames(try await loadThemes())
     }
     return themeNames?[themeID] ?? ""
+  }
+
+  private func loadThemes() async throws -> [RBTheme] {
+    if let themesTask { return try await themesTask.value }
+    let task = Task { () -> [RBTheme] in try await allPages("themes/", maxPages: 3) }
+    themesTask = task
+    do {
+      return try await task.value
+    } catch {
+      // A failed load is tried again next time.
+      themesTask = nil
+      throw error
+    }
   }
 
   static func topLevelThemeNames(_ themes: [RBTheme]) -> [Int: String] {
@@ -188,6 +231,8 @@ actor RebrickableCatalog: SetCatalog {
 
 nonisolated struct RBPage<Item: Decodable & Sendable>: Decodable, Sendable {
   var results: [Item]
+  /// How many items match across every page.
+  var count: Int?
   /// The next page's address, when there is one.
   var next: String?
 }
