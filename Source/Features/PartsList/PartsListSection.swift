@@ -64,7 +64,7 @@ struct PartsListSection: View {
           ForEach(group.lines) { line in
             PartRow(
               line: line,
-              missing: marking.map { $0.missing.count(for: line.key) },
+              missing: marking == nil ? nil : missing.count(for: line.key),
               onChange: marking == nil ? nil : { setMissing($0, for: line) }
             )
           }
