@@ -68,7 +68,7 @@ public nonisolated struct SetFinder: Sendable {
         } else if (error as? ServiceError) != ServiceError.notFound {
           firstFailure = firstFailure ?? error
         }
-        namedSets.append((item, CatalogSet(setNumber: item.itemID, name: item.name, theme: "", imageURL: item.imageURL)))
+        namedSets.append((item, Self.placeholder(for: item)))
       }
     }
 
@@ -97,6 +97,24 @@ public nonisolated struct SetFinder: Sendable {
       limit: maximumCandidates
     )
     return Result(recognized: recognized, candidates: candidates, needsCatalog: needsCatalog)
+  }
+
+  /// The sets the recognizer named outright, as the recognizer described
+  /// them, without asking the catalog. For when the catalog can't be asked
+  /// in time; owned sets still match by number.
+  public func recognizedSetsOnly(_ recognized: [RecognizedItem], ownedSetNumbers: Set<String>) -> [SetCandidate] {
+    let wholeSets = recognized.filter { $0.kind == .set && $0.confidence >= minimumConfidence }.prefix(3)
+    return Self.rank(
+      namedSets: wholeSets.map { ($0, Self.placeholder(for: $0)) },
+      setsByPiece: [],
+      ownedSetNumbers: ownedSetNumbers,
+      limit: maximumCandidates
+    )
+  }
+
+  /// A set the recognizer named, described from its own result.
+  static func placeholder(for item: RecognizedItem) -> CatalogSet {
+    CatalogSet(setNumber: item.itemID, name: item.name, theme: "", imageURL: item.imageURL)
   }
 
   /// Pure ranking, split out for tests.

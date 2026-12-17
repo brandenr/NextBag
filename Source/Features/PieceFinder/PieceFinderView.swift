@@ -10,6 +10,8 @@ struct PieceFinderView: View {
   /// Called with the set the user picks from the results, after which the
   /// sheet closes. Nil shows the results without making them tappable.
   var onSelect: ((LegoSet) -> Void)?
+  /// A part to look up as the sheet opens, such as one Visual Intelligence saw.
+  var initialPartNumber: String?
 
   @Environment(\.dismiss) private var dismiss
   @Environment(\.services) private var services
@@ -22,7 +24,8 @@ struct PieceFinderView: View {
   @State private var photoInput = PhotoInput()
   @FocusState private var isTypingNumber: Bool
 
-  init(onSelect: ((LegoSet) -> Void)? = nil) {
+  init(initialPartNumber: String? = nil, onSelect: ((LegoSet) -> Void)? = nil) {
+    self.initialPartNumber = initialPartNumber
     self.onSelect = onSelect
   }
 
@@ -76,6 +79,7 @@ struct PieceFinderView: View {
       lookUp(photo: photo)
       return .used
     }
+    .task { searchInitialPart() }
     .onDisappear {
       photoInput.cancel()
       searchTask?.cancel()
@@ -213,6 +217,13 @@ struct PieceFinderView: View {
     searchTask = Task {
       await model.look(at: data, services: current, ownedSetNumbers: owned)
     }
+  }
+
+  /// Fills in and looks up the part the sheet opened for, once.
+  private func searchInitialPart() {
+    guard let initialPartNumber, partNumber.isEmpty, model.phase == .idle, hasKey else { return }
+    partNumber = initialPartNumber
+    searchTypedNumber()
   }
 
   private func searchTypedNumber() {

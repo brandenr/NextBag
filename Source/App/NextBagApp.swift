@@ -9,12 +9,12 @@ import SwiftUI
 struct NextBagApp: App {
   @Environment(\.scenePhase) private var scenePhase
   private let store: Store
-  @State private var serviceSettings = ServiceSettings()
+  @State private var serviceSettings: ServiceSettings
   @State private var motionMonitor = BrickMotionMonitor()
   /// App-wide so a picture fill keeps going after Settings closes.
   @State private var pictureBackfill = CatalogPictureBackfill()
   @State private var syncMonitor: SyncMonitor
-  /// Takes sets that Siri, Shortcuts and Spotlight open to the window.
+  /// Takes what Siri, Shortcuts, Spotlight and Visual Intelligence open to the window.
   @State private var setNavigator: SetNavigator
   private let spotlightIndexer: SetSpotlightIndexer?
 
@@ -24,8 +24,12 @@ struct NextBagApp: App {
     _syncMonitor = State(initialValue: SyncMonitor(isEnabled: store.syncsWithICloud))
     let navigator = SetNavigator()
     _setNavigator = State(initialValue: navigator)
+    // Visual Intelligence looks pictures up with the same services as the app.
+    let settings = ServiceSettings()
+    _serviceSettings = State(initialValue: settings)
     AppDependencyManager.shared.add(dependency: store.container)
     AppDependencyManager.shared.add(dependency: navigator)
+    AppDependencyManager.shared.add(dependency: settings)
     // UI tests use a throwaway store that Spotlight must never show.
     if UITestingLaunch.isActive {
       spotlightIndexer = nil
