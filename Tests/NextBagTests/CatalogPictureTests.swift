@@ -488,7 +488,7 @@ struct CatalogLookupMemoTests {
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: memo)
     backfill.start([target], source: FixedFillSource(result: fill), available: [.picture, .details])
     await backfill.waitUntilDone()
-    #expect(!memo.isResting("70708-1"))
+    #expect(!memo.restingNeeds("70708-1").contains(.picture))
   }
 
   @Test func aSetTheCatalogDidntHaveRestsForAMonth() async {
