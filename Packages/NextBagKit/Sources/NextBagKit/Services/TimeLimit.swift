@@ -1,24 +1,39 @@
 import Foundation
+import Synchronization
 
 /// Gives a piece of async work a deadline, for callers that must answer
 /// quickly (Visual Intelligence waits on its results) and would rather show
 /// less than show nothing.
 public nonisolated enum TimeLimit {
   /// The operation's result, or nil when it didn't finish within `limit`.
-  /// The operation is cancelled when time runs out; an error it throws
-  /// before then is rethrown.
+  /// When time runs out the operation is cancelled and left to wind down on
+  /// its own: the answer doesn't wait for work that ignores cancellation
+  /// (such as a shared request another caller started). An error the
+  /// operation throws before the deadline is rethrown, and cancelling the
+  /// caller throws `CancellationError`.
   public static func run<T: Sendable>(
     _ limit: Duration,
     _ operation: @escaping @Sendable () async throws -> T
   ) async throws -> T? {
-    try await withThrowingTaskGroup(of: T?.self) { group in
-      group.addTask { try await operation() }
-      group.addTask {
-        try await Task.sleep(for: limit)
-        return nil
+    let race = Race<T>()
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        race.start(continuation)
+        let work = Task {
+          do {
+            race.finish(.success(try await operation()))
+          } catch {
+            race.finish(.failure(error))
+          }
+        }
+        let timer = Task {
+          try? await Task.sleep(for: limit)
+          race.finish(.success(nil))
+        }
+        race.track(work, timer)
       }
-      defer { group.cancelAll() }
-      return try await group.next() ?? nil
+    } onCancel: {
+      race.finish(.failure(CancellationError()))
     }
   }
 }
@@ -32,5 +47,49 @@ nonisolated extension TimeLimit {
     } catch {
       return nil
     }
+  }
+}
+
+/// The first of the operation, the timer and the caller's cancellation to
+/// finish answers; the others are cancelled and ignored.
+private nonisolated final class Race<T: Sendable>: Sendable {
+  private struct State {
+    var continuation: CheckedContinuation<T?, any Error>?
+    var outcome: Result<T?, any Error>?
+    var tasks: [Task<Void, Never>] = []
+  }
+
+  private let state = Mutex(State())
+
+  func start(_ continuation: CheckedContinuation<T?, any Error>) {
+    // The caller can be cancelled before the continuation exists.
+    let early = state.withLock { state -> Result<T?, any Error>? in
+      if let outcome = state.outcome { return outcome }
+      state.continuation = continuation
+      return nil
+    }
+    if let early { continuation.resume(with: early) }
+  }
+
+  func track(_ tasks: Task<Void, Never>...) {
+    let finished = state.withLock { state -> Bool in
+      if state.outcome != nil { return true }
+      state.tasks = tasks
+      return false
+    }
+    if finished { tasks.forEach { $0.cancel() } }
+  }
+
+  func finish(_ outcome: Result<T?, any Error>) {
+    let (continuation, tasks) = state.withLock { state -> (CheckedContinuation<T?, any Error>?, [Task<Void, Never>]) in
+      guard state.outcome == nil else { return (nil, []) }
+      state.outcome = outcome
+      let taken = (state.continuation, state.tasks)
+      state.continuation = nil
+      state.tasks = []
+      return taken
+    }
+    tasks.forEach { $0.cancel() }
+    continuation?.resume(with: outcome)
   }
 }

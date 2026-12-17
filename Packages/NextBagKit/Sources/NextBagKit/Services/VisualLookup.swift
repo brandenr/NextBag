@@ -44,7 +44,10 @@ public nonisolated struct VisualLookup: Sendable {
   /// The results for an image already shrunk for upload
   /// (`PhotoSetSearch.upload(from:)`).
   public func matches(upload: Data, ownedSetNumbers: Set<String>) async -> [VisualMatch] {
-    let search = search
+    // Owned sets are put first below, so the finder mustn't cut the list
+    // by score before that; `maximumSets` caps it afterwards.
+    var search = search
+    search.finder.maximumCandidates = .max
     let recognized: [RecognizedItem]
     do {
       recognized = try await TimeLimit.run(recognitionLimit) { try await search.recognize(upload: upload) } ?? []

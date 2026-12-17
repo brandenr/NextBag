@@ -91,6 +91,32 @@ struct TimeLimitTests {
     #expect(value == .some(nil))
   }
 
+  @Test func theDeadlineDoesNotWaitForWorkThatIgnoresCancellation() async throws {
+    // Like a shared request another caller started: awaiting its value
+    // doesn't stop when this caller is cancelled.
+    let shared = Task.detached { () -> Int in
+      try? await Task.sleep(for: .seconds(3))
+      return 1
+    }
+    let clock = ContinuousClock()
+    let start = clock.now
+    let value = try await TimeLimit.run(.milliseconds(50)) { await shared.value }
+    #expect(value == nil)
+    #expect(clock.now - start < .seconds(2))
+    shared.cancel()
+  }
+
+  @Test func cancellingTheCallerThrows() async {
+    let caller = Task {
+      try await TimeLimit.run(.seconds(30)) { () async throws -> Int in
+        try await Task.sleep(for: .seconds(30))
+        return 1
+      }
+    }
+    caller.cancel()
+    await #expect(throws: CancellationError.self) { try await caller.value }
+  }
+
   @Test func aFailureIsThrown() async {
     await #expect(throws: ServiceError.self) {
       try await TimeLimit.run(.seconds(5)) { () async throws -> Int in throw ServiceError.notFound }
@@ -193,6 +219,19 @@ struct VisualLookupTests {
     let pieces = matches.compactMap { if case .piece(let item) = $0 { item.itemID } else { nil } }
     #expect(matches.count == 7)
     #expect(pieces == ["a", "b"])
+  }
+
+  @Test func anOwnedSetIsKeptPastTheStrongerCatalogMatches() async {
+    // 35 strong catalog matches would push a weak owned match past the
+    // finder's usual 30-candidate cut before owned sets go first.
+    let strong = (1...35).map { catalogSet("\(2000 + $0)-1") }
+    let weak = (1...99).map { catalogSet("\(5000 + $0)-1") } + [catalogSet("99999-1", "Owned")]
+    let catalog = FakeCatalog(setsByPart: ["a": strong, "b": weak])
+    let recognizer = FakeRecognizer(items: [part("a", 0.95), part("b", 0.3)])
+    let lookup = VisualLookup(search: search(recognizer, catalog))
+    let matches = await lookup.matches(upload: Data([1]), ownedSetNumbers: ["99999"])
+
+    #expect(matches.first == .ownedSet(catalogSet("99999-1", "Owned")))
   }
 
   @Test func aFailedRecognitionGivesNothing() async {

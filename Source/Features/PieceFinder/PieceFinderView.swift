@@ -21,6 +21,9 @@ struct PieceFinderView: View {
   @State private var model = PieceFinderModel()
   @State private var searchTask: Task<Void, Never>?
   @State private var partNumber = ""
+  /// The part the sheet opened for has been looked up (or replaced by the
+  /// person), so it isn't searched again.
+  @State private var initialPartHandled = false
   @State private var photoInput = PhotoInput()
   @FocusState private var isTypingNumber: Bool
 
@@ -79,7 +82,9 @@ struct PieceFinderView: View {
       lookUp(photo: photo)
       return .used
     }
-    .task { searchInitialPart() }
+    // Runs again when a key is added, so the part waiting in the field gets
+    // looked up then.
+    .task(id: hasKey) { searchInitialPart() }
     .onDisappear {
       photoInput.cancel()
       searchTask?.cancel()
@@ -219,10 +224,14 @@ struct PieceFinderView: View {
     }
   }
 
-  /// Fills in and looks up the part the sheet opened for, once.
+  /// Fills in the part the sheet opened for, and looks it up once a key is
+  /// there, unless the person has typed another number or started a search.
   private func searchInitialPart() {
-    guard let initialPartNumber, partNumber.isEmpty, model.phase == .idle, hasKey else { return }
-    partNumber = initialPartNumber
+    guard let initialPartNumber, !initialPartHandled else { return }
+    if partNumber.isEmpty { partNumber = initialPartNumber }
+    guard hasKey else { return }
+    initialPartHandled = true
+    guard partNumber == initialPartNumber, model.phase == .idle else { return }
     searchTypedNumber()
   }
 
