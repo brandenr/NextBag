@@ -125,6 +125,7 @@ struct ContentView: View {
     .environment(pendingDeletes)
     .focusedSceneValue(\.collectionActions, CollectionActions(addSet: { isAddingSet = true }))
     .onChange(of: selection) { oneSetFocus = nil }
+    .opensRequestedSets(from: sets, selection: $selection)
     .onChange(of: scenePhase) { _, phase in
       // Don't leave a delete hanging while the app is away.
       if phase != .active { pendingDeletes.commitNow() }

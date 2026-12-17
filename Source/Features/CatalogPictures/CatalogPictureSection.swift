@@ -21,13 +21,16 @@ struct CatalogPictureSection: View {
     if hasBricksetKey { needs.insert(.instructions) }
     return needs
   }
-  private var missingCount: Int { CatalogPictureBackfill.missingCount(in: sets, available: available) }
+  private var missingCount: Int { backfill?.missingCount(in: sets, available: available) ?? 0 }
+  /// Sets the catalogs had nothing more for lately, left until the next try.
+  private var restingCount: Int { backfill?.memo.restingCount(in: sets, available: available) ?? 0 }
   private var currentServices: AppServices { settings?.services ?? services }
 
   var body: some View {
     // Walks every set's photos and details, so it's worked out once per
     // redraw; while a run is going the section redraws after every set.
     let missing = missingCount
+    let resting = restingCount
     return Section {
       if let backfill {
         if case .running(let done, let total) = backfill.phase {
@@ -67,27 +70,33 @@ struct CatalogPictureSection: View {
     } header: {
       Text("Fill In Sets")
     } footer: {
-      Text(footer(missing: missing))
+      Text(footer(missing: missing, resting: resting))
     }
   }
 
-  private func footer(missing missingCount: Int) -> String {
+  private func footer(missing missingCount: Int, resting restingCount: Int) -> String {
     guard hasKey else {
       let noKey = String(localized: "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets.")
       guard hasBricksetKey else { return noKey }
       return noKey + " " + String(localized: "With your Brickset key, instruction links can be filled in now.")
     }
-    let count = missingCount == 0
-      ? String(localized: "Every set with a number is filled in.")
-      : String(localized: "\(missingCount) sets have something missing.")
+    let count: String? = switch (missingCount, restingCount) {
+    case (0, 0): String(localized: "Every set with a number is filled in.")
+    case (0, _): nil
+    default: String(localized: "\(missingCount) sets have something missing.")
+    }
+    let resting = restingCount == 0
+      ? nil
+      : String(localized: "\(restingCount) sets the catalogs had nothing more for are skipped for up to a month.")
     let instructions = hasBricksetKey
       ? String(localized: "Instruction links come from Brickset.")
       : String(localized: "Add a Brickset key to fill in instructions too.")
     return [
       count,
+      resting,
       String(localized: "Pictures, piece counts and empty names or themes come from Rebrickable, about one set a second. Only empty details are filled, so your own edits stay."),
       instructions,
       String(localized: "Pictures are saved with the set's photos, where you can delete them, and your own photos always show first."),
-    ].joined(separator: " ")
+    ].compactMap(\.self).joined(separator: " ")
   }
 }

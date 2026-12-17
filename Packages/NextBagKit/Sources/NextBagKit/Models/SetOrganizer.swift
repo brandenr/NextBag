@@ -197,8 +197,14 @@ public nonisolated enum SetOrganizer {
     case .setNumber:
       return items.isEmpty ? [] : [SetSection(title: String(localized: "All sets", bundle: .module), items: items.sorted { bySetNumber($0, $1) })]
     case .recentlyWorkedOn:
-      return items.isEmpty ? [] : [SetSection(title: String(localized: "Recently worked on", bundle: .module), items: items.sorted { byRecentWork($0, $1) })]
+      return items.isEmpty ? [] : [SetSection(title: String(localized: "Recently worked on", bundle: .module), items: recentlyWorkedOn(items))]
     }
+  }
+
+  /// Sets worked on most recently first, as the Recently worked on list and
+  /// Siri order them.
+  public static func recentlyWorkedOn<Item: SetSortable>(_ items: [Item]) -> [Item] {
+    items.sorted { byRecentWork($0, $1) }
   }
 
   /// When a set was last worked on, or added if it never was.

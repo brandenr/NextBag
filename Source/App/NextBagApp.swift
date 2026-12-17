@@ -1,3 +1,5 @@
+import AppIntents
+import NextBagIntents
 import NextBagKit
 import OSLog
 import SwiftData
@@ -12,11 +14,29 @@ struct NextBagApp: App {
   /// App-wide so a picture fill keeps going after Settings closes.
   @State private var pictureBackfill = CatalogPictureBackfill()
   @State private var syncMonitor: SyncMonitor
+  /// Takes sets that Siri, Shortcuts and Spotlight open to the window.
+  @State private var setNavigator: SetNavigator
+  private let spotlightIndexer: SetSpotlightIndexer?
 
   init() {
     let store = Self.openStore()
     self.store = store
     _syncMonitor = State(initialValue: SyncMonitor(isEnabled: store.syncsWithICloud))
+    let navigator = SetNavigator()
+    _setNavigator = State(initialValue: navigator)
+    AppDependencyManager.shared.add(dependency: store.container)
+    AppDependencyManager.shared.add(dependency: navigator)
+    // UI tests use a throwaway store that Spotlight must never show.
+    if UITestingLaunch.isActive {
+      spotlightIndexer = nil
+    } else {
+      let indexer = SetSpotlightIndexer(container: store.container) {
+        // Siri learns new set names for the phrases from the same change.
+        NextBagShortcuts.updateAppShortcutParameters()
+      }
+      indexer.start()
+      spotlightIndexer = indexer
+    }
   }
 
   var body: some Scene {
@@ -29,6 +49,7 @@ struct NextBagApp: App {
         .environment(motionMonitor)
         .environment(pictureBackfill)
         .environment(syncMonitor)
+        .environment(setNavigator)
     }
     .modelContainer(store.container)
     .commands { CollectionCommands() }

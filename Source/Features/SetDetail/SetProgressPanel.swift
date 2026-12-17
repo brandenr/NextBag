@@ -29,15 +29,7 @@ struct SetProgressPanel: View {
 
   private var color: BrickColor { .forTheme(set.theme) }
   private var status: BuildStatus { BuildStatus(progress: set.buildProgress) }
-  private var statusText: String {
-    if !set.kind.tracksProgress { return set.kind.statusTitle }
-    if set.tracksBags {
-      return set.bagsDone >= set.bagCount
-        ? String(localized: "All bags built")
-        : String(localized: "Bag \(set.bagsDone + 1) of \(set.bagCount)")
-    }
-    return status.title
-  }
+  private var statusText: String { self.set.progressSummary.statusTitle }
 
   var body: some View {
     BrickCard(color: color) {

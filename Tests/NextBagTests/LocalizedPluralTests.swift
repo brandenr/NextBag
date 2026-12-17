@@ -15,6 +15,8 @@ struct LocalizedPluralTests {
     #expect(String(localized: "Delete \(1) Sets") == "Delete Set")
     #expect(String(localized: "Its \(1) photos go too.") == "Its photo goes too.")
     #expect(String(localized: "\(1) photos couldn't be loaded.") == "One photo couldn't be loaded.")
+    #expect(String(localized: "\(1) sets the catalogs had nothing more for are skipped for up to a month.")
+      == "1 set the catalogs had nothing more for is skipped for up to a month.")
   }
 
   @Test func appCatalogKeepsThePluralForMore() {
@@ -28,5 +30,7 @@ struct LocalizedPluralTests {
   @Test func packageCatalogIsBundled() {
     #expect(CollectionCounts(newBuilds: 1).newBuildSummary == "1 new build")
     #expect(CollectionCounts(newBuilds: 2).newBuildSummary == "2 new builds")
+    #expect(AddBagOutcome.allBuilt(count: 1).answer(setName: "Falcon") == "The 1 bag of Falcon is built already.")
+    #expect(SetProgressSummary(name: "Falcon", kind: .newBuild, progress: 1, bagsDone: 1, bagCount: 1).spokenProgress == "Its 1 bag is built.")
   }
 }

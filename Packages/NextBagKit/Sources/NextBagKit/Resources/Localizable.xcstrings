@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld more sets are under way." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more set is under way."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more sets are under way."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld new builds" : {
       "localizations" : {
         "en" : {
@@ -28,8 +50,54 @@
     "A new set you're building from its numbered bags. It tracks which bag you're on." : {},
     "A set that's still built, so it has no rebuild progress. Any progress it had is kept if you switch it back." : {},
     "A set you're rebuilding from loose pieces. It tracks progress in percent." : {},
+    "All %lld bags are built." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld bag is built."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All %lld bags are built."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "All %lld bags of %@ are built already." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The %lld bag of %@ is built already."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "All %lld bags of %@ are built already."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "All Sets" : {},
+    "All bags built" : {},
     "All sets" : {},
+    "Bag %lld of %lld" : {},
     "Building" : {},
     "Built Set" : {},
     "Built Sets" : {},
@@ -39,6 +107,28 @@
     "New Builds" : {},
     "Not started" : {},
     "Not syncing with iCloud" : {},
+    "Nothing's under way right now. %lld sets are waiting to be started." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nothing's under way right now. %lld set is waiting to be started."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nothing's under way right now. %lld sets are waiting to be started."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Progress" : {},
     "Project Set" : {},
     "Project Sets" : {},

@@ -44,11 +44,15 @@ final class CatalogPictureBackfill {
   private let pace: Duration
   /// Most sets fetched at once.
   private let maxConcurrent: Int
+  /// Sets the catalogs had nothing for lately, left out of the count and
+  /// the runs for a while.
+  @ObservationIgnored let memo: CatalogLookupMemo
   @ObservationIgnored private var task: Task<Void, Never>?
 
-  init(pace: Duration = .seconds(1), maxConcurrent: Int = 4) {
+  init(pace: Duration = .seconds(1), maxConcurrent: Int = 4, memo: CatalogLookupMemo = CatalogLookupMemo()) {
     self.pace = pace
     self.maxConcurrent = max(1, maxConcurrent)
+    self.memo = memo
   }
 
   var isRunning: Bool {
@@ -57,8 +61,8 @@ final class CatalogPictureBackfill {
   }
 
   /// How many of these sets a run would look up for what `available` covers.
-  static func missingCount(in targets: [any CatalogPictureTarget], available: CatalogNeeds = .picture) -> Int {
-    targets.count { !$0.catalogNeeds.isDisjoint(with: available) }
+  func missingCount(in targets: [any CatalogPictureTarget], available: CatalogNeeds = .picture) -> Int {
+    targets.count { !memo.lookupNeeds(for: $0, available: available).isEmpty }
   }
 
   /// Starts filling every set that needs something `available` covers
@@ -66,7 +70,7 @@ final class CatalogPictureBackfill {
   /// key). Does nothing while a run is going.
   func start(_ targets: [any CatalogPictureTarget], source: any SetPictureSource, available: CatalogNeeds = .picture) {
     guard !isRunning, !available.isEmpty else { return }
-    let queue = targets.filter { !$0.catalogNeeds.isDisjoint(with: available) }
+    let queue = targets.filter { !memo.lookupNeeds(for: $0, available: available).isEmpty }
     phase = .running(done: 0, total: queue.count)
     stoppedBy = "Rebrickable"
     task = Task { await run(queue, source: source, available: available) }
@@ -86,6 +90,8 @@ final class CatalogPictureBackfill {
     let index: Int
     /// The set number the lookup was for.
     let requested: String
+    /// What it asked for.
+    let needs: CatalogNeeds
     let result: Result<CatalogFill, any Error>
   }
 
@@ -107,7 +113,7 @@ final class CatalogPictureBackfill {
           nextIndex += 1
           let target = queue[index]
           // Skip sets filled in meanwhile, without spending a lookup.
-          let needs = target.catalogNeeds.intersection(available)
+          let needs = memo.lookupNeeds(for: target, available: available)
           guard !needs.isEmpty else {
             done += 1
             phase = .running(done: done, total: queue.count)
@@ -120,9 +126,9 @@ final class CatalogPictureBackfill {
           let requested = target.setNumber
           group.addTask {
             do {
-              return Fetched(index: index, requested: requested, result: .success(try await source.fill(forSetNumber: requested, needs: needs)))
+              return Fetched(index: index, requested: requested, needs: needs, result: .success(try await source.fill(forSetNumber: requested, needs: needs)))
             } catch {
-              return Fetched(index: index, requested: requested, result: .failure(error))
+              return Fetched(index: index, requested: requested, needs: needs, result: .failure(error))
             }
           }
           running += 1
@@ -131,13 +137,14 @@ final class CatalogPictureBackfill {
         running -= 1
         switch fetched.result {
         case .success(let fill):
-          keep(fill, for: queue[fetched.index], requested: fetched.requested, in: &summary)
+          keep(fill, for: queue[fetched.index], requested: fetched.requested, needs: fetched.needs, in: &summary)
         case .failure(let error):
           if let reason = Self.stopReason(for: error) {
             stopReason = reason
             if error is CatalogPictureFetcher.InstructionsServiceError { stoppedBy = "Brickset" }
           } else if error as? ServiceError == .notFound {
             summary.notFound += 1
+            memo.record(fetched.requested, asked: fetched.needs, stillNeeds: fetched.needs)
           } else {
             summary.failed += 1
           }
@@ -152,7 +159,7 @@ final class CatalogPictureBackfill {
       group.cancelAll()
       for await fetched in group {
         if case .success(let fill) = fetched.result {
-          keep(fill, for: queue[fetched.index], requested: fetched.requested, in: &summary)
+          keep(fill, for: queue[fetched.index], requested: fetched.requested, needs: fetched.needs, in: &summary)
         }
       }
     }
@@ -166,10 +173,18 @@ final class CatalogPictureBackfill {
 
   /// Saves what arrived, even if the run was cancelled meanwhile, but not
   /// for a number the set no longer has. A later fill looks up the new number.
-  private func keep(_ fill: CatalogFill, for target: any CatalogPictureTarget, requested: String, in summary: inout Summary) {
-    guard target.setNumber == requested, !target.catalogNeeds.isEmpty else { return }
+  /// What a set still lacks of what it asked for rests until the memo's
+  /// wait ends, except a picture that only failed to download.
+  private func keep(_ fill: CatalogFill, for target: any CatalogPictureTarget, requested: String, needs: CatalogNeeds, in summary: inout Summary) {
+    guard target.setNumber == requested else { return }
+    let asked = fill.pictureDownloadFailed ? needs.subtracting(.picture) : needs
+    guard !target.catalogNeeds.isEmpty else {
+      memo.record(requested, asked: asked, stillNeeds: [])
+      return
+    }
     do {
       if try target.applyCatalogFill(fill) { summary.added += 1 }
+      memo.record(requested, asked: asked, stillNeeds: target.catalogNeeds.intersection(asked))
     } catch {
       summary.failed += 1
     }

@@ -47,6 +47,9 @@ public nonisolated struct CatalogFill: Sendable {
   public var details: CatalogSet?
   public var picture: Data?
   public var booklets: [InstructionBooklet]?
+  /// The catalog has a picture, but downloading it failed in a way a later
+  /// try may not (a timeout, a server error). Such a set isn't left to rest.
+  public var pictureDownloadFailed = false
 
   public init(details: CatalogSet? = nil, picture: Data? = nil, booklets: [InstructionBooklet]? = nil) {
     self.details = details
@@ -127,6 +130,7 @@ public nonisolated struct CatalogPictureFetcher: SetPictureSource {
           } catch {
             // Without details to keep, a missing picture is the set's result.
             if !needs.contains(.details) || ServiceFailure(error).stopsEverySet { throw error }
+            fill.pictureDownloadFailed = error as? ServiceError != .notFound
           }
         }
       } catch ServiceError.notFound where needs.contains(.instructions) && instructions != nil {
