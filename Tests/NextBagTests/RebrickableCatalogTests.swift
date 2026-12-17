@@ -113,4 +113,84 @@ struct RebrickableCatalogTests {
     #expect(RebrickableCatalog.kind(ofPartNamed: "Tile 1 x 2", printOf: "3069b") == .printed)
     #expect(RebrickableCatalog.kind(ofPartNamed: "Brick 2 x 4", printOf: nil) == .brick)
   }
+
+  // MARK: Catalog search
+
+  private let searchQuery = "page_size=40&page=1&search=falcon&theme_id=158&min_parts=1&ordering=-year,set_num"
+
+  @Test func searchesTheWholeCatalogWithTopLevelThemes() async throws {
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets?\(searchQuery)": [.init(status: 200, body: """
+      {"count": 41, "next": "https://rebrickable.com/api/v3/lego/sets/?page=2", "results": [\(set("75192-1", name: "Millennium Falcon", theme: 171, parts: 7541))]}
+      """)],
+      "/api/v3/lego/themes?page_size=1000": [.init(status: 200, body: themes)],
+    ])
+    let catalog = RebrickableCatalog(apiKey: "secret", http: http, retryDelay: .zero)
+
+    let page = try await catalog.searchSets(CatalogQuery(text: "  falcon ", theme: CatalogTheme(id: 158, name: "Star Wars")))
+
+    #expect(page.totalCount == 41)
+    #expect(page.hasMore)
+    let found = try #require(page.sets.first)
+    #expect(found.setNumber == "75192-1")
+    #expect(found.theme == "Star Wars")
+    #expect(found.year == 2021)
+    #expect(found.pieceCount == 7541)
+    #expect(found.imageURL?.absoluteString == "https://cdn.example.com/75192-1.jpg")
+    #expect(http.requests.first?.value(forHTTPHeaderField: "Authorization") == "key secret")
+  }
+
+  @Test func browsingAThemeSendsNoWordsAndLaterPagesAskForTheirNumber() async throws {
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets?page_size=40&page=3&theme_id=494&min_parts=1&ordering=-year,set_num": [.init(status: 200, body: """
+      {"count": 81, "next": null, "results": [\(set("41165-1", name: "Anna's Canoe Expedition", theme: 494))]}
+      """)],
+      "/api/v3/lego/themes?page_size=1000": [.init(status: 200, body: themes)],
+    ])
+    let catalog = RebrickableCatalog(apiKey: "k", http: http, retryDelay: .zero)
+
+    let page = try await catalog.searchSets(CatalogQuery(text: " ", theme: CatalogTheme(id: 494, name: "Friends"), page: 3))
+
+    #expect(page.sets.map(\.name) == ["Anna's Canoe Expedition"])
+    #expect(page.sets.first?.theme == "Friends")
+    #expect(!page.hasMore)
+  }
+
+  @Test func searchWithARejectedKeyReadsAsMissing() async {
+    let http = FakeHTTPClient(["/api/v3/lego/sets?\(searchQuery)": [.init(status: 403, body: "{}")]])
+    let catalog = RebrickableCatalog(apiKey: "bad", http: http, retryDelay: .zero)
+    await #expect(throws: ServiceError.notConfigured(feature: "Rebrickable key")) {
+      try await catalog.searchSets(CatalogQuery(text: "falcon", theme: CatalogTheme(id: 158, name: "Star Wars")))
+    }
+  }
+
+  @Test func themeListIsTopLevelOnlyInNameOrderAndLoadsOnce() async throws {
+    let http = FakeHTTPClient([
+      "/api/v3/lego/sets/75316-1": [.init(status: 200, body: set("75316-1", name: "Mandalorian Starfighter", theme: 171))],
+      "/api/v3/lego/themes?page_size=1000": [.init(status: 200, body: themes)],
+    ])
+    let catalog = RebrickableCatalog(apiKey: "k", http: http, retryDelay: .zero)
+
+    _ = try await catalog.set(number: "75316")
+    let themeList = try await catalog.themes()
+
+    #expect(themeList == [CatalogTheme(id: 494, name: "Friends"), CatalogTheme(id: 158, name: "Star Wars")])
+    #expect(http.requests.filter { $0.url?.path().contains("/themes") == true }.count == 1)
+  }
+
+  @Test func anUnconfiguredCatalogCantSearch() async {
+    let unconfigured = AppServices.unconfigured.catalog
+    await #expect(throws: ServiceError.notConfigured(feature: "Set catalog")) {
+      try await unconfigured.searchSets(CatalogQuery(text: "falcon"))
+    }
+    await #expect(throws: ServiceError.notConfigured(feature: "Set catalog")) {
+      try await unconfigured.themes()
+    }
+  }
+
+  @Test func aQueryIsEmptyWithoutWordsOrATheme() {
+    #expect(CatalogQuery(text: "  ").isEmpty)
+    #expect(!CatalogQuery(text: "21335").isEmpty)
+    #expect(!CatalogQuery(theme: CatalogTheme(id: 1, name: "Technic")).isEmpty)
+  }
 }

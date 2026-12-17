@@ -49,15 +49,16 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Features/SetEditor/` | The add and edit sheet (`SetEditorView`), its field sections (`SetEditorFields`), `CatalogDetailsFill` (fill from the catalog) and `SavedSetState` (undoes a failed save) |
 | `Source/Features/Settings/` | Settings sheet and `ServiceKeyForm` (one form for each `ServiceKey`: Rebrickable, Brickset) |
 | `Source/Shared/` | Pieces several features use: `PendingDeletes`, `UndoToast` and `ModelContext.deleteWithUndo`, preview sample data (`SampleData`, used as `#Preview(traits: .sampleData)`), `ServicesEnvironment` (the `\.services` environment value) |
-| `Source/Shared/Photos/` | `PhotoInput` and its buttons and `.photoInput` modifier (library, iOS camera through `CameraPicker`, loading, limits, downscale), `SetPhotoImage` and `StoredImage`, `SetThumbnail` |
+| `Source/Shared/Photos/` | `PhotoInput` and its buttons and `.photoInput` modifier (library, iOS camera through `CameraPicker`, loading, limits, downscale), `SetPhotoImage` and `StoredImage`, `SetThumbnail`, `CatalogThumbnail` (a catalog picture from its web address, for set and part rows) |
 | `Kit/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` (read through `\.services`), `ServiceError` and `ServiceFailure` (`CatalogTypes.swift`), `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings`, `ServiceKey` and `KeychainStore` (the Rebrickable and Brickset keys), `SettingsKey` (every `@AppStorage`/`UserDefaults` key), `ImageDownscaler` |
-| `Kit/Services/Rebrickable/`, `Kit/Services/Brickognize/`, `Kit/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
+| `Kit/Services/Rebrickable/`, `Kit/Services/Brickognize/`, `Kit/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key; also searches the whole catalog with `searchSets(_:)` and lists top-level `themes()`), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
 | `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogLookupMemo` (in `Kit/Services/`) leaves out sets the catalog had nothing for, for a month. `CatalogPictureFetcher` and `CatalogPictureTarget` (in `Kit/Services/`) look one set up |
 | `Packages/NextBagKit/Sources/NextBagIntents/` | Siri, Shortcuts and Spotlight, in their own module (`NextBagIntents`, part of the `NextBagKit` product) because App Intents types must be nonisolated: `SetEntity` (an `IndexedEntity`, ID from the set's `PersistentIdentifier`, `SetEntityID`) and `SetEntityQuery`, the `OpenSetIntent`, `AddBagIntent` and `CurrentBuildIntent` actions (in `SetIntents.swift`, with `NextBagIntentsPackage`), `SetNavigator` (hands "open this set" to the window) and `SetSpotlightIndexer` (indexes sets at launch and after each save or iCloud download, removes deleted ones). In the package so a widget can reuse them |
 | `Kit/Models/SetProgressSummary.swift`, `AddBagOutcome.swift` | Where one set's build stands as plain values: the status line ("Bag 3 of 8"), Siri's sentence and the "What am I building?" answer, shared by the set page, Siri and Spotlight; `LegoSet.addNextBag()` and what Siri says about it |
 | `Source/Features/Shortcuts/` | `NextBagShortcuts` (the Siri phrases), the app's `AppIntentsPackage` and `opensRequestedSets` (shows the set Siri or Spotlight asked for) |
 | `Source/Features/PartsList/` | The set page's parts list with stickers and printed parts, and missing-piece counts |
 | `Source/Features/PieceFinder/` | "Which of my sets is this piece from": photo or part number, owned sets only |
+| `Source/Features/CatalogSearch/` | "Find a Set" (More menu): search every set in the catalog by name, number or top-level theme, owned or not. `CatalogSearchModel` waits for typing to pause, drops replaced searches, pages on scroll and marks owned sets (`OwnedSetMatcher.normalized`); `CatalogSetRow` is one result |
 | `Source/Features/Instructions/` | The set page's instruction booklets and the in-app PDF reader |
 | `Source/Features/Import/` | Import sets from a pasted list or a Rebrickable CSV |
 | `Source/Features/BoxScan/` | Read a set number off a box with the camera (iOS, Live Text) |
@@ -330,3 +331,5 @@ by hand, so the look and motion stay consistent:
    an App Group and portal setup), and sharing one collection between people
    (needs the CloudKit shared database).
 4. Camera capture straight into a set's photos.
+5. Wishlist and store deals (plan issue 22). Done: catalog search, "Find a
+   Set" (issue 23). Next: a set page for sets you don't own (issue 24).

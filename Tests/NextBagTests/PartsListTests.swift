@@ -135,7 +135,7 @@ struct PartsListRulesTests {
 
 // MARK: - Loading
 
-private nonisolated struct PartsCatalog: SetCatalog {
+private nonisolated struct PartsCatalog: PartialSetCatalog {
   var partsBySet: [String: [CatalogPart]] = [:]
   var failure: ServiceError?
 

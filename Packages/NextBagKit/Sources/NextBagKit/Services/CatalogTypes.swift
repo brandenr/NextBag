@@ -19,6 +19,53 @@ public nonisolated struct CatalogSet: Hashable, Sendable {
   }
 }
 
+/// A top-level catalog theme, such as "Star Wars", for narrowing a search.
+public nonisolated struct CatalogTheme: Hashable, Sendable, Identifiable {
+  /// The catalog's own ID for the theme.
+  public var id: Int
+  public var name: String
+
+  public init(id: Int, name: String) {
+    self.id = id
+    self.name = name
+  }
+}
+
+/// What to look for in the whole catalog: words or a set number, a theme,
+/// or both. Pages count from 1.
+public nonisolated struct CatalogQuery: Hashable, Sendable {
+  public var text: String
+  public var theme: CatalogTheme?
+  public var page: Int
+
+  public init(text: String = "", theme: CatalogTheme? = nil, page: Int = 1) {
+    self.text = text
+    self.theme = theme
+    self.page = page
+  }
+
+  /// The words searched for, without surrounding spaces.
+  public var searchText: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  /// Whether there's anything to search for: some words, or a theme to browse.
+  public var isEmpty: Bool { searchText.isEmpty && theme == nil }
+}
+
+/// One page of catalog search results.
+public nonisolated struct CatalogPage: Hashable, Sendable {
+  public var sets: [CatalogSet]
+  /// How many sets match in all, across every page.
+  public var totalCount: Int
+  /// Whether a later page has more.
+  public var hasMore: Bool
+
+  public init(sets: [CatalogSet], totalCount: Int, hasMore: Bool) {
+    self.sets = sets
+    self.totalCount = totalCount
+    self.hasMore = hasMore
+  }
+}
+
 /// One line of a set's parts list. Stickers and printed pieces are parts too.
 public nonisolated struct CatalogPart: Hashable, Sendable {
   public nonisolated enum Kind: String, Hashable, Sendable {

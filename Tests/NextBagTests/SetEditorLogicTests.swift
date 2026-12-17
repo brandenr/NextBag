@@ -46,7 +46,7 @@ struct SavedSetStateTests {
   }
 }
 
-private nonisolated struct OneSetCatalog: SetCatalog {
+private nonisolated struct OneSetCatalog: PartialSetCatalog {
   var error: ServiceError?
 
   func set(number: String) async throws -> CatalogSet {

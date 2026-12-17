@@ -10,6 +10,10 @@ public nonisolated protocol SetCatalog: Sendable {
   func parts(inSet setNumber: String) async throws -> [CatalogPart]
   /// Sets that contain a part, for "which of my sets is this piece from?".
   func sets(containingPart partNumber: String) async throws -> [CatalogSet]
+  /// One page of every set in the catalog that matches, owned or not.
+  func searchSets(_ query: CatalogQuery) async throws -> CatalogPage
+  /// The top-level themes, by name, for narrowing a search.
+  func themes() async throws -> [CatalogTheme]
 }
 
 /// Instruction booklets (planned source: Brickset).

@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 // MARK: - Fakes
 
 /// A catalog that knows a few sets and their picture addresses.
-private nonisolated struct PictureCatalog: SetCatalog {
+private nonisolated struct PictureCatalog: PartialSetCatalog {
   var imageURLs: [String: URL?] = [:]
   var notConfigured = false
 

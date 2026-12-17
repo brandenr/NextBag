@@ -180,15 +180,7 @@ private struct PartRow: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      AsyncImage(url: line.part.imageURL) { image in
-        image.resizable().aspectRatio(contentMode: .fit)
-      } placeholder: {
-        Image(systemName: "puzzlepiece")
-          .foregroundStyle(BrickPalette.inkSecondary)
-      }
-      .frame(width: 44, height: 44)
-      .background(BrickPalette.tile, in: .rect(cornerRadius: 6))
-      .accessibilityHidden(true)
+      CatalogThumbnail(url: line.part.imageURL, placeholder: "puzzlepiece", edge: 44)
 
       VStack(alignment: .leading, spacing: 3) {
         Text(line.part.name)

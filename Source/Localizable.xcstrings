@@ -388,6 +388,7 @@
     "Add brick" : {},
     "Add or check your Brickset key in Settings to find instructions." : {},
     "Add or check your Rebrickable key in Settings to look up sets." : {},
+    "Add or check your Rebrickable key in Settings to search the catalog." : {},
     "Add or check your Rebrickable key in Settings to see this set's parts." : {},
     "Add or check your Rebrickable key in Settings to see which of your sets have this piece." : {},
     "Add or check your Rebrickable key to see which sets these pieces come from." : {},
@@ -395,6 +396,7 @@
     "Add the set's number to look up its parts." : {},
     "Add your %@ key to fill in sets." : {},
     "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets." : {},
+    "Add your Rebrickable key in Settings to look up any LEGO set." : {},
     "Add your Rebrickable key in Settings to look up which of your sets have a piece." : {},
     "Added %lld sets." : {
       "localizations" : {
@@ -419,6 +421,7 @@
       }
     },
     "Adding sets" : {},
+    "All Themes" : {},
     "Already added" : {},
     "Another Photo" : {},
     "Anything else about this set…" : {},
@@ -526,6 +529,7 @@
     "Filling in sets: %lld of %lld" : {},
     "Find Instructions" : {},
     "Find a Piece's Set" : {},
+    "Find a Set" : {},
     "Finished bag 3, sorted the gray pieces…" : {},
     "From a photo" : {},
     "Go back to showing the newest photo on the set's card" : {},
@@ -594,6 +598,7 @@
     "Loading the parts list…" : {},
     "Log a Session" : {},
     "Look Up" : {},
+    "Look Up Any Set" : {},
     "Looking at your pieces…" : {},
     "Looking on Brickset…" : {},
     "Looking through your sets…" : {},
@@ -606,6 +611,7 @@
     "Most pieces have their number molded on them, often underneath. Rebrickable and BrickLink numbers both work." : {},
     "My Sets" : {},
     "Name" : {},
+    "Name or set number" : {},
     "Name, number, theme or bin" : {},
     "New" : {},
     "No %@" : {},
@@ -632,6 +638,7 @@
     "Open the phone to add a set." : {},
     "Opens the booklet" : {},
     "Opens the set" : {},
+    "Opens your set" : {},
     "Optional" : {},
     "Or by part number" : {},
     "Part %@" : {},
@@ -676,6 +683,9 @@
     "Save Key" : {},
     "Saved" : {},
     "Scan Box" : {},
+    "Search Didn't Work" : {},
+    "Search by name or set number, or pick a theme to browse. Sets you own are marked." : {},
+    "Searching the catalog…" : {},
     "See every piece in the set, stickers and printed parts too, and mark the ones that are missing." : {},
     "Select a Set" : {},
     "Set" : {},
@@ -737,6 +747,7 @@
     "The parts list couldn't be loaded this time. Try again." : {},
     "The parts list didn't finish loading. Try again." : {},
     "The photos couldn't be saved. Try again." : {},
+    "The search didn't work this time. Try again." : {},
     "The sets couldn't be saved, so nothing was imported. Try again." : {},
     "Their %lld photos go too." : {
       "localizations" : {

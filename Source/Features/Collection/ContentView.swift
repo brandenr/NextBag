@@ -23,6 +23,7 @@ struct ContentView: View {
   @State private var isShowingSettings = false
   @State private var isImportingSets = false
   @State private var isFindingPiece = false
+  @State private var isFindingSet = false
   /// Opens a just-added set after its brick lands; cancelled if the user
   /// picks or deletes something first.
   @State private var pendingSelection: Task<Void, Never>?
@@ -100,6 +101,9 @@ struct ContentView: View {
     }
     .sheet(isPresented: $isFindingPiece) {
       PieceFinderView { set in selection = set }
+    }
+    .sheet(isPresented: $isFindingSet) {
+      CatalogSearchView { set in selection = set }
     }
     #if !os(macOS)
     .sheet(isPresented: $isShowingSettings) {
@@ -184,6 +188,7 @@ struct ContentView: View {
       edit: { editingSet = $0 },
       confirmDeleting: confirmDeleting,
       findPiece: { isFindingPiece = true },
+      findSet: { isFindingSet = true },
       importSets: { isImportingSets = true },
       showSettings: { isShowingSettings = true }
     )

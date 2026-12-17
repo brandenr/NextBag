@@ -5,7 +5,7 @@ import Testing
 @testable import NextBagKit
 
 /// A catalog that knows a few sets, or fails every lookup with one error.
-private nonisolated struct ImportCatalog: SetCatalog {
+private nonisolated struct ImportCatalog: PartialSetCatalog {
   var known: [String: CatalogSet] = [:]
   var failure: ServiceError?
 
@@ -21,7 +21,7 @@ private nonisolated struct ImportCatalog: SetCatalog {
 
 /// A catalog that, while it looks a set up, has the set added elsewhere, as
 /// another window or iCloud sync would.
-private nonisolated struct SyncingCatalog: SetCatalog {
+private nonisolated struct SyncingCatalog: PartialSetCatalog {
   let container: ModelContainer
   let arriving: String
 
