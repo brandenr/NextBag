@@ -181,6 +181,43 @@ struct CatalogSearchModelTests {
     #expect(!model.canLoadMore)
   }
 
+  @Test func anEmptyPageWithMoreBehindItKeepsGoing() async {
+    let catalog = SearchCatalog { query in
+      switch query.page {
+      case 1: CatalogPage(sets: [], totalCount: 1, hasMore: true)
+      default: CatalogPage(sets: [set("1-1", "A")], totalCount: 1, hasMore: false)
+      }
+    }
+    let model = CatalogSearchModel(pause: .zero)
+
+    model.text = "x"
+    model.search(in: catalog, waiting: false)
+    await model.waitForSearch()
+
+    #expect(model.results.map(\.name) == ["A"])
+    #expect(catalog.queries.map(\.page) == [1, 2])
+  }
+
+  @Test func afterSeveralPagesWithNothingNewItCanStillLoadMore() async {
+    let catalog = SearchCatalog { _ in
+      CatalogPage(sets: [set("1-1", "A")], totalCount: 9, hasMore: true)
+    }
+    let model = CatalogSearchModel(pause: .zero)
+
+    model.text = "x"
+    model.search(in: catalog, waiting: false)
+    await model.waitForSearch()
+    model.loadMore(from: catalog)
+    await model.waitForSearch()
+
+    // One page, then a bounded run of three that added nothing.
+    #expect(catalog.queries.map(\.page) == [1, 2, 3, 4])
+    #expect(model.canLoadMore)
+    model.loadMore(from: catalog)
+    await model.waitForSearch()
+    #expect(catalog.queries.map(\.page).last == 7)
+  }
+
   @Test func aSearchThatWorksAfterAFailureClearsTheMessage() async {
     let model = CatalogSearchModel(pause: .zero)
     model.text = "falcon"

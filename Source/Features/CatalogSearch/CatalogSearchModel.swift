@@ -152,7 +152,9 @@ final class CatalogSearchModel {
         let added = page.sets.filter { seen.insert($0.setNumber).inserted }
         results += added
         totalCount = page.totalCount
-        canLoadMore = page.hasMore && !page.sets.isEmpty
+        // Follows Rebrickable's word, even after an empty page, so a later
+        // page with matches is still reached.
+        canLoadMore = page.hasMore
         activeQuery = query
         message = nil
         needsCatalogKey = false

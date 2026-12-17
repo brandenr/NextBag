@@ -60,10 +60,14 @@ struct CatalogSearchView: View {
     }
     // Rerun once a key is added or changed, so fixing a rejected key retries.
     .task(id: serviceSettings?.rebrickableKey) {
+      // A search under the old key (or none) never finishes under the new one.
+      model.cancel()
       guard hasKey else { return }
       isSearchFocused = true
       await model.loadThemes(from: catalog)
-      if !model.query.isEmpty, model.phase != .searching {
+      // The sheet may have closed, or the key changed again, while themes loaded.
+      guard !Task.isCancelled else { return }
+      if !model.query.isEmpty {
         model.search(in: catalog, waiting: false)
       }
     }
@@ -139,6 +143,15 @@ struct CatalogSearchView: View {
             NavigationLink("Check Rebrickable Key") { ServiceKeyForm(.rebrickable) }
           }
         }
+      } else if model.canLoadMore {
+        // Pages so far held no new sets, but more remain.
+        ContentUnavailableView {
+          Label("Still Looking", systemImage: "magnifyingglass")
+        } description: {
+          Text("The first pages had no sets to show. Load the next ones to keep looking.")
+        } actions: {
+          loadMoreButton
+        }
       } else {
         ContentUnavailableView.search(text: model.text)
       }
@@ -154,10 +167,22 @@ struct CatalogSearchView: View {
         Spacer()
       }
       .padding(.vertical, 8)
-    } else if let message = model.message {
-      // A later page didn't load; scrolling back down tries again.
-      Text(message)
+    } else {
+      VStack(alignment: .leading, spacing: 8) {
+        if let message = model.message {
+          Text(message)
+        }
+        // Scrolling loads more by itself; the button covers a page that
+        // failed or added no new rows to scroll to.
+        if model.canLoadMore {
+          loadMoreButton
+        }
+      }
     }
+  }
+
+  private var loadMoreButton: some View {
+    Button("Load More") { model.loadMore(from: catalog) }
   }
 
   private var themeMenu: some View {
