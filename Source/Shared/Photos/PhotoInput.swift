@@ -108,6 +108,9 @@ final class PhotoInput {
   /// calls neither `onFinish` nor updates `lastSummary`.
   @discardableResult
   func run(_ loaders: [Loader], resizes: Bool = true, handler: Handler) async -> Summary {
+    // A load cancelled before it began must not touch the state: `cancel()`
+    // already reset it, and a newer load may be running.
+    guard !Task.isCancelled else { return Summary() }
     generation += 1
     let current = generation
     isLoading = true

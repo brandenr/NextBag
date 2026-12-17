@@ -67,6 +67,24 @@ struct PhotoInputTests {
     #expect(recorder.finished == [summary])
   }
 
+  @Test func aLoadCancelledBeforeItBeginsChangesNothing() async {
+    let input = PhotoInput(maxSelectionCount: 10)
+    let recorder = Recorder()
+    let photos = loaders([Data("a".utf8)])
+    let task = Task { @MainActor in
+      await input.run(photos, handler: recorder.handler)
+    }
+    task.cancel()
+
+    let summary = await task.value
+
+    #expect(summary == PhotoInput.Summary())
+    #expect(recorder.photos.isEmpty)
+    #expect(recorder.starts == 0)
+    #expect(recorder.finished.isEmpty)
+    #expect(!input.isLoading)
+  }
+
   @Test func shrinksLibraryPhotosToTheMaximumEdge() async throws {
     let input = PhotoInput(maxEdge: 64)
     let recorder = Recorder()

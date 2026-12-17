@@ -8,6 +8,15 @@ public nonisolated struct CatalogSet: Hashable, Sendable {
   public var year: Int?
   public var pieceCount: Int?
   public var imageURL: URL?
+
+  public init(setNumber: String, name: String, theme: String, year: Int? = nil, pieceCount: Int? = nil, imageURL: URL? = nil) {
+    self.setNumber = setNumber
+    self.name = name
+    self.theme = theme
+    self.year = year
+    self.pieceCount = pieceCount
+    self.imageURL = imageURL
+  }
 }
 
 /// One line of a set's parts list. Stickers and printed pieces are parts too.
@@ -23,8 +32,22 @@ public nonisolated struct CatalogPart: Hashable, Sendable {
   public var kind: Kind
   public var imageURL: URL?
   /// The color as hex, like "C91A09", where the catalog gives it.
-  public var colorHex: String? = nil
-  public var isTransparent = false
+  public var colorHex: String?
+  public var isTransparent: Bool
+
+  public init(
+    partNumber: String, name: String, color: String?, quantity: Int, kind: Kind, imageURL: URL? = nil,
+    colorHex: String? = nil, isTransparent: Bool = false
+  ) {
+    self.partNumber = partNumber
+    self.name = name
+    self.color = color
+    self.quantity = quantity
+    self.kind = kind
+    self.imageURL = imageURL
+    self.colorHex = colorHex
+    self.isTransparent = isTransparent
+  }
 }
 
 /// A building instructions booklet for a set.
@@ -73,6 +96,14 @@ public nonisolated struct RecognizedItem: Hashable, Sendable, Identifiable {
   public var name: String
   public var imageURL: URL?
   public var confidence: Double
+
+  public init(kind: Kind, itemID: String, name: String, imageURL: URL? = nil, confidence: Double) {
+    self.kind = kind
+    self.itemID = itemID
+    self.name = name
+    self.imageURL = imageURL
+    self.confidence = confidence
+  }
 
   public var id: String { "\(kind.rawValue)|\(itemID)" }
 }
