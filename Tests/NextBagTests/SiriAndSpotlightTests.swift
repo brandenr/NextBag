@@ -28,10 +28,10 @@ struct SetProgressSummaryTests {
   @Test func theCurrentBuildIsTheOneWorkedOnLast() {
     let now = Date.now
     let sets = [
-      SetProgressSummary(name: "Castle", kind: .project, progress: 0.5, lastActivity: now - 3600),
-      SetProgressSummary(name: "Falcon", kind: .newBuild, progress: 0.25, bagsDone: 2, bagCount: 8, lastActivity: now),
-      SetProgressSummary(name: "Ship", kind: .project, progress: 1, lastActivity: now + 60),
-      SetProgressSummary(name: "Boat", kind: .built, progress: 0.5, lastActivity: now + 60),
+      SetProgressSummary(name: "Castle", kind: .project, progress: 0.5, lastWorkedOn: now - 3600),
+      SetProgressSummary(name: "Falcon", kind: .newBuild, progress: 0.25, bagsDone: 2, bagCount: 8, lastWorkedOn: now),
+      SetProgressSummary(name: "Ship", kind: .project, progress: 1, lastWorkedOn: now + 60),
+      SetProgressSummary(name: "Boat", kind: .built, progress: 0.5, lastWorkedOn: now + 60),
     ]
     #expect(SetProgressSummary.currentBuildAnswer(sets) == "You're building Falcon. Next up is bag 3 of 8. 1 more set is under way.")
   }

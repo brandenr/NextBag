@@ -54,6 +54,6 @@ public struct SetEntityQuery: EntityStringQuery {
 
   @MainActor
   static func recentFirst(_ sets: [LegoSet]) -> [LegoSet] {
-    SetOrganizer.sections(for: sets, order: .recentlyWorkedOn).flatMap(\.items)
+    SetOrganizer.recentlyWorkedOn(sets)
   }
 }

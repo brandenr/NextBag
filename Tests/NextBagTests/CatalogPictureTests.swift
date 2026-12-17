@@ -472,7 +472,7 @@ private nonisolated struct FixedFillSource: SetPictureSource {
 struct CatalogLookupMemoTests {
   @Test func anInstructionsOnlyLookupKeepsTheRest() async {
     let memo = CatalogLookupMemo(defaults: nil)
-    memo.record("70708-1", stillNeeds: .details)
+    memo.record("70708-1", asked: .details, stillNeeds: .details)
     let target = NeedsTarget("70708-1", needs: [.details, .instructions])
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: memo)
     backfill.start([target], source: FixedFillSource(result: CatalogFill(booklets: [])), available: .all)
@@ -515,19 +515,30 @@ struct CatalogLookupMemoTests {
 
   @Test func aSetThatGotWhatItNeededIsForgotten() {
     let memo = CatalogLookupMemo(defaults: nil)
-    memo.record("70708-1", stillNeeds: .details)
+    memo.record("70708-1", asked: .details, stillNeeds: .details)
     #expect(memo.isResting("70708-1"))
-    memo.record("70708-1", stillNeeds: [])
+    memo.record("70708-1", asked: .details, stillNeeds: [])
     #expect(!memo.isResting("70708-1"))
     // Instructions alone don't make a set rest; they keep their own date.
-    memo.record("6038-1", stillNeeds: .instructions)
+    memo.record("6038-1", asked: .instructions, stillNeeds: .instructions)
     #expect(!memo.isResting("6038-1"))
+  }
+
+  @Test func onlyTheKindTheCatalogLackedRests() {
+    let memo = CatalogLookupMemo(defaults: nil)
+    // No piece count, while the set had its own photo.
+    memo.record("70708-1", asked: .details, stillNeeds: .details)
+    let photoDeleted = NeedsTarget("70708-1", needs: [.picture, .details])
+    #expect(memo.lookupNeeds(for: photoDeleted, available: .all) == .picture)
+    // A later picture lookup leaves the details' rest alone.
+    memo.record("70708-1", asked: .picture, stillNeeds: [])
+    #expect(memo.restingNeeds("70708-1") == .details)
   }
 
   @Test func aRestingSetIsStillLookedUpForInstructions() {
     let memo = CatalogLookupMemo(defaults: nil)
     let target = NeedsTarget("70708-1", needs: [.details, .instructions])
-    memo.record("70708-1", stillNeeds: .details)
+    memo.record("70708-1", asked: [.picture, .details], stillNeeds: .details)
     #expect(memo.lookupNeeds(for: target, available: .all) == .instructions)
     #expect(memo.lookupNeeds(for: target, available: [.picture, .details]).isEmpty)
   }
@@ -536,7 +547,7 @@ struct CatalogLookupMemoTests {
     let suite = "CatalogLookupMemoTests-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
-    CatalogLookupMemo(defaults: defaults).record("70708-1", stillNeeds: .picture)
+    CatalogLookupMemo(defaults: defaults).record("70708-1", asked: .picture, stillNeeds: .picture)
     #expect(CatalogLookupMemo(defaults: defaults).isResting("70708-1"))
   }
 }

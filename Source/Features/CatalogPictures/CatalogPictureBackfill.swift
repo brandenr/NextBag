@@ -144,9 +144,7 @@ final class CatalogPictureBackfill {
             if error is CatalogPictureFetcher.InstructionsServiceError { stoppedBy = "Brickset" }
           } else if error as? ServiceError == .notFound {
             summary.notFound += 1
-            if !fetched.needs.isDisjoint(with: CatalogLookupMemo.covers) {
-              memo.record(fetched.requested, stillNeeds: fetched.needs)
-            }
+            memo.record(fetched.requested, asked: fetched.needs, stillNeeds: fetched.needs)
           } else {
             summary.failed += 1
           }
@@ -175,21 +173,18 @@ final class CatalogPictureBackfill {
 
   /// Saves what arrived, even if the run was cancelled meanwhile, but not
   /// for a number the set no longer has. A later fill looks up the new number.
-  /// A set still lacking the picture or details it asked for rests until
-  /// the memo's wait ends, unless the picture only failed to download.
+  /// What a set still lacks of what it asked for rests until the memo's
+  /// wait ends, except a picture that only failed to download.
   private func keep(_ fill: CatalogFill, for target: any CatalogPictureTarget, requested: String, needs: CatalogNeeds, in summary: inout Summary) {
     guard target.setNumber == requested else { return }
-    // An instructions-only lookup says nothing about the picture or details.
-    let asksCatalog = !needs.isDisjoint(with: CatalogLookupMemo.covers)
+    let asked = fill.pictureDownloadFailed ? needs.subtracting(.picture) : needs
     guard !target.catalogNeeds.isEmpty else {
-      if asksCatalog { memo.record(requested, stillNeeds: []) }
+      memo.record(requested, asked: asked, stillNeeds: [])
       return
     }
     do {
       if try target.applyCatalogFill(fill) { summary.added += 1 }
-      if asksCatalog, !fill.pictureDownloadFailed {
-        memo.record(requested, stillNeeds: target.catalogNeeds.intersection(needs))
-      }
+      memo.record(requested, asked: asked, stillNeeds: target.catalogNeeds.intersection(asked))
     } catch {
       summary.failed += 1
     }
