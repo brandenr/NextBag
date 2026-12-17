@@ -144,7 +144,9 @@ final class CatalogPictureBackfill {
             if error is CatalogPictureFetcher.InstructionsServiceError { stoppedBy = "Brickset" }
           } else if error as? ServiceError == .notFound {
             summary.notFound += 1
-            memo.record(fetched.requested, stillNeeds: fetched.needs)
+            if !fetched.needs.isDisjoint(with: CatalogLookupMemo.covers) {
+              memo.record(fetched.requested, stillNeeds: fetched.needs)
+            }
           } else {
             summary.failed += 1
           }
@@ -173,16 +175,21 @@ final class CatalogPictureBackfill {
 
   /// Saves what arrived, even if the run was cancelled meanwhile, but not
   /// for a number the set no longer has. A later fill looks up the new number.
-  /// A set still lacking what it asked for rests until the memo's wait ends.
+  /// A set still lacking the picture or details it asked for rests until
+  /// the memo's wait ends, unless the picture only failed to download.
   private func keep(_ fill: CatalogFill, for target: any CatalogPictureTarget, requested: String, needs: CatalogNeeds, in summary: inout Summary) {
     guard target.setNumber == requested else { return }
+    // An instructions-only lookup says nothing about the picture or details.
+    let asksCatalog = !needs.isDisjoint(with: CatalogLookupMemo.covers)
     guard !target.catalogNeeds.isEmpty else {
-      memo.record(requested, stillNeeds: [])
+      if asksCatalog { memo.record(requested, stillNeeds: []) }
       return
     }
     do {
       if try target.applyCatalogFill(fill) { summary.added += 1 }
-      memo.record(requested, stillNeeds: target.catalogNeeds.intersection(needs))
+      if asksCatalog, !fill.pictureDownloadFailed {
+        memo.record(requested, stillNeeds: target.catalogNeeds.intersection(needs))
+      }
     } catch {
       summary.failed += 1
     }

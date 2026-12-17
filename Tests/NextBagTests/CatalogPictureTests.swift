@@ -174,6 +174,18 @@ struct CatalogPictureFetcherTests {
     let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: ImageHTTPClient(body: Data("<html>".utf8)))
     await #expect(throws: ServiceError.unreadableResponse) { try await fetcher.picture(forSetNumber: "70708") }
   }
+
+  @Test func aFailedDownloadBesideDetailsIsMarkedForAnotherTry() async throws {
+    let broken = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: ImageHTTPClient(body: Data("<html>".utf8)))
+    let fill = try await broken.fill(forSetNumber: "70708", needs: [.picture, .details])
+    #expect(fill.details != nil)
+    #expect(fill.picture == nil)
+    #expect(fill.pictureDownloadFailed)
+
+    // No picture in the catalog at all is a real answer.
+    let none = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": nil]), http: ImageHTTPClient(body: Data()))
+    #expect(try await !none.fill(forSetNumber: "70708", needs: [.picture, .details]).pictureDownloadFailed)
+  }
 }
 
 // MARK: - Filling in every missing picture
@@ -449,7 +461,36 @@ private final nonisolated class NeedsTarget: CatalogPictureTarget, @unchecked Se
   func attachCatalogPicture(_ jpeg: Data) throws -> Bool { false }
 }
 
+/// Answers every lookup with the same fill.
+private nonisolated struct FixedFillSource: SetPictureSource {
+  let result: CatalogFill
+
+  func picture(forSetNumber setNumber: String) async throws -> Data { throw ServiceError.notFound }
+  func fill(forSetNumber setNumber: String, needs: CatalogNeeds) async throws -> CatalogFill { result }
+}
+
 struct CatalogLookupMemoTests {
+  @Test func anInstructionsOnlyLookupKeepsTheRest() async {
+    let memo = CatalogLookupMemo(defaults: nil)
+    memo.record("70708-1", stillNeeds: .details)
+    let target = NeedsTarget("70708-1", needs: [.details, .instructions])
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: memo)
+    backfill.start([target], source: FixedFillSource(result: CatalogFill(booklets: [])), available: .all)
+    await backfill.waitUntilDone()
+    #expect(memo.isResting("70708-1"))
+  }
+
+  @Test func aPictureThatOnlyFailedToDownloadIsTriedAgain() async {
+    let memo = CatalogLookupMemo(defaults: nil)
+    let target = NeedsTarget("70708-1", needs: [.picture, .details])
+    var fill = CatalogFill(details: CatalogSet(setNumber: "70708-1", name: "Hive Crawler", theme: "Galaxy Squad"))
+    fill.pictureDownloadFailed = true
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: memo)
+    backfill.start([target], source: FixedFillSource(result: fill), available: [.picture, .details])
+    await backfill.waitUntilDone()
+    #expect(!memo.isResting("70708-1"))
+  }
+
   @Test func aSetTheCatalogDidntHaveRestsForAMonth() async {
     let missing = FakeTarget("99999")
     let memo = CatalogLookupMemo(defaults: nil)
