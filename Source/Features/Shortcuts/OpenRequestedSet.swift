@@ -1,3 +1,4 @@
+import NextBagIntents
 import NextBagKit
 import SwiftData
 import SwiftUI

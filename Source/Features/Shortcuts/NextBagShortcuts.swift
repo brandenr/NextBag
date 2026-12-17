@@ -1,11 +1,12 @@
 import AppIntents
+import NextBagIntents
 import NextBagKit
 
 /// Lists the package's intents, so the system finds the set entity, its
 /// query and the actions that live in NextBagKit.
 nonisolated struct NextBagAppIntentsPackage: AppIntentsPackage {
   static var includedPackages: [any AppIntentsPackage.Type] {
-    [NextBagKitIntentsPackage.self]
+    [NextBagIntentsPackage.self]
   }
 }
 

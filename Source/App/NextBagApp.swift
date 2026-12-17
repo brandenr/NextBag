@@ -1,4 +1,5 @@
 import AppIntents
+import NextBagIntents
 import NextBagKit
 import OSLog
 import SwiftData

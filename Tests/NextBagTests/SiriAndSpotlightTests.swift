@@ -3,6 +3,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import NextBag
+@testable import NextBagIntents
 @testable import NextBagKit
 
 struct SetProgressSummaryTests {

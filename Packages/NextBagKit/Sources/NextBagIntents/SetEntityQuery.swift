@@ -1,11 +1,12 @@
 import AppIntents
 import Foundation
+import NextBagKit
 import OSLog
 import SwiftData
 
 /// Finds sets for Siri, Shortcuts and Spotlight in the app's store, which
 /// the app hands over at launch (`AppDependencyManager`).
-public nonisolated struct SetEntityQuery: EntityStringQuery {
+public struct SetEntityQuery: EntityStringQuery {
   @Dependency private var container: ModelContainer
 
   public init() {}

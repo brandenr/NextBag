@@ -1,11 +1,13 @@
 import AppIntents
 import CoreSpotlight
 import Foundation
+import NextBagKit
+import SwiftData
 import UniformTypeIdentifiers
 
 /// One owned set as Siri, Shortcuts and Spotlight see it. A snapshot: the
 /// set itself stays in SwiftData, found again by `id` (`SetEntityID`).
-public nonisolated struct SetEntity: AppEntity, IndexedEntity {
+public struct SetEntity: AppEntity, IndexedEntity {
   public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Set")
   public static let defaultQuery = SetEntityQuery()
 

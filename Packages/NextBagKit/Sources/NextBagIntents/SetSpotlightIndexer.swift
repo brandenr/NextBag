@@ -2,6 +2,7 @@ import AppIntents
 import CoreData
 import CoreSpotlight
 import Foundation
+import NextBagKit
 import OSLog
 import SwiftData
 
@@ -10,6 +11,7 @@ import SwiftData
 /// Indexes everything once per launch (clearing what an earlier launch left,
 /// such as sets deleted since), then only the sets that change, a moment
 /// after each save here or each download from iCloud.
+@MainActor
 public final class SetSpotlightIndexer {
   /// Cover thumbnails' longest side, in pixels.
   nonisolated static let thumbnailEdge = 300

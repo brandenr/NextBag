@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import OSLog
 import SwiftData
 
@@ -6,7 +7,7 @@ import SwiftData
 /// and Spotlight keep, and back. The text is the identifier's JSON (keys
 /// sorted, so the same set always gets the same text) in base64url. It stays
 /// the same across launches for one device's store.
-public nonisolated enum SetEntityID {
+public enum SetEntityID {
   private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Intents")
 
   public static func string(for id: PersistentIdentifier) -> String? {
