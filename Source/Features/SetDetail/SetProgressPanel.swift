@@ -29,7 +29,7 @@ struct SetProgressPanel: View {
 
   private var color: BrickColor { .forTheme(set.theme) }
   private var status: BuildStatus { BuildStatus(progress: set.buildProgress) }
-  private var statusText: String { set.progressSummary.statusTitle }
+  private var statusText: String { self.set.progressSummary.statusTitle }
 
   var body: some View {
     BrickCard(color: color) {
