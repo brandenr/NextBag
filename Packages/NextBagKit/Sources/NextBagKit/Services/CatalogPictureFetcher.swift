@@ -115,7 +115,13 @@ public nonisolated struct CatalogPictureFetcher: SetPictureSource {
   }
 
   public func picture(forSetNumber setNumber: String) async throws -> Data {
-    try await download(try await catalog.set(number: setNumber))
+    try await picture(for: try await catalog.set(number: setNumber))
+  }
+
+  /// The picture of a set the catalog already sent, such as a search
+  /// result, without looking the set up again.
+  public func picture(for set: CatalogSet) async throws -> Data {
+    try await download(set)
   }
 
   public func fill(forSetNumber setNumber: String, needs: CatalogNeeds) async throws -> CatalogFill {

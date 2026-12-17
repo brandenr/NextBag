@@ -3,7 +3,7 @@ import NextBagKit
 import Observation
 
 /// Loads one set's parts list from the catalog when asked, for
-/// `SetPartsSection`. Keeps what the catalog sent and a message to show
+/// `PartsListSection`. Keeps what the catalog sent and a message to show
 /// when it couldn't.
 @Observable
 final class SetPartsLoader {
