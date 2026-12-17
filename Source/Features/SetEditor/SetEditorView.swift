@@ -7,11 +7,6 @@ import SwiftUI
 /// One form for adding a set and for editing a set's details, so both stay
 /// in step as fields are added.
 struct SetEditorView: View {
-  enum Mode {
-    case add
-    case edit(LegoSet)
-  }
-
   let mode: Mode
   /// Called with a newly added set, after it is inserted.
   var onAdd: (LegoSet) -> Void = { _ in }
@@ -39,19 +34,12 @@ struct SetEditorView: View {
   init(mode: Mode, onAdd: @escaping (LegoSet) -> Void = { _ in }) {
     self.mode = mode
     self.onAdd = onAdd
-    let opened: SetDetailsDraft
-    switch mode {
-    case .add: opened = SetDetailsDraft()
-    case .edit(let set): opened = SetDetailsDraft(set)
-    }
+    let opened = mode.openingDraft
     _original = State(initialValue: opened)
     _draft = State(initialValue: opened)
   }
 
-  private var isAdding: Bool {
-    if case .add = mode { return true }
-    return false
-  }
+  private var isAdding: Bool { mode.isAdding }
 
   /// The settings' services pick up a key added while the sheet is open.
   private var currentServices: AppServices { serviceSettings?.services ?? services }
@@ -61,10 +49,7 @@ struct SetEditorView: View {
   }
 
   private var canSave: Bool {
-    switch mode {
-    case .add: draft.canSave
-    case .edit: draft.canSave && draft != original
-    }
+    isAdding ? draft.canSave : draft.canSave && draft != original
   }
 
   var body: some View {
@@ -74,7 +59,7 @@ struct SetEditorView: View {
           CatalogKeyTip { keyTipDismissed = true }
         }
 
-        if isAdding {
+        if mode.offersPhotoLookup {
           PhotoLookupSection(
             lookup: photoLookup,
             selectedSetNumber: draft.setNumber,
@@ -171,7 +156,7 @@ struct SetEditorView: View {
     var added: LegoSet?
     var edited: SavedSetState?
     switch mode {
-    case .add:
+    case .add, .addPrefilled:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
       draft.apply(to: newSet)
       modelContext.insert(newSet)

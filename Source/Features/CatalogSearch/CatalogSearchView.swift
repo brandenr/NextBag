@@ -4,10 +4,13 @@ import SwiftUI
 
 /// "Find a Set": look up any LEGO set in the catalog by name, number or
 /// theme, owned or not, with the sets already in the collection marked.
-/// Shown as a sheet; it has its own navigation stack and Done button.
+/// A set the collection has opens its own page; any other opens its catalog
+/// page (`CatalogSetView`). Shown as a sheet; it has its own navigation
+/// stack and Done button.
 struct CatalogSearchView: View {
-  /// Called with an owned set the user picks from the results, after which
-  /// the sheet closes. Nil shows the results without making them tappable.
+  /// Called with an owned set the user opens, from the results or a catalog
+  /// page, after which the sheet closes. Nil opens owned sets' catalog pages
+  /// instead.
   var onSelect: ((LegoSet) -> Void)?
 
   @Environment(\.dismiss) private var dismiss
@@ -16,6 +19,8 @@ struct CatalogSearchView: View {
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
   @State private var model = CatalogSearchModel()
+  /// The catalog pages pushed over the results.
+  @State private var path: [CatalogSet] = []
   @FocusState private var isSearchFocused: Bool
 
   init(onSelect: ((LegoSet) -> Void)? = nil) {
@@ -27,13 +32,11 @@ struct CatalogSearchView: View {
   private var hasKey: Bool { serviceSettings?.hasRebrickableKey ?? true }
 
   /// Sets in the collection, leaving out any waiting to be deleted.
-  private var ownedSets: [LegoSet] {
-    allSets.filter { pendingDeletes?.isHidden($0.persistentModelID) != true }
-  }
+  private var ownedSets: [LegoSet] { allSets.leavingOutPendingDeletes(pendingDeletes) }
 
   var body: some View {
     let ownedNumbers = Set(ownedSets.map(\.setNumber))
-    NavigationStack {
+    NavigationStack(path: $path) {
       content
         .scrollContentBackground(.hidden)
         .background(BrickPalette.baseplate)
@@ -49,6 +52,9 @@ struct CatalogSearchView: View {
         .onSubmit(of: .search) { model.searchNow(in: catalog) }
         .onChange(of: model.text) { model.search(in: catalog) }
         .onChange(of: model.theme) { model.search(in: catalog, waiting: false) }
+        .navigationDestination(for: CatalogSet.self) { catalogSet in
+          CatalogSetView(catalogSet: catalogSet, onOpenOwned: openOwned)
+        }
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button("Done") { dismiss() }
@@ -202,28 +208,38 @@ struct CatalogSearchView: View {
 
   // MARK: Rows
 
+  /// Plain buttons, so a tap opens only this row.
   @ViewBuilder
   private func row(_ result: CatalogSet) -> some View {
     let owned = model.isOwned(result)
-    if owned, let onSelect, let set = ownedSet(matching: result) {
-      // Plain style, so a tap picks only this row.
-      Button {
-        onSelect(set)
-        dismiss()
-      } label: {
+    if owned, let openOwned, let set = ownedSet(matching: result) {
+      Button { openOwned(set) } label: {
         CatalogSetRow(set: result, isOwned: true, showsChevron: true)
       }
       .buttonStyle(.plain)
       .accessibilityHint("Opens your set")
     } else {
-      CatalogSetRow(set: result, isOwned: owned, showsChevron: false)
+      Button { path.append(result) } label: {
+        CatalogSetRow(set: result, isOwned: owned, showsChevron: true)
+      }
+      .buttonStyle(.plain)
+      .accessibilityHint("Shows the set's details")
+    }
+  }
+
+  /// Opens the collection's copy of a set and closes the sheet, when the
+  /// window can show it.
+  private var openOwned: ((LegoSet) -> Void)? {
+    guard let onSelect else { return nil }
+    return { set in
+      onSelect(set)
+      dismiss()
     }
   }
 
   /// The collection's copy of a catalog set. Looked up only for owned rows.
   private func ownedSet(matching result: CatalogSet) -> LegoSet? {
-    let number = OwnedSetMatcher.normalized(result.setNumber)
-    return ownedSets.first { OwnedSetMatcher.normalized($0.setNumber) == number }
+    OwnedSetMatcher.firstMatch(for: result.setNumber, in: ownedSets, number: { $0.setNumber })
   }
 }
 

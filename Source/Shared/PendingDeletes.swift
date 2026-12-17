@@ -147,3 +147,11 @@ extension View {
     .animation(reduceMotion ? BrickMotion.fade : BrickMotion.snap, value: pendingDeletes.current?.id)
   }
 }
+
+extension Sequence where Element: PersistentModel {
+  /// The items, leaving out any waiting to be deleted, as every list shows them.
+  func leavingOutPendingDeletes(_ pending: PendingDeletes?) -> [Element] {
+    guard let pending else { return Array(self) }
+    return filter { !pending.isHidden($0.persistentModelID) }
+  }
+}

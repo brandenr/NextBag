@@ -8,28 +8,7 @@ struct SetInfoSection: View {
 
   var body: some View {
     Section {
-      LabeledContent("Name", value: set.name)
-      LabeledContent("Set number") {
-        if set.setNumber.isEmpty {
-          Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
-        } else {
-          Text(set.setNumber).monospacedDigit()
-        }
-      }
-      LabeledContent("Theme") {
-        if set.theme.isEmpty {
-          Text("None").foregroundStyle(BrickPalette.inkSecondary)
-        } else {
-          BrickTag(theme: set.theme)
-        }
-      }
-      LabeledContent("Pieces") {
-        if let pieceCount = set.pieceCount {
-          Text(pieceCount, format: .number).monospacedDigit()
-        } else {
-          Text("Unknown").foregroundStyle(BrickPalette.inkSecondary)
-        }
-      }
+      SetFactRows(name: set.name, setNumber: set.setNumber, theme: set.theme, pieceCount: set.pieceCount)
       LabeledContent("Kind", value: set.kind.title)
       if set.kind.tracksBags {
         LabeledContent("Bags") {

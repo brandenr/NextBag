@@ -111,6 +111,11 @@ nonisolated struct PartsListRules {
     Dictionary(merged(parts).map { (PartsListLine(part: $0).key, $0.quantity) }, uniquingKeysWith: +)
   }
 
+  /// How many pieces the parts list holds in all.
+  static func totalPieces(in parts: [CatalogPart]) -> Int {
+    merged(parts).reduce(0) { $0 + $1.quantity }
+  }
+
   /// Pieces marked missing that are on this parts list, each capped at the
   /// quantity the set has.
   static func missingPieces(in parts: [CatalogPart], missing: MissingParts) -> Int {

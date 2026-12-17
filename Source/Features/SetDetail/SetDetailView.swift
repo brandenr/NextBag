@@ -17,47 +17,22 @@ struct SetDetailView: View {
   @State private var viewingPhoto: SetPhoto?
   @State private var isLoggingSession = false
   @State private var openBooklet: InstructionBooklet?
-  /// Wide enough for the photos to get their own column, as on an iPad or Mac.
-  @State private var isWide = false
-
-  /// Room for two readable columns side by side.
-  nonisolated private static let twoColumnWidth: CGFloat = 720
-
   /// Newest first, leaving out photos waiting to be deleted.
   private var shownPhotos: [SetPhoto] {
     self.set.sortedPhotos.filter { pendingDeletes?.isHidden($0.persistentModelID) != true }
   }
 
   var body: some View {
-    Group {
-      if isWide {
-        HStack(alignment: .top, spacing: 0) {
-          form {
-            progressSection
-            SetInfoSection(set: set)
-            notesSection
-            buildLogSection
-          }
-          form {
-            photosSection
-            instructionsSection
-            SetPartsSection(set: set)
-          }
-        }
-      } else {
-        form {
-          progressSection
-          SetInfoSection(set: set)
-          notesSection
-          buildLogSection
-          photosSection
-          instructionsSection
-          SetPartsSection(set: set)
-        }
-      }
+    SetPageColumns {
+      progressSection
+      SetInfoSection(set: set)
+      notesSection
+      buildLogSection
+    } trailing: {
+      photosSection
+      instructionsSection
+      SetPartsSection(set: set)
     }
-    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.twoColumnWidth } action: { isWide = $0 }
-    .background(BrickPalette.baseplate)
     .navigationTitle(set.name)
     .photoInput(photoInput, onStart: { photoError = nil }, onPhoto: addPhoto, onFinish: photosAdded)
     .toolbar {
@@ -80,12 +55,6 @@ struct SetDetailView: View {
       }
     }
     .onDisappear(perform: trimNotes)
-  }
-
-  private func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-    Form { content() }
-      .formStyle(.grouped)
-      .scrollContentBackground(.hidden)
   }
 
   private var progressSection: some View {
