@@ -42,7 +42,7 @@ struct PhotoMatchesView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .navigationDestination(for: CatalogSet.self) { catalogSet in
-          CatalogSetView(catalogSet: catalogSet, onOpenOwned: onSelect == nil ? nil : open)
+          CatalogSetView(catalogSet: catalogSet, onOpenOwned: ownedOpener)
         }
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
@@ -119,13 +119,19 @@ struct PhotoMatchesView: View {
     if onSelect != nil,
       let owned = OwnedSetMatcher.firstMatch(for: candidate.set.setNumber, in: ownedSets, number: \.setNumber)
     {
-      open(owned)
+      openOwned(owned)
     } else {
       path.append(candidate.set)
     }
   }
 
-  private func open(_ set: LegoSet) {
+  /// Opens the collection's copy from a catalog page, when there's a window to open it in.
+  private var ownedOpener: ((LegoSet) -> Void)? {
+    guard onSelect != nil else { return nil }
+    return { openOwned($0) }
+  }
+
+  private func openOwned(_ set: LegoSet) {
     onSelect?(set)
     dismiss()
   }
