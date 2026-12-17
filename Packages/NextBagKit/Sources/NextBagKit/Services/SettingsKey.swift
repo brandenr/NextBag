@@ -17,4 +17,7 @@ public nonisolated enum SettingsKey {
   public static let brickSpillOnShake = "brickSpillOnShake"
   /// That a first iCloud download finished on this device (`SyncMonitor`).
   public static let hasImportedFromICloud = "hasImportedFromICloud"
+  /// Sets whose catalog lookup found nothing to fill, with when
+  /// (`CatalogLookupMemo`).
+  public static let catalogLookupUnfilled = "catalogLookupUnfilled"
 }

@@ -24,7 +24,9 @@ jobs:
     # summaries and similar will routinely include the literal text
     # "@claude-max" when describing this workflow, and bots are not
     # OWNER/MEMBER/COLLABORATOR. The fork check on PR-scoped events is
-    # belt-and-suspenders for any repo ever made public.
+    # belt-and-suspenders now that the repo is public. A comment on a pull
+    # request arrives as issue_comment, which doesn't carry the head repo,
+    # so the first step looks it up and the rest skip a fork's pull request.
     #
     # `|| ''` coalesce on review.body / issue.body — those fields can
     # be null (Approve review with no text, issue opened without a
@@ -43,13 +45,29 @@ jobs:
       id-token: write
       actions: read # Required for Claude to read CI results on PRs
     steps:
+      # A deleted head repo (null) counts as a fork.
+      - name: Skip pull requests from forks
+        id: gate
+        if: github.event_name == 'issue_comment' && github.event.issue.pull_request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          fork=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq 'if .head.repo == null then true else .head.repo.fork end')
+          if [ "$fork" != "false" ]; then
+            echo "Pull request $PR_NUMBER comes from a fork; not running Claude on it."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
+        if: steps.gate.outputs.skip != 'true'
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Run Claude Code
         id: claude
+        if: steps.gate.outputs.skip != 'true'
         uses: anthropics/claude-code-action@v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

@@ -52,7 +52,10 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Shared/Photos/` | `PhotoInput` and its buttons and `.photoInput` modifier (library, iOS camera through `CameraPicker`, loading, limits, downscale), `SetPhotoImage` and `StoredImage`, `SetThumbnail` |
 | `Kit/Services/` | Protocols for outside data (catalog, instructions, photo part lookup), `AppServices` (read through `\.services`), `ServiceError` and `ServiceFailure` (`CatalogTypes.swift`), `OwnedSetMatcher`, `SetFinder` (ranks sets for pieces seen in a photo), `ServiceSettings`, `ServiceKey` and `KeychainStore` (the Rebrickable and Brickset keys), `SettingsKey` (every `@AppStorage`/`UserDefaults` key), `ImageDownscaler` |
 | `Kit/Services/Rebrickable/`, `Kit/Services/Brickognize/`, `Kit/Services/Brickset/` | Live `SetCatalog` (needs the user's Rebrickable key), `PartRecognizer` (no key) and `InstructionsProvider` (needs the user's Brickset key) |
-| `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogPictureFetcher` and `CatalogPictureTarget` (in `Kit/Services/`) look one set up |
+| `Source/Features/CatalogPictures/` | Fill in what sets are missing (pictures, empty piece count, name or theme, instruction links): `CatalogPictureBackfill` (progress, Stop, paced lookups, several at once, only empty fields filled) and its Settings section. `CatalogLookupMemo` (in `Kit/Services/`) leaves out sets the catalog had nothing for, for a month. `CatalogPictureFetcher` and `CatalogPictureTarget` (in `Kit/Services/`) look one set up |
+| `Kit/Intents/` | Siri, Shortcuts and Spotlight: `SetEntity` (an `IndexedEntity`, ID from the set's `PersistentIdentifier`, `SetEntityID`) and `SetEntityQuery`, the `OpenSetIntent`, `AddBagIntent` and `CurrentBuildIntent` actions (in `SetIntents.swift`, with `NextBagKitIntentsPackage`), `SetNavigator` (hands "open this set" to the window) and `SetSpotlightIndexer` (indexes sets at launch and after each save or iCloud download, removes deleted ones). In the package so a widget can reuse them |
+| `Kit/Models/SetProgressSummary.swift` | Where one set's build stands as plain values: the status line ("Bag 3 of 8"), Siri's sentence and the "What am I building?" answer, shared by the set page, Siri and Spotlight |
+| `Source/Features/Shortcuts/` | `NextBagShortcuts` (the Siri phrases), the app's `AppIntentsPackage` and `opensRequestedSets` (shows the set Siri or Spotlight asked for) |
 | `Source/Features/PartsList/` | The set page's parts list with stickers and printed parts, and missing-piece counts |
 | `Source/Features/PieceFinder/` | "Which of my sets is this piece from": photo or part number, owned sets only |
 | `Source/Features/Instructions/` | The set page's instruction booklets and the in-app PDF reader |
@@ -322,7 +325,8 @@ by hand, so the look and motion stay consistent:
 3. Done: photo lookup for adding a set, and the standalone "which of my sets
    is this piece from" screen. Whole chunks are unreliable; single parts and
    printed or sticker pieces work best.
-   Later: widgets ("Next up") and a Live Activity (need a widget extension,
+   Done: Siri, Shortcuts and Spotlight for sets (issue 36).
+   Later: widgets ("Next up", reusing `SetEntity`) and a Live Activity (need a widget extension,
    an App Group and portal setup), and sharing one collection between people
    (needs the CloudKit shared database).
 4. Camera capture straight into a set's photos.

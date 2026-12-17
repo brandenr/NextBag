@@ -12,5 +12,6 @@ struct SettingsKeyTests {
     #expect(SettingsKey.brickSpillEnabled == "brickSpillEnabled")
     #expect(SettingsKey.brickSpillOnShake == "brickSpillOnShake")
     #expect(SettingsKey.hasImportedFromICloud == "hasImportedFromICloud")
+    #expect(SettingsKey.catalogLookupUnfilled == "catalogLookupUnfilled")
   }
 }

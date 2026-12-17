@@ -191,7 +191,7 @@ struct CatalogPictureBackfillTests {
       "70708": .success(jpeg),
       "21129": .failure(.unreadableResponse),
     ])
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start(targets, source: source)
     #expect(backfill.phase == .running(done: 0, total: 3))
     await backfill.waitUntilDone()
@@ -209,7 +209,7 @@ struct CatalogPictureBackfillTests {
       // The user adds a photo to the second set while the first downloads.
       if number == "70708" { second.hasPicture = true }
     }
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start([first, second], source: source)
     await backfill.waitUntilDone()
 
@@ -224,7 +224,7 @@ struct CatalogPictureBackfillTests {
       // downloads. The lookup runs off the main actor, so hop there first.
       await MainActor.run { target.setNumber = "70705" }
     }
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start([target], source: source)
     await backfill.waitUntilDone()
 
@@ -238,7 +238,7 @@ struct CatalogPictureBackfillTests {
     full.saveFails = true
     let next = FakeTarget("75316")
     let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)])
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start([full, next], source: source)
     await backfill.waitUntilDone()
 
@@ -250,7 +250,7 @@ struct CatalogPictureBackfillTests {
   @Test func aDeletedSetIsntCounted() async {
     let gone = FakeTarget("70708")
     gone.isGone = true
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start([gone], source: FakePictureSource(answers: ["70708": .success(jpeg)]))
     await backfill.waitUntilDone()
     #expect(backfill.phase == .finished(.init()))
@@ -262,7 +262,7 @@ struct CatalogPictureBackfillTests {
       "70708": .failure(.notConfigured(feature: "Set catalog")),
       "75316": .success(jpeg),
     ])
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start(targets, source: source)
     await backfill.waitUntilDone()
 
@@ -277,7 +277,7 @@ struct CatalogPictureBackfillTests {
       "75316": .failure(.rateLimited),
       "6038": .success(jpeg),
     ])
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     backfill.start(targets, source: source)
     await backfill.waitUntilDone()
 
@@ -287,7 +287,7 @@ struct CatalogPictureBackfillTests {
 
   @Test func stopKeepsWhatArrivedAndEndsTheRun() async {
     let targets = [FakeTarget("70708"), FakeTarget("75316")]
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     let source = FakePictureSource(answers: ["70708": .success(jpeg), "75316": .success(jpeg)]) { _ in
       await backfill.cancel()
     }
@@ -301,7 +301,7 @@ struct CatalogPictureBackfillTests {
 
   @Test func startingAgainWhileRunningDoesNothing() async {
     let target = FakeTarget("70708")
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: CatalogLookupMemo(defaults: nil))
     let source = FakePictureSource(answers: ["70708": .success(jpeg)])
     backfill.start([target], source: source)
     backfill.start([FakeTarget("75316"), FakeTarget("6038")], source: source)
@@ -319,7 +319,7 @@ struct CatalogPictureBackfillTests {
       try? await Task.sleep(for: .milliseconds(50))
       await gauge.leave()
     }
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 3)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 3, memo: CatalogLookupMemo(defaults: nil))
     backfill.start(targets, source: source)
     await backfill.waitUntilDone()
 
@@ -332,7 +332,7 @@ struct CatalogPictureBackfillTests {
 
   @Test func aStopKeepsPicturesStillDownloading() async {
     let targets = [FakeTarget("70708"), FakeTarget("75316")]
-    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 2)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 2, memo: CatalogLookupMemo(defaults: nil))
     let source = FakePictureSource(answers: [
       "70708": .failure(.rateLimited),
       "75316": .success(jpeg),
@@ -430,5 +430,72 @@ struct LegoSetPictureTests {
     let set = LegoSet(setNumber: "70708", name: "Hive Crawler", theme: "Galaxy Squad")
     #expect(try !set.attachCatalogPicture(jpeg))
     #expect(set.photos?.isEmpty ?? true)
+  }
+}
+
+// MARK: - Sets the catalogs had nothing for
+
+/// A set that needs exactly what it's given, for the memo's rules.
+private final nonisolated class NeedsTarget: CatalogPictureTarget, @unchecked Sendable {
+  let setNumber: String
+  var catalogNeeds: CatalogNeeds
+
+  init(_ setNumber: String, needs: CatalogNeeds) {
+    self.setNumber = setNumber
+    catalogNeeds = needs
+  }
+
+  var needsCatalogPicture: Bool { catalogNeeds.contains(.picture) }
+  func attachCatalogPicture(_ jpeg: Data) throws -> Bool { false }
+}
+
+struct CatalogLookupMemoTests {
+  @Test func aSetTheCatalogDidntHaveRestsForAMonth() async {
+    let missing = FakeTarget("99999")
+    let memo = CatalogLookupMemo(defaults: nil)
+    let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1, memo: memo)
+    #expect(backfill.missingCount(in: [missing]) == 1)
+
+    backfill.start([missing], source: FakePictureSource())
+    await backfill.waitUntilDone()
+    #expect(backfill.phase == .finished(.init(notFound: 1)))
+
+    // Not counted, and a new run doesn't ask again.
+    #expect(backfill.missingCount(in: [missing]) == 0)
+    #expect(memo.restingCount(in: [missing], available: .picture) == 1)
+    backfill.start([missing], source: FakePictureSource())
+    #expect(backfill.phase == .running(done: 0, total: 0))
+    await backfill.waitUntilDone()
+
+    let nextMonth = Date.now + 31 * 24 * 60 * 60
+    #expect(!memo.isResting("99999", now: nextMonth))
+    #expect(memo.isResting(" 99999 "))
+  }
+
+  @Test func aSetThatGotWhatItNeededIsForgotten() {
+    let memo = CatalogLookupMemo(defaults: nil)
+    memo.record("70708-1", stillNeeds: .details)
+    #expect(memo.isResting("70708-1"))
+    memo.record("70708-1", stillNeeds: [])
+    #expect(!memo.isResting("70708-1"))
+    // Instructions alone don't make a set rest; they keep their own date.
+    memo.record("6038-1", stillNeeds: .instructions)
+    #expect(!memo.isResting("6038-1"))
+  }
+
+  @Test func aRestingSetIsStillLookedUpForInstructions() {
+    let memo = CatalogLookupMemo(defaults: nil)
+    let target = NeedsTarget("70708-1", needs: [.details, .instructions])
+    memo.record("70708-1", stillNeeds: .details)
+    #expect(memo.lookupNeeds(for: target, available: .all) == .instructions)
+    #expect(memo.lookupNeeds(for: target, available: [.picture, .details]).isEmpty)
+  }
+
+  @Test func theMemoIsKeptBetweenLaunches() throws {
+    let suite = "CatalogLookupMemoTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    CatalogLookupMemo(defaults: defaults).record("70708-1", stillNeeds: .picture)
+    #expect(CatalogLookupMemo(defaults: defaults).isResting("70708-1"))
   }
 }

@@ -123,8 +123,7 @@ nonisolated enum BrickProgressMath {
   }
 
   static func percent(_ progress: Double) -> Int {
-    guard progress.isFinite else { return 0 }
-    return Int((min(max(progress, 0), 1) * 100).rounded())
+    BuildStatus.percent(progress)
   }
 
   /// Progress with one more brick placed, snapped to whole bricks so the

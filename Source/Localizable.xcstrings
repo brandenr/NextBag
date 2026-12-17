@@ -304,6 +304,28 @@
         }
       }
     },
+    "%lld sets the catalogs had nothing more for are skipped for up to a month." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set the catalogs had nothing more for is skipped for up to a month."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets the catalogs had nothing more for are skipped for up to a month."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld sets weren't in the catalog." : {
       "localizations" : {
         "en" : {
@@ -397,11 +419,9 @@
       }
     },
     "Adding sets" : {},
-    "All bags built" : {},
     "Already added" : {},
     "Another Photo" : {},
     "Anything else about this set…" : {},
-    "Bag %lld of %lld" : {},
     "Bag done" : {},
     "Bags" : {},
     "Book" : {},
