@@ -108,6 +108,8 @@ public struct ShowVisualSearchResultsIntent {
 
   @Dependency private var navigator: SetNavigator
 
+  public init() {}
+
   @MainActor
   public func perform() async throws -> some IntentResult {
     guard let pixelBuffer = semanticContent.pixelBuffer,
