@@ -6,8 +6,9 @@ import SwiftData
 import Testing
 import UniformTypeIdentifiers
 @testable import NextBag
+@testable import NextBagKit
 
-private struct Item: SetSortable, Equatable {
+private nonisolated struct Item: SetSortable, Equatable {
   var setNumber: String
   var name: String
   var theme: String
@@ -88,11 +89,10 @@ struct SearchTests {
 }
 
 /// Set from an observation callback, which may run on any thread.
-private final class Flag: @unchecked Sendable {
+private final nonisolated class Flag: @unchecked Sendable {
   var isSet = false
 }
 
-@MainActor
 struct SyncMonitorTests {
   private func freshDefaults() -> UserDefaults {
     let name = "SyncMonitorTests.\(UUID().uuidString)"
@@ -131,10 +131,10 @@ struct SyncMonitorTests {
     let id = UUID()
     monitor.record(id: id, operation: .download, finished: false, succeeded: false)
     #expect(monitor.status.isFirstSyncRunning)
-    #expect(!defaults.bool(forKey: SyncMonitor.hasImportedKey))
+    #expect(!defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
 
     monitor.record(id: id, operation: .download, finished: true, succeeded: true)
-    #expect(defaults.bool(forKey: SyncMonitor.hasImportedKey))
+    #expect(defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
 
     let relaunched = SyncMonitor(isEnabled: true, defaults: defaults, observesStore: false)
     relaunched.record(id: UUID(), operation: .download, finished: false, succeeded: false)
@@ -149,7 +149,7 @@ struct SyncMonitorTests {
     monitor.record(id: id, operation: .upload, finished: true, succeeded: false)
     #expect(monitor.status.state == .failed)
     #expect(monitor.status.summary != nil)
-    #expect(!defaults.bool(forKey: SyncMonitor.hasImportedKey))
+    #expect(!defaults.bool(forKey: SettingsKey.hasImportedFromICloud))
   }
 
   @Test func aStoreWithoutICloudStaysOff() {
@@ -265,24 +265,6 @@ struct BrickProgressBarTests {
   }
 }
 
-/// Test images drawn in code, so no picture files are needed.
-private enum TestImages {
-  static func png(width: Int, height: Int) -> Data {
-    let context = CGContext(
-      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )!
-    context.setFillColor(CGColor(red: 0.9, green: 0.2, blue: 0.1, alpha: 1))
-    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-    let image = context.makeImage()!
-    let output = NSMutableData()
-    let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.png.identifier as CFString, 1, nil)!
-    CGImageDestinationAddImage(destination, image, nil)
-    CGImageDestinationFinalize(destination)
-    return output as Data
-  }
-}
-
 struct ImageDownscalerTests {
   @Test func shrinksTheLongestEdgeKeepingTheShape() throws {
     let image = try #require(ImageDownscaler.image(from: TestImages.png(width: 400, height: 200), maxEdge: 100))
@@ -307,7 +289,6 @@ struct ImageDownscalerTests {
   }
 }
 
-@MainActor
 struct PhotoThumbnailCacheTests {
   private func photoID() throws -> (ModelContainer, PersistentIdentifier) {
     let schema = NextBagStore.schema
@@ -328,7 +309,7 @@ struct PhotoThumbnailCacheTests {
     let cache = PhotoThumbnailCache()
     let small = try decoded(edge: 16)
     cache[.init(photo: id, edge: 16)] = small
-    #expect(cache[.init(photo: id, edge: 16)] === small)
+    #expect(cache[.init(photo: id, edge: 16)]?.cgImage === small.cgImage)
     #expect(cache[.init(photo: id, edge: 32)] == nil)
   }
 

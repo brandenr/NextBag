@@ -7,7 +7,6 @@ import UIKit
 /// One spilled brick: a physics body carrying the drawn brick. The drawing
 /// is a child so it can scale as it drops in without resizing the body.
 /// Remembers last frame's velocity, so a sudden change shows a knock.
-@MainActor
 final class SpillBrickNode: SKNode {
   let sprite: SKSpriteNode
   var lastVelocity = CGVector.zero
@@ -38,7 +37,6 @@ final class SpillBrickNode: SKNode {
 /// the device tips toward them, so bricks fall out; held flat they stay.
 /// A finger either grabs the brick under it, so the brick follows and is
 /// flicked on release, or pushes bricks aside as an invisible disc.
-@MainActor
 final class BrickSpillScene: SKScene {
   /// Where gravity comes from.
   enum GravityMode: Equatable {

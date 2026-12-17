@@ -1,9 +1,9 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Runs "which of my sets is this piece from?" for `PieceFinderView`: from a
 /// photo (recognize the piece, then look it up) or from a typed part number.
-@MainActor
 @Observable
 final class PieceFinderModel {
   enum Phase: Equatable { case idle, looking, finished }
@@ -29,7 +29,7 @@ final class PieceFinderModel {
     Array(recognized.filter { $0.kind == .part }.prefix(3))
   }
 
-  static let noOwnedSetsMessage = "None of your sets has a set number yet, so there's nothing to check. Add the numbers to your sets first."
+  static let noOwnedSetsMessage = String(localized: "None of your sets has a set number yet, so there's nothing to check. Add the numbers to your sets first.")
 
   func reset() {
     generation += 1
@@ -49,7 +49,7 @@ final class PieceFinderModel {
     let prepared = await Self.prepare(imageData)
     guard isCurrent(ticket) else { return }
     guard let upload = prepared else {
-      message = "That photo couldn't be read. Try another one."
+      message = String(localized: "That photo couldn't be read. Try another one.")
       return
     }
 
@@ -67,8 +67,8 @@ final class PieceFinderModel {
     let guesses = finder.guesses(from: found)
     guard !guesses.isEmpty else {
       message = found.isEmpty
-        ? "Nothing was recognized. Try one piece at a time, close up, on a plain background."
-        : "That doesn't look like a single piece. Try one piece at a time, close up, on a plain background."
+        ? String(localized: "Nothing was recognized. Try one piece at a time, close up, on a plain background.")
+        : String(localized: "That doesn't look like a single piece. Try one piece at a time, close up, on a plain background.")
       return
     }
     await find(guesses, with: finder, ownedSetNumbers: ownedSetNumbers, ticket: ticket, typed: false)
@@ -79,7 +79,7 @@ final class PieceFinderModel {
     let ticket = begin()
     defer { end(ticket) }
     guard let guess = PieceFinder.typedGuess(text) else {
-      message = "Type a part number, like 3001 or 3069bpr0099."
+      message = String(localized: "Type a part number, like 3001 or 3069bpr0099.")
       return
     }
     guard !ownedSetNumbers.isEmpty else {
@@ -97,7 +97,7 @@ final class PieceFinderModel {
       matches = result.matches
       if result.needsCatalog {
         needsCatalogKey = true
-        message = "Add or check your Rebrickable key in Settings to see which of your sets have this piece."
+        message = String(localized: "Add or check your Rebrickable key in Settings to see which of your sets have this piece.")
       } else if matches.isEmpty {
         message = Self.noMatchMessage(result, typed: typed)
       }
@@ -114,10 +114,10 @@ final class PieceFinderModel {
   nonisolated static func noMatchMessage(_ result: PieceFinder.Result, typed: Bool) -> String {
     if !result.searched.isEmpty, result.unknownPieces.count == result.searched.count {
       return typed
-        ? "Rebrickable doesn't know part \(result.searched[0].partNumber). Check the number and try again."
-        : "Rebrickable doesn't know this piece. Try another photo, or type its part number."
+        ? String(localized: "Rebrickable doesn't know part \(result.searched[0].partNumber). Check the number and try again.")
+        : String(localized: "Rebrickable doesn't know this piece. Try another photo, or type its part number.")
     }
-    return "None of your sets has this piece, as far as Rebrickable's lists show. Only sets with a set number are checked."
+    return String(localized: "None of your sets has this piece, as far as Rebrickable's lists show. Only sets with a set number are checked.")
   }
 
   // MARK: Steps

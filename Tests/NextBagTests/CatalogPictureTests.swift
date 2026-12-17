@@ -5,11 +5,12 @@ import SwiftData
 import Testing
 import UniformTypeIdentifiers
 @testable import NextBag
+@testable import NextBagKit
 
 // MARK: - Fakes
 
 /// A catalog that knows a few sets and their picture addresses.
-private struct PictureCatalog: SetCatalog {
+private nonisolated struct PictureCatalog: SetCatalog {
   var imageURLs: [String: URL?] = [:]
   var notConfigured = false
 
@@ -24,7 +25,7 @@ private struct PictureCatalog: SetCatalog {
 }
 
 /// Answers every download with the same bytes and status, and records requests.
-private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
+private final nonisolated class ImageHTTPClient: HTTPClient, @unchecked Sendable {
   let status: Int
   let body: Data
   private let lock = NSLock()
@@ -39,7 +40,7 @@ private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
 
   func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
     lock.withLock { recorded.append(request) }
-    guard (200..<300).contains(status) else { throw ServiceError.badResponse(statusCode: status) }
+    if let error = ServiceError(httpStatus: status) { throw error }
     return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
   }
 }
@@ -47,12 +48,12 @@ private final class ImageHTTPClient: HTTPClient, @unchecked Sendable {
 /// A picture source with canned answers per set number, and an optional
 /// hook that runs during each lookup.
 /// Instructions that always fail with one error.
-private struct FailingInstructions: InstructionsProvider {
+private nonisolated struct FailingInstructions: InstructionsProvider {
   let error: ServiceError
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] { throw error }
 }
 
-private struct FakePictureSource: SetPictureSource {
+private nonisolated struct FakePictureSource: SetPictureSource {
   var answers: [String: Result<Data, ServiceError>] = [:]
   var during: (@Sendable (String) async -> Void)?
 
@@ -78,7 +79,7 @@ private actor ConcurrencyGauge {
 
 /// Stands in for a `LegoSet`. Tests run on the main actor, so the lock-free
 /// state is only ever touched from there.
-private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
+private final nonisolated class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
   var setNumber: String
   var hasPicture: Bool
   var isGone = false
@@ -103,27 +104,6 @@ private final class FakeTarget: CatalogPictureTarget, @unchecked Sendable {
 }
 
 private let jpeg = Data("jpeg".utf8)
-
-/// A solid-color PNG, standing in for a catalog picture.
-private func pngData(width: Int, height: Int) -> Data {
-  let context = CGContext(
-    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-  )!
-  context.setFillColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1)
-  context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-  let output = NSMutableData()
-  let destination = CGImageDestinationCreateWithData(output as CFMutableData, UTType.png.identifier as CFString, 1, nil)!
-  CGImageDestinationAddImage(destination, context.makeImage()!, nil)
-  CGImageDestinationFinalize(destination)
-  return output as Data
-}
-
-private func pixelSize(of data: Data) -> (width: Int, height: Int)? {
-  guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-        let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-  return (image.width, image.height)
-}
 
 // MARK: - Which photo shows
 
@@ -162,10 +142,10 @@ struct CatalogPictureFetcherTests {
   private let url = URL(string: "https://cdn.rebrickable.com/media/sets/70708-1.jpg")!
 
   @Test func downloadsAndShrinksThePicture() async throws {
-    let http = ImageHTTPClient(body: pngData(width: 1600, height: 1200))
+    let http = ImageHTTPClient(body: TestImages.png(width: 1600, height: 1200))
     let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": url]), http: http, maxEdge: 400)
     let data = try await fetcher.picture(forSetNumber: "70708")
-    let size = try #require(pixelSize(of: data))
+    let size = try #require(TestImages.pixelSize(of: data))
     #expect(max(size.width, size.height) == 400)
     #expect(http.requests.map(\.url) == [url])
     // The key belongs to the catalog's API, never the image download.
@@ -178,7 +158,7 @@ struct CatalogPictureFetcherTests {
   }
 
   @Test func onlySecureAddressesAreDownloaded() async {
-    let http = ImageHTTPClient(body: pngData(width: 10, height: 10))
+    let http = ImageHTTPClient(body: TestImages.png(width: 10, height: 10))
     let plain = URL(string: "http://example.com/70708.jpg")!
     let fetcher = CatalogPictureFetcher(catalog: PictureCatalog(imageURLs: ["70708": plain]), http: http)
     await #expect(throws: ServiceError.notFound) { try await fetcher.picture(forSetNumber: "70708") }
@@ -198,7 +178,6 @@ struct CatalogPictureFetcherTests {
 
 // MARK: - Filling in every missing picture
 
-@MainActor
 struct CatalogPictureBackfillTests {
   @Test func fillsOnlySetsThatNeedAPictureAndCountsTheRest() async {
     let targets = [
@@ -241,8 +220,9 @@ struct CatalogPictureBackfillTests {
   @Test func aSetRenumberedDuringItsDownloadKeepsNoPicture() async {
     let target = FakeTarget("70708")
     let source = FakePictureSource(answers: ["70708": .success(jpeg)]) { _ in
-      // Edit Details or iCloud changes the number while the old one downloads.
-      target.setNumber = "70705"
+      // Edit Details or iCloud changes the number while the old one
+      // downloads. The lookup runs off the main actor, so hop there first.
+      await MainActor.run { target.setNumber = "70705" }
     }
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
     backfill.start([target], source: source)
@@ -294,7 +274,7 @@ struct CatalogPictureBackfillTests {
     let targets = [FakeTarget("70708"), FakeTarget("75316"), FakeTarget("6038")]
     let source = FakePictureSource(answers: [
       "70708": .success(jpeg),
-      "75316": .failure(.badResponse(statusCode: 429)),
+      "75316": .failure(.rateLimited),
       "6038": .success(jpeg),
     ])
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 1)
@@ -354,7 +334,7 @@ struct CatalogPictureBackfillTests {
     let targets = [FakeTarget("70708"), FakeTarget("75316")]
     let backfill = CatalogPictureBackfill(pace: .zero, maxConcurrent: 2)
     let source = FakePictureSource(answers: [
-      "70708": .failure(.badResponse(statusCode: 429)),
+      "70708": .failure(.rateLimited),
       "75316": .success(jpeg),
     ]) { number in
       // The good picture arrives after the busy answer.
@@ -369,7 +349,7 @@ struct CatalogPictureBackfillTests {
 
   @Test func errorsThatWouldFailEverySetEndTheRun() {
     #expect(CatalogPictureBackfill.stopReason(for: ServiceError.notConfigured(feature: "Set catalog")) == .needsKey)
-    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.badResponse(statusCode: 429)) == .busy)
+    #expect(CatalogPictureBackfill.stopReason(for: ServiceError.rateLimited) == .busy)
     #expect(CatalogPictureBackfill.stopReason(for: URLError(.notConnectedToInternet)) == .offline)
     #expect(CatalogPictureBackfill.stopReason(for: CancellationError()) == .cancelled)
     #expect(CatalogPictureBackfill.stopReason(for: ServiceError.notFound) == nil)
@@ -392,7 +372,7 @@ struct CatalogPictureBackfillTests {
   @Test func aBricksetProblemStopsAnInstructionsOnlyFill() async throws {
     let fetcher = CatalogPictureFetcher(
       catalog: PictureCatalog(imageURLs: [:]),
-      instructions: FailingInstructions(error: .badResponse(statusCode: 429)),
+      instructions: FailingInstructions(error: .rateLimited),
       http: ImageHTTPClient(body: Data())
     )
     do {
@@ -417,7 +397,6 @@ struct CatalogPictureBackfillTests {
 
 // MARK: - Sets in the store
 
-@MainActor
 struct LegoSetPictureTests {
   private func makeContainer() throws -> ModelContainer {
     let schema = Schema([LegoSet.self, SetPhoto.self])

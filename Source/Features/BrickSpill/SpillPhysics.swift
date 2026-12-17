@@ -8,7 +8,7 @@ import Foundation
 /// Gravity measured by the device, in g, along the device's own axes:
 /// x toward the right edge, y toward the top edge, z out of the screen
 /// (Core Motion's `CMDeviceMotion.gravity`).
-struct DeviceGravity: Equatable, Sendable {
+nonisolated struct DeviceGravity: Equatable, Sendable {
   var x: Double
   var y: Double
   var z: Double
@@ -16,7 +16,7 @@ struct DeviceGravity: Equatable, Sendable {
 
 /// Which way the interface is turned, mirroring `UIInterfaceOrientation`
 /// so the math doesn't need UIKit.
-enum SpillScreenOrientation: Equatable, Sendable, CaseIterable {
+nonisolated enum SpillScreenOrientation: Equatable, Sendable, CaseIterable {
   case portrait
   case portraitUpsideDown
   /// Home edge on the left: the device is turned clockwise.
@@ -26,7 +26,7 @@ enum SpillScreenOrientation: Equatable, Sendable, CaseIterable {
 }
 
 /// The screen's four edges, used as walls that open and close.
-struct SpillEdges: OptionSet, Hashable, Sendable {
+nonisolated struct SpillEdges: OptionSet, Hashable, Sendable {
   let rawValue: Int
 
   static let top = SpillEdges(rawValue: 1 << 0)
@@ -36,7 +36,7 @@ struct SpillEdges: OptionSet, Hashable, Sendable {
   static let all: SpillEdges = [.top, .bottom, .left, .right]
 }
 
-enum SpillGravity {
+nonisolated enum SpillGravity {
   /// Gravity on the screen as drawn, from the device's gravity and the
   /// interface orientation. The z part is dropped: lying flat, gravity
   /// presses into the glass and nothing slides.
@@ -125,13 +125,13 @@ enum SpillGravity {
 }
 
 /// Where a finger or pointer was, and when (seconds).
-struct PointerSample: Equatable, Sendable {
+nonisolated struct PointerSample: Equatable, Sendable {
   var point: CGPoint
   var time: Double
 }
 
 /// How gravity pulls on spilled bricks, and which walls hold them in.
-enum SpillField: Equatable, Sendable {
+nonisolated enum SpillField: Equatable, Sendable {
   /// From the device's tilt: gravity on the screen in g. Walls open on the
   /// edges gravity pulls hard toward (see `SpillEdgeGate`).
   case tilt(CGVector)
@@ -156,7 +156,7 @@ enum SpillField: Equatable, Sendable {
 /// Opens a wall once gravity pulls hard toward it, so tipped bricks fall
 /// out of that side, and closes it again once the device levels off. The
 /// gap between the two thresholds stops a wall flickering at the boundary.
-struct SpillEdgeGate: Sendable {
+nonisolated struct SpillEdgeGate: Sendable {
   /// Pull toward an edge, in g, that opens it: about 33° from flat.
   var openAt: CGFloat = 0.55
   /// Pull below which an open edge closes again.
@@ -186,7 +186,7 @@ struct SpillEdgeGate: Sendable {
 /// Spots a deliberate shake in a stream of user-acceleration samples: a
 /// few sharp jolts close together. Putting the phone down or walking makes
 /// one jolt or gentle ones, which don't count.
-struct ShakeDetector: Sendable {
+nonisolated struct ShakeDetector: Sendable {
   /// User acceleration, in g, that counts as a jolt.
   var threshold = 1.25
   /// Acceleration must drop below this before the next jolt counts, so one
@@ -223,7 +223,7 @@ struct ShakeDetector: Sendable {
 }
 
 /// Numbers that set how the spill feels.
-enum SpillTuning {
+nonisolated enum SpillTuning {
   /// Longest a spill waits for the tilt sensor's first reading, in seconds.
   static let sensorWait = 0.3
   static let bricksPerSpill = 14

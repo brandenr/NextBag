@@ -18,6 +18,8 @@ struct BrickStackView: View {
   private var visible: Int { min(count, maximumVisible) }
 
   var body: some View {
+    // Copied out: the animator's content closure is Sendable.
+    let reduceMotion = reduceMotion
     // Negative spacing tucks each brick's studs under the brick above.
     VStack(spacing: -BrickMetrics.studHeight) {
       if visible > 0 {
@@ -58,7 +60,7 @@ struct BrickStackView: View {
     }
     .sensoryFeedback(.impact(weight: .medium), trigger: landings)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(count == 1 ? "1 set" : "\(count) sets")
+    .accessibilityLabel("\(count) sets")
   }
 
   /// `level` counts up from the bottom of what's visible. Colors and the

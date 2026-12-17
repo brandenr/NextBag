@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import OSLog
 import SwiftData
 
@@ -25,7 +26,6 @@ enum UITestingLaunch {
 
   /// An in-memory store with the fixture sets. Throws rather than falling
   /// back, so a UI-test launch never opens the real store or iCloud.
-  @MainActor
   static func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema
     let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)

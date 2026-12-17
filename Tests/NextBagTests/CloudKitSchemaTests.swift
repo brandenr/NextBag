@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// Keeps CloudKit/NextBag.ckdb in step with the SwiftData models. When a model
 /// changes, copy the schema from this test's failure message into that file.

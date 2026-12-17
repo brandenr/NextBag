@@ -1,8 +1,9 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
-private struct FakeCatalog: SetCatalog {
+private nonisolated struct FakeCatalog: SetCatalog {
   var sets: [String: CatalogSet] = [:]
   var setsByPart: [String: [CatalogSet]] = [:]
   var notConfigured = false
@@ -19,7 +20,7 @@ private struct FakeCatalog: SetCatalog {
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     if notConfigured { throw ServiceError.notConfigured(feature: "Set catalog") }
-    if failingParts.contains(partNumber) { throw ServiceError.badResponse(statusCode: 429) }
+    if failingParts.contains(partNumber) { throw ServiceError.rateLimited }
     guard let sets = setsByPart[partNumber] else { throw ServiceError.notFound }
     return sets
   }
@@ -109,7 +110,7 @@ struct SetFinderTests {
 
   @Test func failuresWithNothingFoundAreThrown() async {
     let catalog = FakeCatalog(failingParts: ["a"])
-    await #expect(throws: ServiceError.badResponse(statusCode: 429)) {
+    await #expect(throws: ServiceError.rateLimited) {
       try await SetFinder(catalog: catalog).candidates(for: [part("a", 0.9)], ownedSetNumbers: [])
     }
   }

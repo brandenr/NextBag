@@ -1,7 +1,8 @@
 import Foundation
+import NextBagKit
 
 /// The groups a set's parts list is shown in, in this order.
-enum PartsListGroupKind: String, CaseIterable, Identifiable, Hashable, Sendable {
+nonisolated enum PartsListGroupKind: String, CaseIterable, Identifiable, Hashable, Sendable {
   /// Plain bricks, plates, tiles and every other unprinted piece.
   case regular
   case stickers
@@ -11,9 +12,9 @@ enum PartsListGroupKind: String, CaseIterable, Identifiable, Hashable, Sendable 
 
   var title: String {
     switch self {
-    case .regular: "Parts"
-    case .stickers: "Stickers"
-    case .printed: "Printed parts"
+    case .regular: String(localized: "Parts")
+    case .stickers: String(localized: "Stickers")
+    case .printed: String(localized: "Printed parts")
     }
   }
 
@@ -29,7 +30,7 @@ enum PartsListGroupKind: String, CaseIterable, Identifiable, Hashable, Sendable 
 
 /// One line of the parts list: a part in one color, keyed the way
 /// `MissingParts` stores it.
-struct PartsListLine: Identifiable, Hashable, Sendable {
+nonisolated struct PartsListLine: Identifiable, Hashable, Sendable {
   var part: CatalogPart
 
   var key: MissingParts.Key { MissingParts.Key(partNumber: part.partNumber, color: part.color) }
@@ -37,7 +38,7 @@ struct PartsListLine: Identifiable, Hashable, Sendable {
 }
 
 /// The lines of one group, ready to show.
-struct PartsListGroup: Identifiable, Hashable, Sendable {
+nonisolated struct PartsListGroup: Identifiable, Hashable, Sendable {
   var kind: PartsListGroupKind
   var lines: [PartsListLine]
 
@@ -48,7 +49,7 @@ struct PartsListGroup: Identifiable, Hashable, Sendable {
 
 /// Grouping, filtering and counting for a set's parts list. Pure, so it is
 /// tested without a catalog or a store.
-struct PartsListRules {
+nonisolated struct PartsListRules {
   /// Joins lines for the same part in the same color, adding up their
   /// quantities, since missing pieces are counted per part and color.
   /// Keeps the first line's details and the order lines first appear in.
@@ -119,9 +120,8 @@ struct PartsListRules {
   /// The summary line over the list, such as "3 pieces missing".
   static func summary(missingPieces: Int) -> String {
     switch missingPieces {
-    case ...0: "No pieces missing"
-    case 1: "1 piece missing"
-    default: "\(missingPieces) pieces missing"
+    case ...0: String(localized: "No pieces missing")
+    default: String(localized: "\(missingPieces) pieces missing")
     }
   }
 

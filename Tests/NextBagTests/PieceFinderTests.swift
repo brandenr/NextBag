@@ -1,8 +1,9 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
-private struct PieceCatalog: SetCatalog {
+private nonisolated struct PieceCatalog: SetCatalog {
   var setsByPart: [String: [CatalogSet]] = [:]
   var notConfigured = false
   /// Parts whose lookup fails as if Rebrickable stayed rate-limited.
@@ -14,7 +15,7 @@ private struct PieceCatalog: SetCatalog {
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     if notConfigured { throw ServiceError.notConfigured(feature: "Part lookup") }
-    if failingParts.contains(partNumber) { throw ServiceError.badResponse(statusCode: 429) }
+    if failingParts.contains(partNumber) { throw ServiceError.rateLimited }
     guard let sets = setsByPart[partNumber] else { throw ServiceError.notFound }
     return sets
   }
@@ -94,7 +95,7 @@ struct PieceFinderTests {
 
   @Test func failuresWithNothingAnsweredAreThrown() async {
     let catalog = PieceCatalog(failingParts: ["a"])
-    await #expect(throws: ServiceError.badResponse(statusCode: 429)) {
+    await #expect(throws: ServiceError.rateLimited) {
       try await PieceFinder(catalog: catalog).ownedSets(for: [guess("a")], ownedSetNumbers: ["1"])
     }
   }
@@ -143,7 +144,7 @@ struct PieceFinderTests {
 
 // MARK: - The screen's model
 
-private struct NothingRecognizer: PartRecognizer {
+private nonisolated struct NothingRecognizer: PartRecognizer {
   func recognize(imageData: Data) async throws -> [RecognizedItem] { [] }
 }
 
@@ -151,7 +152,6 @@ private func services(_ catalog: some SetCatalog) -> AppServices {
   AppServices(catalog: catalog, instructions: UnconfiguredService(), partRecognizer: NothingRecognizer())
 }
 
-@MainActor
 struct PieceFinderModelTests {
   @Test func aTypedNumberFindsOwnedSets() async {
     let model = PieceFinderModel()

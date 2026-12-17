@@ -1,0 +1,209 @@
+import NextBagKit
+import OSLog
+import SwiftData
+import SwiftUI
+
+struct SetDetailView: View {
+  @Environment(\.modelContext) private var modelContext
+  @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
+  @Bindable var set: LegoSet
+  /// Up to ten at once, stored downscaled: a full-size camera photo is
+  /// several MB that every device would download through iCloud.
+  @State private var photoInput = PhotoInput(maxSelectionCount: 10, maxEdge: ImageDownscaler.storageEdge)
+  @State private var photoError: String?
+  /// Counts saves, so each one sets off a brick burst.
+  @State private var photoSaves = 0
+  @State private var isEditingDetails = false
+  @State private var viewingPhoto: SetPhoto?
+  @State private var isLoggingSession = false
+  @State private var openBooklet: InstructionBooklet?
+  /// Wide enough for the photos to get their own column, as on an iPad or Mac.
+  @State private var isWide = false
+
+  /// Room for two readable columns side by side.
+  nonisolated private static let twoColumnWidth: CGFloat = 720
+
+  /// Newest first, leaving out photos waiting to be deleted.
+  private var shownPhotos: [SetPhoto] {
+    self.set.sortedPhotos.filter { pendingDeletes?.isHidden($0.persistentModelID) != true }
+  }
+
+  var body: some View {
+    Group {
+      if isWide {
+        HStack(alignment: .top, spacing: 0) {
+          form {
+            progressSection
+            SetInfoSection(set: set)
+            notesSection
+            buildLogSection
+          }
+          form {
+            photosSection
+            instructionsSection
+            SetPartsSection(set: set)
+          }
+        }
+      } else {
+        form {
+          progressSection
+          SetInfoSection(set: set)
+          notesSection
+          buildLogSection
+          photosSection
+          instructionsSection
+          SetPartsSection(set: set)
+        }
+      }
+    }
+    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.twoColumnWidth } action: { isWide = $0 }
+    .background(BrickPalette.baseplate)
+    .navigationTitle(set.name)
+    .photoInput(photoInput, onStart: { photoError = nil }, onPhoto: addPhoto, onFinish: photosAdded)
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button("Edit", systemImage: "pencil") { isEditingDetails = true }
+          .help("Edit the set's name, number, theme and kind")
+      }
+    }
+    .sheet(isPresented: $isEditingDetails) {
+      SetEditorView(mode: .edit(set))
+    }
+    .sheet(isPresented: $isLoggingSession) {
+      BuildLogComposer(set: set)
+    }
+    .instructionsViewer(booklet: $openBooklet)
+    .photoViewer(item: $viewingPhoto) { photo in
+      PhotoViewer(photo: photo, isCover: set.isChosenCover(photo), onToggleCover: { toggleCover(photo) }) {
+        viewingPhoto = nil
+        delete(photo)
+      }
+    }
+    .onDisappear(perform: trimNotes)
+  }
+
+  private func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    Form { content() }
+      .formStyle(.grouped)
+      .scrollContentBackground(.hidden)
+  }
+
+  private var progressSection: some View {
+    Section {
+      SetProgressPanel(set: set)
+        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+        .listRowBackground(Color.clear)
+    }
+  }
+
+  private var notesSection: some View {
+    Section("Notes") {
+      TextField("Anything else about this set…", text: $set.notes, axis: .vertical)
+        .lineLimit(3...8)
+    }
+  }
+
+  private var buildLogSection: some View {
+    BuildLogSection(set: set) { isLoggingSession = true }
+  }
+
+  private var instructionsSection: some View {
+    InstructionsSection(
+      setNumber: set.setNumber,
+      saved: set.savedBooklets,
+      onFound: { saveBooklets($0, forSetNumber: $1) },
+      onOpen: { openBooklet = $0 }
+    )
+  }
+
+  /// Keeps booklets a lookup found, so they show next time without one.
+  private func saveBooklets(_ booklets: [InstructionBooklet], forSetNumber number: String) {
+    guard isSetStillHere, !booklets.isEmpty else { return }
+    // The number was changed while the lookup ran: these are another set's.
+    guard OwnedSetMatcher.normalized(number) == OwnedSetMatcher.normalized(set.setNumber) else { return }
+    let rawBefore = set.instructionsRaw
+    let checkedBefore = set.instructionsCheckedAt
+    set.savedBooklets = booklets
+    set.instructionsCheckedAt = .now
+    do {
+      try modelContext.save()
+    } catch {
+      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
+        .error("Saving instructions failed: \(error.localizedDescription, privacy: .public)")
+      // Put back only these fields: a rollback would also throw away notes
+      // typed on this page that aren't saved yet.
+      set.instructionsRaw = rawBefore
+      set.instructionsCheckedAt = checkedBefore
+    }
+  }
+
+  private var photosSection: some View {
+    SetPhotosSection(
+      set: set,
+      photos: shownPhotos,
+      input: photoInput,
+      error: photoError,
+      saves: photoSaves,
+      onOpen: { viewingPhoto = $0 },
+      onToggleCover: toggleCover,
+      onDelete: delete
+    )
+  }
+
+  private func toggleCover(_ photo: SetPhoto) {
+    do {
+      try set.toggleCover(photo)
+    } catch {
+      photoError = String(localized: "The cover couldn't be saved. Try again.")
+    }
+  }
+
+  /// Hides the photo with Undo offered for a few seconds, then deletes it.
+  private func delete(_ photo: SetPhoto) {
+    modelContext.deleteWithUndo([photo], message: String(localized: "Photo deleted"), describing: "a photo", through: pendingDeletes)
+  }
+
+  /// Saves each photo before the next one loads, so it has its lasting ID
+  /// while it's on screen. Stops when the set was deleted meanwhile.
+  private func addPhoto(_ stored: Data) -> PhotoInput.Outcome {
+    do {
+      return try set.addPhoto(stored) != nil ? .used : .stop
+    } catch {
+      photoError = String(localized: "The photos couldn't be saved. Try again.")
+      return .stop
+    }
+  }
+
+  private func photosAdded(_ summary: PhotoInput.Summary) {
+    // One brick burst for the batch.
+    if summary.used > 0 { photoSaves += 1 }
+    // A failed save already said so.
+    if photoError == nil, summary.failed > 0 {
+      reportPhotoFailures(summary.failed)
+    }
+  }
+
+  /// A saved delete detaches the set rather than marking it deleted.
+  private var isSetStillHere: Bool { !set.isDeleted && set.modelContext != nil }
+
+  private func reportPhotoFailures(_ failures: Int) {
+    photoError = String(localized: "\(failures) photos couldn't be loaded.")
+  }
+
+  private func trimNotes() {
+    // The set may have been deleted while it was on screen.
+    guard !set.isDeleted else { return }
+    let trimmed = set.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed != set.notes { set.notes = trimmed }
+  }
+}
+
+#Preview(traits: .sampleData) {
+  @Previewable @Query(sort: \LegoSet.name) var sets: [LegoSet]
+  NavigationStack {
+    if let set = sets.first {
+      SetDetailView(set: set)
+    }
+  }
+  .environment(PendingDeletes())
+}

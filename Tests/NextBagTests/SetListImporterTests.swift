@@ -2,9 +2,10 @@ import Foundation
 import SwiftData
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// A catalog that knows a few sets, or fails every lookup with one error.
-private struct ImportCatalog: SetCatalog {
+private nonisolated struct ImportCatalog: SetCatalog {
   var known: [String: CatalogSet] = [:]
   var failure: ServiceError?
 
@@ -20,7 +21,7 @@ private struct ImportCatalog: SetCatalog {
 
 /// A catalog that, while it looks a set up, has the set added elsewhere, as
 /// another window or iCloud sync would.
-private struct SyncingCatalog: SetCatalog {
+private nonisolated struct SyncingCatalog: SetCatalog {
   let container: ModelContainer
   let arriving: String
 
@@ -35,7 +36,6 @@ private struct SyncingCatalog: SetCatalog {
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
 }
 
-@MainActor
 struct SetListImporterTests {
   private func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema

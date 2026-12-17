@@ -1,9 +1,10 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 /// A catalog with fixed answers, the pattern every service test follows.
-private struct FakeCatalog: SetCatalog {
+private nonisolated struct FakeCatalog: SetCatalog {
   var setsByPart: [String: [CatalogSet]] = [:]
 
   func set(number: String) async throws -> CatalogSet { throw ServiceError.notFound }
@@ -42,6 +43,16 @@ private func catalogSet(_ number: String) -> CatalogSet {
     }
     #expect(services.partRecognizer is BrickognizeRecognizer)
     #expect(AppServices.live(rebrickableKey: "abc").catalog is RebrickableCatalog)
+  }
+
+  @Test func liveServicesShareTheGivenNetworkClient() async throws {
+    let http = FakeHTTPClient(["/predict": [.init(status: 200, body: "[]")]])
+    let services = AppServices.live(rebrickableKey: "", http: http)
+    #expect(services.http as? FakeHTTPClient === http)
+    _ = try? await services.partRecognizer.recognize(imageData: Data())
+    #expect(http.requests.map { $0.url?.host() } == ["api.brickognize.com"])
+    // Without a fake, downloads use the app's one session.
+    #expect(AppServices.unconfigured.http as? URLSession === URLSession.shared)
   }
 
   @Test(arguments: [("75316-1", "75316"), ("75316", "75316"), (" 6038-2 ", "6038"), ("Mixels", "mixels"), ("abc-x", "abc-x")])

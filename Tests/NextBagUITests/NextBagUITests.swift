@@ -12,7 +12,8 @@ final class NextBagUITests: XCTestCase {
   private func launch() -> XCUIApplication {
     let app = XCUIApplication()
     // Launch arguments win over saved settings, so an earlier run's sort
-    // order or filter can't change what the list shows.
+    // order or filter can't change what the list shows. The names are the
+    // app's `SettingsKey` strings; this target doesn't import the app.
     app.launchArguments = ["-UITesting", "-setSortOrder", "theme", "-setKindFilter", "all"]
     app.launch()
     return app

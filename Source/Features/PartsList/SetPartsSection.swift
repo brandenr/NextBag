@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import OSLog
 import SwiftData
 import SwiftUI
@@ -57,7 +58,7 @@ struct SetPartsSection: View {
           HStack {
             Text(group.kind.title)
             Spacer()
-            Text(group.pieceCount == 1 ? "1 piece" : "\(group.pieceCount) pieces")
+            Text("\(group.pieceCount) pieces")
               .monospacedDigit()
           }
         }
@@ -93,7 +94,7 @@ struct SetPartsSection: View {
               .foregroundStyle(BrickPalette.inkSecondary)
           }
           if loader.needsCatalogKey {
-            NavigationLink("Add Rebrickable Key") { RebrickableKeyForm() }
+            NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
           }
           if hasSetNumber {
             Button("Try Again", systemImage: "arrow.clockwise", action: load)

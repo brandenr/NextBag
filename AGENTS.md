@@ -50,9 +50,22 @@ to fetch shared plugins.
 The full personal defaults live in [working-agreements](https://github.com/brandenr/claude-plugins/blob/main/plugins/dev/skills/working-agreements/SKILL.md);
 this repo's specific rules take precedence.
 
+- Write code the modern, standard, reusable way from the first commit, not
+  as a later cleanup. Don't duplicate code unless it's truly required.
 - Look for an existing implementation before adding one; a second copy is
-  enough reason to consolidate. Avoid speculative frameworks.
-- Use modern APIs supported by the pinned toolchain and deployment targets.
+  enough reason to consolidate into a shared type, view, modifier or helper.
+  Avoid speculative frameworks.
+- Use modern APIs supported by the pinned toolchain and deployment targets:
+  `@Observable` (never `ObservableObject`), `@Entry` environment values,
+  default `MainActor` isolation with `nonisolated`/`@concurrent` for off-main
+  work, async sequences and `Task` (no `DispatchQueue` or block observers),
+  Swift `Regex`, `os.Logger` (no silent `try?`), Swift Testing for unit tests,
+  `PreviewModifier` sample data for previews, and the String Catalog with
+  plural variations for user-facing text.
+- Reuse the shared pieces before writing new ones: `AppServices` for every
+  network call, `ServiceError`/`ServiceFailure` for failures, `SettingsKey`
+  for stored settings, `PhotoInput` for picking or taking photos, and the
+  feature-folder layout in PROJECT_GUIDE.md.
 - Keep comments concise: intent, constraints, units, lifecycle, workarounds.
 
 One app target serves iPhone, iPad and Mac; keep platform differences behind `#if` rather than new targets.

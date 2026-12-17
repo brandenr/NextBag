@@ -1,10 +1,10 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Loads one set's parts list from the catalog when asked, for
 /// `SetPartsSection`. Keeps what the catalog sent and a message to show
 /// when it couldn't.
-@MainActor
 @Observable
 final class SetPartsLoader {
   enum Phase: Equatable {
@@ -46,7 +46,7 @@ final class SetPartsLoader {
     needsCatalogKey = false
 
     guard !number.isEmpty else {
-      message = "Add the set's number to look up its parts."
+      message = String(localized: "Add the set's number to look up its parts.")
       phase = .failed
       return
     }
@@ -58,7 +58,7 @@ final class SetPartsLoader {
       guard current == generation else { return }
       parts = found
       if found.isEmpty {
-        message = "Rebrickable lists no parts for this set."
+        message = String(localized: "Rebrickable lists no parts for this set.")
         phase = .failed
       } else {
         phase = .loaded
@@ -75,21 +75,19 @@ final class SetPartsLoader {
 
   /// A short, plain reason a parts list couldn't be loaded.
   nonisolated static func describe(_ error: any Error) -> String {
-    if error is CancellationError {
-      return "The parts list didn't finish loading. Try again."
-    }
-    if error is URLError {
-      return "Couldn't reach Rebrickable. Check your connection and try again."
-    }
-    switch error as? ServiceError {
-    case .notConfigured:
-      return "Add or check your Rebrickable key in Settings to see this set's parts."
-    case .notFound, .badResponse(statusCode: 404):
-      return "Rebrickable has no parts list for this set number."
-    case .badResponse(statusCode: 429):
-      return "Rebrickable is busy. Try again in a minute."
-    default:
-      return "The parts list couldn't be loaded this time. Try again."
+    switch ServiceFailure(error) {
+    case .cancelled:
+      String(localized: "The parts list didn't finish loading. Try again.")
+    case .offline, .unreachable:
+      String(localized: "Couldn't reach Rebrickable. Check your connection and try again.")
+    case .needsKey:
+      String(localized: "Add or check your Rebrickable key in Settings to see this set's parts.")
+    case .notFound:
+      String(localized: "Rebrickable has no parts list for this set number.")
+    case .busy:
+      String(localized: "Rebrickable is busy. Try again in a minute.")
+    case .other:
+      String(localized: "The parts list couldn't be loaded this time. Try again.")
     }
   }
 }

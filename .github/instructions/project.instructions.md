@@ -16,8 +16,10 @@ Defer to `PROJECT_GUIDE.md` for the architecture map and roadmap.
 
 ## Review priorities, in order
 
-1. **Swift 6 concurrency correctness.** Prefer `@MainActor` on the owning
-   type over per-method annotations; flag unchecked `Sendable` escapes.
+1. **Swift 6 concurrency correctness.** Code is main-actor by default
+   (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`), so flag redundant
+   `@MainActor`. Off-main types are `nonisolated` on the type rather than per
+   method; flag unchecked `Sendable` escapes.
 2. **One app, three platforms.** Platform code goes behind `#if os(...)` or
    `#if canImport(...)`, never a second target. Flag anything that would break
    the macOS build.

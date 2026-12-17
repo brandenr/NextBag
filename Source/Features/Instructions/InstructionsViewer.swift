@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import PDFKit
 import SwiftUI
 #if os(macOS)
@@ -11,8 +12,8 @@ import UIKit
 /// it page by page, with a share button for the booklet's link.
 struct InstructionsViewer: View {
   let booklet: InstructionBooklet
-  var http: any HTTPClient = URLSession.shared
 
+  @Environment(\.services) private var services
   @Environment(\.dismiss) private var dismiss
   @State private var phase = Phase.loading
 
@@ -75,9 +76,9 @@ struct InstructionsViewer: View {
     // Booklets can run to tens of megabytes.
     request.timeoutInterval = 120
     do {
-      let data = try await http.send(request).0
+      let data = try await services.http.send(request).0
       guard let document = PDFDocument(data: data), document.pageCount > 0 else {
-        phase = .failed("The download isn't a readable PDF. Try the share button to open it elsewhere.")
+        phase = .failed(String(localized: "The download isn't a readable PDF. Try the share button to open it elsewhere."))
         return
       }
       phase = .loaded(document)
@@ -93,13 +94,13 @@ struct InstructionsViewer: View {
   nonisolated static func describe(_ error: any Error) -> String {
     if let urlError = error as? URLError {
       return urlError.code == .timedOut
-        ? "The download took too long. Try again."
-        : "Couldn't download the booklet. Check your connection and try again."
+        ? String(localized: "The download took too long. Try again.")
+        : String(localized: "Couldn't download the booklet. Check your connection and try again.")
     }
-    if error as? ServiceError == .badResponse(statusCode: 404) {
-      return "The booklet is no longer at its link."
+    if error as? ServiceError == .notFound {
+      return String(localized: "The booklet is no longer at its link.")
     }
-    return "The booklet couldn't be downloaded. Try again."
+    return String(localized: "The booklet couldn't be downloaded. Try again.")
   }
 }
 
@@ -137,7 +138,6 @@ private struct PDFKitView: UIViewRepresentable {
 #endif
 
 extension PDFKitView {
-  @MainActor
   static func configure(_ view: PDFView) {
     view.autoScales = true
     view.displayMode = .singlePageContinuous

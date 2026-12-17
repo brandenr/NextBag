@@ -1,9 +1,9 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Finds a set's instruction booklets for `InstructionsSection`. Holds where
 /// the lookup stands, so the section only draws it.
-@MainActor
 @Observable
 final class InstructionsLookup {
   enum Phase: Equatable {
@@ -43,7 +43,7 @@ final class InstructionsLookup {
       let booklets = try await provider.booklets(forSet: setNumber)
       guard lookup == generation else { return }
       phase = booklets.isEmpty
-        ? .failed("Brickset has no instructions for this set yet.")
+        ? .failed(String(localized: "Brickset has no instructions for this set yet."))
         : .loaded(booklets)
     } catch {
       guard lookup == generation else { return }
@@ -56,18 +56,17 @@ final class InstructionsLookup {
   }
 
   nonisolated static func describe(_ error: any Error) -> String {
-    if error is URLError {
-      return "Couldn't reach Brickset. Check your connection and try again."
-    }
-    switch error as? ServiceError {
-    case .notConfigured:
-      return "Add or check your Brickset key in Settings to find instructions."
+    switch ServiceFailure(error) {
+    case .offline, .unreachable:
+      String(localized: "Couldn't reach Brickset. Check your connection and try again.")
+    case .needsKey:
+      String(localized: "Add or check your Brickset key in Settings to find instructions.")
     case .notFound:
-      return "Brickset doesn't list this set number."
-    case .badResponse(statusCode: 429):
-      return "Brickset's daily limit for your key is used up. Try again tomorrow."
-    default:
-      return "The instructions couldn't be loaded this time. Try again."
+      String(localized: "Brickset doesn't list this set number.")
+    case .busy:
+      String(localized: "Brickset's daily limit for your key is used up. Try again tomorrow.")
+    case .cancelled, .other:
+      String(localized: "The instructions couldn't be loaded this time. Try again.")
     }
   }
 }

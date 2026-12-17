@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import SwiftUI
 
 #if os(iOS)
@@ -9,21 +10,28 @@ import VisionKit
 /// Finds a set number in text read off a box. Box fronts print the number
 /// large, usually four to six digits, next to age and piece-count text, so
 /// this skips numbers that sit beside "+" (ages), "pcs" or a year range.
-enum BoxNumberReader {
+nonisolated enum BoxNumberReader {
   /// The most likely set number in one line of text, or nil.
   static func setNumber(in text: String) -> String? {
     let cleaned = text.replacingOccurrences(of: "\u{00A0}", with: " ")
-    guard let regex = try? NSRegularExpression(pattern: #"(?<![\d+])(\d{4,7})(?:-(\d{1,2}))?(?![\d+])"#) else { return nil }
-    let range = NSRange(cleaned.startIndex..., in: cleaned)
-    for match in regex.matches(in: cleaned, range: range) {
-      guard let numberRange = Range(match.range(at: 1), in: cleaned) else { continue }
-      let after = cleaned[numberRange.upperBound...].trimmingCharacters(in: .whitespaces).lowercased()
+    // Four to seven digits with an optional "-1" style variant, not running
+    // on into another digit or a "+".
+    let candidate = #/(\d{4,7})(?:-(\d{1,2}))?(?![\d+])/#
+    for match in cleaned.matches(of: candidate) {
+      let (_, digits, suffix) = match.output
+      // Nor running on from one: a match whose start follows a digit or "+"
+      // is the tail of a longer number or an age. Only the variant's digits
+      // follow its own "-", and they're too short to start a set number, so
+      // skipping the whole match loses nothing.
+      if digits.startIndex > cleaned.startIndex,
+         String(cleaned[cleaned.index(before: digits.startIndex)]).wholeMatch(of: #/[\d+]/#) != nil { continue }
+      let after = cleaned[digits.endIndex...].trimmingCharacters(in: .whitespaces).lowercased()
       if after.hasPrefix("pcs") || after.hasPrefix("pieces") || after.hasPrefix("pz") || after.hasPrefix("+") { continue }
-      let number = String(cleaned[numberRange])
+      let number = String(digits)
       // Years printed on boxes ("2024") aren't set numbers often enough to trust.
       if number.count == 4, let year = Int(number), (1949...2100).contains(year) { continue }
-      if let suffixRange = Range(match.range(at: 2), in: cleaned) {
-        return "\(number)-\(cleaned[suffixRange])"
+      if let suffix {
+        return "\(number)-\(suffix)"
       }
       return number
     }
@@ -41,7 +49,7 @@ enum BoxNumberReader {
 struct BoxNumberScanner {
   var onFinish: (String?) -> Void
 
-  @MainActor static var isAvailable: Bool {
+  static var isAvailable: Bool {
     #if os(iOS)
     DataScannerViewController.isSupported && DataScannerViewController.isAvailable
     #else
@@ -106,7 +114,6 @@ private struct BoxScannerRepresentable: UIViewControllerRepresentable {
     scanner.stopScanning()
   }
 
-  @MainActor
   final class Coordinator: NSObject, DataScannerViewControllerDelegate {
     var onFound: (String?) -> Void
     var started = false

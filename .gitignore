@@ -64,3 +64,6 @@ fastlane/test_output
 # Claude Code local state (shared .claude/settings.json is committed)
 .claude/settings.local.json
 .DS_Store
+
+# Local Swift package state Xcode may write when a package is opened on its own
+Packages/*/.swiftpm/

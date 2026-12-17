@@ -1,10 +1,10 @@
 import Foundation
+import NextBagKit
 import Observation
 
 /// Runs a photo lookup for the add-set form: recognize what the photo shows,
 /// then find the sets it could be from. Holds the photo so it can be saved
 /// with the new set.
-@MainActor
 @Observable
 final class PhotoSetLookup {
   enum Phase { case idle, looking, finished }
@@ -49,7 +49,7 @@ final class PhotoSetLookup {
     guard isCurrent else { return }
     photoData = prepared.stored
     guard let upload = prepared.upload else {
-      message = "That photo couldn't be read. Try another one."
+      message = String(localized: "That photo couldn't be read. Try another one.")
       return
     }
 
@@ -63,7 +63,7 @@ final class PhotoSetLookup {
     guard isCurrent else { return }
     recognized = found
     guard !recognized.isEmpty else {
-      message = "Nothing was recognized. Try one piece at a time, close up, on a plain background."
+      message = String(localized: "Nothing was recognized. Try one piece at a time, close up, on a plain background.")
       return
     }
 
@@ -73,9 +73,9 @@ final class PhotoSetLookup {
       candidates = result.candidates
       if result.needsCatalog {
         needsCatalogKey = true
-        message = "Add or check your Rebrickable key to see which sets these pieces come from."
+        message = String(localized: "Add or check your Rebrickable key to see which sets these pieces come from.")
       } else if candidates.isEmpty {
-        message = "No sets turned up for these pieces. Printed pieces and stickers narrow it down best."
+        message = String(localized: "No sets turned up for these pieces. Printed pieces and stickers narrow it down best.")
       }
     } catch {
       if isCurrent { message = Self.describe(error) }
@@ -93,18 +93,17 @@ final class PhotoSetLookup {
   }
 
   nonisolated static func describe(_ error: any Error) -> String {
-    if error is URLError {
-      return "Couldn't reach the lookup service. Check your connection and try again."
-    }
-    switch error as? ServiceError {
-    case .notConfigured:
-      return "Add or check your Rebrickable key in Settings to look up sets."
-    case .badResponse(statusCode: 429):
-      return "The lookup service is busy. Try again in a minute."
+    switch ServiceFailure(error) {
+    case .offline, .unreachable:
+      String(localized: "Couldn't reach the lookup service. Check your connection and try again.")
+    case .needsKey:
+      String(localized: "Add or check your Rebrickable key in Settings to look up sets.")
+    case .busy:
+      String(localized: "The lookup service is busy. Try again in a minute.")
     case .notFound:
-      return "That set wasn't found in the catalog."
-    default:
-      return "The lookup didn't work this time. Try again."
+      String(localized: "That set wasn't found in the catalog.")
+    case .cancelled, .other:
+      String(localized: "The lookup didn't work this time. Try again.")
     }
   }
 }

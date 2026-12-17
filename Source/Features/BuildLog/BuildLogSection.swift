@@ -1,6 +1,6 @@
 import Foundation
+import NextBagKit
 import OSLog
-import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -57,13 +57,7 @@ struct BuildLogSection: View {
 
   /// Hides the entry with Undo offered for a few seconds, then deletes it.
   private func delete(_ entry: BuildLogEntry) {
-    guard let pendingDeletes else {
-      modelContext.deleteAndSave([entry], describing: "a build log entry")
-      return
-    }
-    pendingDeletes.schedule("Entry deleted", hiding: [entry.persistentModelID]) {
-      modelContext.deleteAndSave([entry], describing: "a build log entry")
-    }
+    modelContext.deleteWithUndo([entry], message: String(localized: "Entry deleted"), describing: "a build log entry", through: pendingDeletes)
   }
 }
 
@@ -105,13 +99,16 @@ struct BuildLogComposer: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.displayScale) private var displayScale
   @State private var note = ""
-  @State private var pickedPhoto: PhotosPickerItem?
+  /// Shrunk for storage as it loads: a full-size photo is several MB that
+  /// every device would download through iCloud.
+  @State private var photoInput = PhotoInput(maxEdge: ImageDownscaler.storageEdge)
   @State private var photoData: Data?
   /// The picked photo decoded once for the preview. Decoding `photoData`
   /// in the body redid it on every keystroke in the note.
   @State private var preview: Image?
-  @State private var isLoadingPhoto = false
   @State private var errorMessage: String?
+
+  private var isLoadingPhoto: Bool { photoInput.isLoading }
 
   private var canSave: Bool {
     !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || photoData != nil
@@ -133,9 +130,11 @@ struct BuildLogComposer: View {
               .clipShape(.rect(cornerRadius: 10))
           }
           HStack(spacing: 14) {
-            PhotosPicker(selection: $pickedPhoto, matching: .images) {
-              Label(photoData == nil ? "Add Photo" : "Change Photo", systemImage: "photo.badge.plus")
-            }
+            PhotoLibraryButton(
+              input: photoInput,
+              title: photoData == nil ? "Add Photo" : "Change Photo",
+              systemImage: "photo.badge.plus"
+            )
             .buttonStyle(.brick(.blue))
             // One photo at a time: a second pick or a remove during a load
             // would be undone when the load finishes.
@@ -174,41 +173,29 @@ struct BuildLogComposer: View {
             .disabled(!canSave || isLoadingPhoto)
         }
       }
-      .onChange(of: pickedPhoto) { _, item in
-        guard let item else { return }
-        Task { await load(item) }
-      }
+    }
+    .photoInput(photoInput, onStart: { errorMessage = nil }, onPhoto: usePhoto) { summary in
+      if summary.failed > 0 { errorMessage = Self.loadFailedMessage }
     }
   }
 
-  private func load(_ item: PhotosPickerItem) async {
-    isLoadingPhoto = true
-    defer {
-      isLoadingPhoto = false
-      pickedPhoto = nil
+  private static let loadFailedMessage = String(localized: "That photo couldn't be loaded.")
+
+  /// Keeps the stored-size photo and decodes its preview once.
+  private func usePhoto(_ jpeg: Data) async -> PhotoInput.Outcome {
+    guard let decoded = await Self.preview(of: jpeg) else {
+      errorMessage = Self.loadFailedMessage
+      return .stop
     }
-    errorMessage = nil
-    if let data = try? await item.loadTransferable(type: Data.self),
-       let prepared = await Self.preparedForStorage(data) {
-      photoData = prepared.jpeg
-      preview = Image(decorative: prepared.preview.cgImage, scale: displayScale)
-    } else {
-      errorMessage = "That photo couldn't be loaded."
-    }
+    photoData = jpeg
+    preview = Image(decorative: decoded.cgImage, scale: displayScale)
+    return .used
   }
 
-  private struct PreparedPhoto: Sendable {
-    var jpeg: Data
-    var preview: DecodedImage
-  }
-
-  /// The photo shrunk for storage, and a small copy for the preview, both
-  /// made off the main actor.
+  /// A small copy for the preview, made off the main actor.
   @concurrent
-  nonisolated private static func preparedForStorage(_ data: Data) async -> PreparedPhoto? {
-    guard let jpeg = ImageDownscaler.jpeg(from: data, maxEdge: ImageDownscaler.storageEdge),
-          let preview = ImageDownscaler.image(from: jpeg, maxEdge: previewEdge) else { return nil }
-    return PreparedPhoto(jpeg: jpeg, preview: DecodedImage(preview))
+  nonisolated private static func preview(of jpeg: Data) async -> DecodedImage? {
+    ImageDownscaler.image(from: jpeg, maxEdge: previewEdge).map { DecodedImage($0) }
   }
 
   /// Pixels along the preview's longest edge: 220 points tall at up to 3x.
@@ -232,7 +219,7 @@ struct BuildLogComposer: View {
         .error("Saving a build log entry failed: \(error.localizedDescription, privacy: .public)")
       modelContext.delete(entry)
       set.lastWorkedOn = previous
-      errorMessage = "The entry couldn't be saved. Try again."
+      errorMessage = String(localized: "The entry couldn't be saved. Try again.")
     }
   }
 }

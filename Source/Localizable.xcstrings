@@ -1,0 +1,768 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ (%lld)" : {},
+    "%@ deleted" : {},
+    "%@ is busy. Try again in a minute." : {},
+    "%@, %lld already added" : {},
+    "%@. Undo is available." : {},
+    "%lld bags" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bags"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld have only their number; edit them to fill in the rest." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld has only its number; edit it to fill in the rest."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld have only their number; edit them to fill in the rest."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {},
+    "%lld of %lld done" : {},
+    "%lld photos couldn't be loaded." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "One photo couldn't be loaded."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos couldn't be loaded."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pieces" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld piece"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pieces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pieces missing" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld piece missing"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pieces missing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets couldn't be filled in." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set couldn't be filled in."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets couldn't be filled in."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets deleted" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets deleted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets filled in so far." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set filled in so far."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets filled in so far."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets filled in." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set filled in."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets filled in."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets found" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set found"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets found in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@sets@ found in %2$@."
+          },
+          "substitutions" : {
+            "sets" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg set"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg sets"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets have something missing." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set has something missing."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets have something missing."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets weren't in the catalog." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set wasn't in the catalog."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets weren't in the catalog."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld were already in your sets." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was already in your sets."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were already in your sets."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "75316 Mandalorian Starfighter\n10497\n21335-1" : {},
+    "API key" : {},
+    "Add" : {},
+    "Add Brickset Key" : {},
+    "Add Photo" : {},
+    "Add Photos" : {},
+    "Add Rebrickable Key" : {},
+    "Add Set" : {},
+    "Add Set…" : {},
+    "Add a Brickset key in Settings to find this set's instructions." : {},
+    "Add a Brickset key to fill in instructions too." : {},
+    "Add a Rebrickable key in Settings to fill in names, themes and pieces. Without one, sets are added with their number and any name in your list." : {},
+    "Add a free Rebrickable key once, and typing a set number fills in its name, theme and pieces. Finding a set from a photo of pieces needs it too." : {},
+    "Add a set to start tracking its rebuild." : {},
+    "Add as" : {},
+    "Add brick" : {},
+    "Add or check your Brickset key in Settings to find instructions." : {},
+    "Add or check your Rebrickable key in Settings to look up sets." : {},
+    "Add or check your Rebrickable key in Settings to see this set's parts." : {},
+    "Add or check your Rebrickable key in Settings to see which of your sets have this piece." : {},
+    "Add or check your Rebrickable key to see which sets these pieces come from." : {},
+    "Add the set's number to find its instructions." : {},
+    "Add the set's number to look up its parts." : {},
+    "Add your %@ key to fill in sets." : {},
+    "Add your Rebrickable key above to fill in pictures, piece counts and other details of your sets." : {},
+    "Add your Rebrickable key in Settings to look up which of your sets have a piece." : {},
+    "Added %lld sets." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld set."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld sets."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Adding sets" : {},
+    "All bags built" : {},
+    "Already added" : {},
+    "Another Photo" : {},
+    "Anything else about this set…" : {},
+    "Bag %lld of %lld" : {},
+    "Bag done" : {},
+    "Bags" : {},
+    "Book" : {},
+    "Brickset" : {},
+    "Brickset Key" : {},
+    "Brickset doesn't list this set number." : {},
+    "Brickset has no instructions for this set yet." : {},
+    "Brickset turned down the key. Check your Brickset key in Settings." : {},
+    "Brickset's daily limit for your key is used up. Try again tomorrow." : {},
+    "Build Log" : {},
+    "Building instructions come from Brickset, which needs a free API key from brickset.com. Keys are kept in the Keychain on this device and sync through iCloud Keychain." : {},
+    "Cancel" : {},
+    "Catalog" : {},
+    "Catalog Key" : {},
+    "Change Photo" : {},
+    "Change a set's kind in Edit Details." : {},
+    "Check Brickset Key" : {},
+    "Check Rebrickable Key" : {},
+    "Choose File" : {},
+    "Choose Photo" : {},
+    "Clear" : {},
+    "Clear Bricks" : {},
+    "Closed" : {},
+    "Collection" : {},
+    "Couldn't Open the Booklet" : {},
+    "Couldn't download the booklet. Check your connection and try again." : {},
+    "Couldn't reach %@. Check your connection and try again." : {},
+    "Couldn't reach Brickset. Check your connection and try again." : {},
+    "Couldn't reach Rebrickable. Check your connection and try again." : {},
+    "Couldn't reach the lookup service. Check your connection and try again." : {},
+    "Couldn't save. Try again." : {},
+    "Cover" : {},
+    "Cover Photo" : {},
+    "Delete" : {},
+    "Delete %lld Sets" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete Set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Sets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete %lld sets?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld set?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld sets?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete Entry" : {},
+    "Delete Photo" : {},
+    "Delete Set…" : {},
+    "Delete this set?" : {},
+    "Delete “%@”?" : {},
+    "Done" : {},
+    "Downloading the booklet…" : {},
+    "Each set's name, theme and pieces come from Rebrickable, about one set a second. Sets it doesn't know are added with their number." : {},
+    "Edit" : {},
+    "Edit Details" : {},
+    "Edit Set" : {},
+    "Edit the set's name, number, theme and kind" : {},
+    "Entry deleted" : {},
+    "Every set with a number is already filled in." : {},
+    "Every set with a number is filled in." : {},
+    "Fill In Sets" : {},
+    "Fill Missing Details" : {},
+    "Fill from Catalog" : {},
+    "Fill in details from Rebrickable" : {},
+    "Fill in sets from the catalog" : {},
+    "Fill in the name, theme and pieces from the catalog" : {},
+    "Filled in from Rebrickable." : {},
+    "Filling in sets" : {},
+    "Filling in sets: %lld of %lld" : {},
+    "Find Instructions" : {},
+    "Find a Piece's Set" : {},
+    "Finished bag 3, sorted the gray pieces…" : {},
+    "From a photo" : {},
+    "Go back to showing the newest photo on the set's card" : {},
+    "Has %@" : {},
+    "Has this piece" : {},
+    "How many numbered bags does this set have?" : {},
+    "Import %lld Sets" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Import %lld Set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Import %lld Sets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Import Sets" : {},
+    "Import Sets…" : {},
+    "Import as" : {},
+    "In your sets" : {},
+    "Instruction booklets come from Brickset, which needs a free API key. Sign in at brickset.com and request a key; the API page below explains how. The key is kept in the Keychain on this device and syncs to your other devices through iCloud Keychain." : {},
+    "Instruction links come from Brickset." : {},
+    "Instructions" : {},
+    "Instructions Key" : {},
+    "Its %lld photos go too." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its photo goes too."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Its %lld photos go too."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Keep the photo with the set" : {},
+    "Key in use, but it couldn't be saved to the Keychain, so you'll need to enter it again next launch." : {},
+    "Key saved." : {},
+    "Kind" : {},
+    "Kind of set" : {},
+    "Last worked on %@." : {},
+    "Load parts list" : {},
+    "Loading the parts list…" : {},
+    "Log a Session" : {},
+    "Look Up" : {},
+    "Looking at your pieces…" : {},
+    "Looking on Brickset…" : {},
+    "Looking through your sets…" : {},
+    "Looking up a set needs your Rebrickable key." : {},
+    "Looking up the set…" : {},
+    "Looks like" : {},
+    "Looks like the whole set" : {},
+    "Missing" : {},
+    "More" : {},
+    "Most pieces have their number molded on them, often underneath. Rebrickable and BrickLink numbers both work." : {},
+    "My Sets" : {},
+    "Name" : {},
+    "Name, number, theme or bin" : {},
+    "New" : {},
+    "No %@" : {},
+    "No Rebuilds Yet" : {},
+    "No Sets Yet" : {},
+    "No photos yet." : {},
+    "No pieces are marked missing." : {},
+    "No pieces missing" : {},
+    "No sessions logged yet." : {},
+    "No set numbers were found in %@." : {},
+    "No sets turned up for these pieces. Printed pieces and stickers narrow it down best." : {},
+    "None" : {},
+    "None of your sets has a set number yet, so there's nothing to check. Add the numbers to your sets first." : {},
+    "None of your sets has this piece, as far as Rebrickable's lists show. Only sets with a set number are checked." : {},
+    "Not Now" : {},
+    "Not Set" : {},
+    "Not counted" : {},
+    "Notes" : {},
+    "Nothing was recognized. Try one piece at a time, close up, on a plain background." : {},
+    "Off" : {},
+    "Open Brickset" : {},
+    "Open Rebrickable" : {},
+    "Open flat" : {},
+    "Open the phone to add a set." : {},
+    "Opens the booklet" : {},
+    "Opens the set" : {},
+    "Optional" : {},
+    "Or by part number" : {},
+    "Part %@" : {},
+    "Part number, like 3001" : {},
+    "Parts" : {},
+    "Parts List" : {},
+    "Paste set numbers, one per line or separated by commas, with names if you like. Or choose a CSV or text file, such as the set list you can export from Rebrickable." : {},
+    "Paste your key" : {},
+    "Photo" : {},
+    "Photo deleted" : {},
+    "Photograph a piece or two, like a printed tile or a sticker, and pick the set it came from." : {},
+    "Photograph one loose piece, close up on a plain background. Printed pieces and stickers narrow it down best." : {},
+    "Photos" : {},
+    "Pick a set to update its rebuild progress and photos." : {},
+    "Pick a theme" : {},
+    "Picked" : {},
+    "Pictures are saved with the set's photos, where you can delete them, and your own photos always show first." : {},
+    "Pictures, piece counts and empty names or themes come from Rebrickable, about one set a second. Only empty details are filled, so your own edits stay." : {},
+    "Pieces" : {},
+    "Play" : {},
+    "Point the camera at the set number on the box" : {},
+    "Printed parts" : {},
+    "Progress" : {},
+    "Read the set number from the box with the camera" : {},
+    "Rebrickable" : {},
+    "Rebrickable Key" : {},
+    "Rebrickable didn't accept your key. Check it in Settings." : {},
+    "Rebrickable doesn't know part %@. Check the number and try again." : {},
+    "Rebrickable doesn't know this piece. Try another photo, or type its part number." : {},
+    "Rebrickable has no parts list for this set number." : {},
+    "Rebrickable is busy. Try again in a minute." : {},
+    "Rebrickable lists no parts for this set." : {},
+    "Rebuild progress" : {},
+    "Rebuilt" : {},
+    "Recently worked on" : {},
+    "Recognizing pieces in a photo uses Brickognize, which needs no key." : {},
+    "Remove" : {},
+    "Remove Key" : {},
+    "Required" : {},
+    "Results" : {},
+    "Save" : {},
+    "Save Key" : {},
+    "Saved" : {},
+    "Scan Box" : {},
+    "See every piece in the set, stickers and printed parts too, and mark the ones that are missing." : {},
+    "Select a Set" : {},
+    "Set" : {},
+    "Set details and finding sets from photographed pieces come from Rebrickable, which needs a free API key. Sign in at rebrickable.com, open your account settings, choose API, and generate a key. The key syncs to your other devices through iCloud Keychain." : {},
+    "Set number" : {},
+    "Set number unknown" : {},
+    "Set numbers" : {},
+    "Set photo" : {},
+    "Sets to add" : {},
+    "Settings" : {},
+    "Shake to Spill Random Bricks" : {},
+    "Show" : {},
+    "Show All %lld" : {},
+    "Show All Sets" : {},
+    "Show Fewer" : {},
+    "Show missing only" : {},
+    "Show this photo on the set's card" : {},
+    "Shows all sets" : {},
+    "Shows only Built Sets" : {},
+    "Shows only New Builds" : {},
+    "Shows only Project Sets" : {},
+    "Shows the photo full size" : {},
+    "Sort and Filter" : {},
+    "Sort by" : {},
+    "Spill Bricks" : {},
+    "Standard" : {},
+    "Start counting bags" : {},
+    "Start from a photo" : {},
+    "Status" : {},
+    "Stickers" : {},
+    "Still built, nothing to rebuild" : {},
+    "Stop" : {},
+    "Stop Using as Cover" : {},
+    "Stopped." : {},
+    "Stored in" : {},
+    "Switch Set" : {},
+    "Syncing Your Sets" : {},
+    "Syncing…" : {},
+    "Tabletop" : {},
+    "Take Photo" : {},
+    "Tap a photo to see it full size, or to make it the set's cover." : {},
+    "Tented" : {},
+    "That doesn't look like a single piece. Try one piece at a time, close up, on a plain background." : {},
+    "That file couldn't be opened." : {},
+    "That file couldn't be read." : {},
+    "That photo couldn't be loaded." : {},
+    "That photo couldn't be read. Try another one." : {},
+    "That set wasn't found in the catalog." : {},
+    "The booklet couldn't be downloaded. Try again." : {},
+    "The booklet is no longer at its link." : {},
+    "The cover couldn't be saved. Try again." : {},
+    "The download isn't a readable PDF. Try the share button to open it elsewhere." : {},
+    "The download took too long. Try again." : {},
+    "The entry couldn't be saved. Try again." : {},
+    "The instructions couldn't be loaded this time. Try again." : {},
+    "The lookup didn't work this time. Try again." : {},
+    "The lookup service is busy. Try again in a minute." : {},
+    "The missing pieces couldn't be saved. Try again." : {},
+    "The parts list couldn't be loaded this time. Try again." : {},
+    "The parts list didn't finish loading. Try again." : {},
+    "The photos couldn't be saved. Try again." : {},
+    "The sets couldn't be saved, so nothing was imported. Try again." : {},
+    "Their %lld photos go too." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Their %lld photo goes too."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Their %lld photos go too."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Theme" : {},
+    "Theme brick" : {},
+    "This removes it from all your devices." : {},
+    "This removes them from all your devices." : {},
+    "To track a rebuild, tap Edit and make it a Project Set or a New Build." : {},
+    "Try Again" : {},
+    "Type a part number, like 3001 or 3069bpr0099." : {},
+    "Undo" : {},
+    "Undo bag" : {},
+    "Unknown" : {},
+    "Untitled set" : {},
+    "Up to date" : {},
+    "Use as Cover" : {},
+    "Waiting" : {},
+    "What did you do?" : {},
+    "Will try again" : {},
+    "With your Brickset key, instruction links can be filled in now." : {},
+    "Working" : {},
+    "Your sets are coming from iCloud. They'll appear here as they arrive." : {},
+    "Your sets couldn't be read, so nothing was imported. Try again." : {},
+    "e.g. Blue bin 3" : {},
+    "e.g. Star Wars" : {},
+    "iCloud" : {}
+  },
+  "version" : "1.0"
+}

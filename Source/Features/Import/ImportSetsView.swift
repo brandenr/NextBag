@@ -1,4 +1,6 @@
 import Foundation
+import NextBagKit
+import OSLog
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -171,7 +173,7 @@ struct ImportSetsView: View {
         }
         .accessibilityElement(children: .combine)
       case .idle, .finished, .failed:
-        Button(newCount == 1 ? "Import 1 Set" : "Import \(newCount) Sets", systemImage: "square.and.arrow.down") {
+        Button("Import \(newCount) Sets", systemImage: "square.and.arrow.down") {
           startImport()
         }
         .buttonStyle(.brick(.green))
@@ -189,17 +191,17 @@ struct ImportSetsView: View {
   // MARK: Text
 
   private func previewTitle(total: Int, newCount: Int) -> String {
-    let found = total == 1 ? "1 set found" : "\(total) sets found"
+    let found = String(localized: "\(total) sets found")
     let owned = total - newCount
-    return owned == 0 ? found : "\(found), \(owned) already added"
+    return owned == 0 ? found : String(localized: "\(found), \(owned) already added")
   }
 
   private var optionsFooter: String {
     var lines = [kind.explanation]
     if hasCatalogKey, fillsFromCatalog {
-      lines.append("Each set's name, theme and pieces come from Rebrickable, about one set a second. Sets it doesn't know are added with their number.")
+      lines.append(String(localized: "Each set's name, theme and pieces come from Rebrickable, about one set a second. Sets it doesn't know are added with their number."))
     } else if !hasCatalogKey {
-      lines.append("Add a Rebrickable key in Settings to fill in names, themes and pieces. Without one, sets are added with their number and any name in your list.")
+      lines.append(String(localized: "Add a Rebrickable key in Settings to fill in names, themes and pieces. Without one, sets are added with their number and any name in your list."))
     }
     return lines.joined(separator: " ")
   }
@@ -236,21 +238,28 @@ struct ImportSetsView: View {
     case .success(let url):
       let scoped = url.startAccessingSecurityScopedResource()
       defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-      guard let data = try? Data(contentsOf: url),
-            let contents = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
-      else {
-        fileMessage = "That file couldn't be read."
+      let data: Data
+      do {
+        data = try Data(contentsOf: url)
+      } catch {
+        Logger(subsystem: "com.goplaysoftware.nextbag", category: "Import")
+          .error("Reading an import file failed: \(error.localizedDescription, privacy: .public)")
+        fileMessage = String(localized: "That file couldn't be read.")
+        return
+      }
+      guard let contents = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+        fileMessage = String(localized: "That file couldn't be read.")
         return
       }
       let found = SetListParser.parse(contents).count
       guard found > 0 else {
-        fileMessage = "No set numbers were found in \(url.lastPathComponent)."
+        fileMessage = String(localized: "No set numbers were found in \(url.lastPathComponent).")
         return
       }
       text = SetListParser.combined(text, with: contents)
-      fileMessage = found == 1 ? "1 set found in \(url.lastPathComponent)." : "\(found) sets found in \(url.lastPathComponent)."
+      fileMessage = String(localized: "\(found) sets found in \(url.lastPathComponent).")
     case .failure:
-      fileMessage = "That file couldn't be opened."
+      fileMessage = String(localized: "That file couldn't be opened.")
     }
   }
 }
@@ -284,8 +293,7 @@ private struct PreviewRow: View {
   }
 }
 
-#Preview {
+#Preview(traits: .sampleData) {
   ImportSetsView()
     .environment(ServiceSettings())
-    .modelContainer(PreviewSampleData.container())
 }

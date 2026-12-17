@@ -1,17 +1,9 @@
+import NextBagKit
 import SpriteKit
 import SwiftUI
 #if os(iOS)
 import UIKit
 #endif
-
-/// Settings for spilling bricks.
-enum BrickSpillSettings {
-  /// `@AppStorage` key for whether spills are on. On by default.
-  static let enabledKey = "brickSpillEnabled"
-  /// `@AppStorage` key for whether shaking the device spills a random
-  /// handful. Off by default, so the motion sensor stays off.
-  static let shakeKey = "brickSpillOnShake"
-}
 
 /// Which set to spill: enough to look up its parts, and its theme for when
 /// there's no parts list to go by.
@@ -33,7 +25,7 @@ struct SpillBricksAction {
   var isAvailable: Bool
   var spill: @MainActor (SpillSource) -> Void
 
-  @MainActor func callAsFunction(_ source: SpillSource) {
+  func callAsFunction(_ source: SpillSource) {
     if isAvailable { spill(source) }
   }
 }
@@ -57,7 +49,6 @@ struct SpillBricksButton: View {
 
 /// The bricks each set spills, looked up once per set. A set's own parts
 /// list is used when the catalog has one; otherwise its theme's colors.
-@MainActor
 final class SpillPaletteLibrary {
   /// How long a spill waits for a parts list before using the theme's
   /// colors. A slower lookup keeps going, so the next spill gets the set's
@@ -124,8 +115,8 @@ private struct BrickSpillModifier: ViewModifier {
   @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
-  @AppStorage(BrickSpillSettings.enabledKey) private var isEnabled = true
-  @AppStorage(BrickSpillSettings.shakeKey) private var spillsOnShake = false
+  @AppStorage(SettingsKey.brickSpillEnabled) private var isEnabled = true
+  @AppStorage(SettingsKey.brickSpillOnShake) private var spillsOnShake = false
   /// The bricks on screen; `nil` when there are none.
   @State private var scene: BrickSpillScene?
   /// This window's registration with the shared motion monitor.

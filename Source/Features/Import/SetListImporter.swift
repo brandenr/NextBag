@@ -1,4 +1,5 @@
 import Foundation
+import NextBagKit
 import Observation
 import OSLog
 import SwiftData
@@ -6,10 +7,9 @@ import SwiftData
 /// Adds the new sets from a parsed list to the collection: looks each one up
 /// in the catalog when it can (one at a time, paced for Rebrickable), keeps a
 /// set with just its number when the lookup fails, and saves once.
-@MainActor
 @Observable
 final class SetListImporter {
-  struct Summary: Equatable, Sendable {
+  nonisolated struct Summary: Equatable, Sendable {
     var added = 0
     /// Already in the collection, so skipped.
     var skipped = 0
@@ -63,7 +63,7 @@ final class SetListImporter {
       existing = try context.fetch(FetchDescriptor<LegoSet>())
     } catch {
       Self.logger.error("Reading sets before an import failed: \(error.localizedDescription, privacy: .public)")
-      phase = .failed("Your sets couldn't be read, so nothing was imported. Try again.")
+      phase = .failed(String(localized: "Your sets couldn't be read, so nothing was imported. Try again."))
       return
     }
     let fresh = Self.newSets(parsed, existingNumbers: existing.map(\.setNumber))
@@ -136,7 +136,7 @@ final class SetListImporter {
       // throw away unsaved edits made elsewhere in the app.
       for set in inserted { context.delete(set) }
       Self.logger.error("Saving imported sets failed: \(error.localizedDescription, privacy: .public)")
-      phase = .failed("The sets couldn't be saved, so nothing was imported. Try again.")
+      phase = .failed(String(localized: "The sets couldn't be saved, so nothing was imported. Try again."))
     }
   }
 
@@ -154,14 +154,12 @@ final class SetListImporter {
   /// One line on how the import went.
   nonisolated static func message(for summary: Summary) -> String {
     var parts: [String] = []
-    parts.append(summary.added == 1 ? "Added 1 set." : "Added \(summary.added) sets.")
+    parts.append(String(localized: "Added \(summary.added) sets."))
     if summary.skipped > 0 {
-      parts.append(summary.skipped == 1 ? "1 was already in your sets." : "\(summary.skipped) were already in your sets.")
+      parts.append(String(localized: "\(summary.skipped) were already in your sets."))
     }
     if summary.withoutDetails > 0 {
-      parts.append(summary.withoutDetails == 1
-        ? "1 has only its number; edit it to fill in the rest."
-        : "\(summary.withoutDetails) have only their number; edit them to fill in the rest.")
+      parts.append(String(localized: "\(summary.withoutDetails) have only their number; edit them to fill in the rest."))
     }
     return parts.joined(separator: " ")
   }

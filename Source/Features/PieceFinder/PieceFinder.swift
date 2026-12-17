@@ -1,14 +1,15 @@
 import Foundation
+import NextBagKit
 
 /// One guess for what a loose piece is: the part number to look up and a
 /// name to show for it.
-struct PieceGuess: Hashable, Sendable {
+nonisolated struct PieceGuess: Hashable, Sendable {
   var partNumber: String
   var name: String
 }
 
 /// A set the user owns, as the catalog lists it, that has the piece.
-struct OwnedPieceMatch: Identifiable, Hashable, Sendable {
+nonisolated struct OwnedPieceMatch: Identifiable, Hashable, Sendable {
   var set: CatalogSet
   /// The guesses for the piece that this set has, likeliest first.
   var matchedPieces: [String]
@@ -22,14 +23,14 @@ struct OwnedPieceMatch: Identifiable, Hashable, Sendable {
 /// contain any of them. The guesses are alternatives for one piece, so sets
 /// matching the likeliest guess come first. Works over `SetCatalog`, so it
 /// is tested with a fake.
-struct PieceFinder: Sendable {
+nonisolated struct PieceFinder: Sendable {
   var catalog: any SetCatalog
   /// How many guesses for the piece to look up. Each costs catalog requests.
   var maximumPieces = 3
   /// Guesses the recognizer is less sure of than this are skipped.
   var minimumConfidence = 0.25
 
-  struct Result: Equatable, Sendable {
+  nonisolated struct Result: Equatable, Sendable {
     /// The guesses that were looked up, likeliest first.
     var searched: [PieceGuess]
     /// Owned sets that have the piece, those with the likeliest guess first.
@@ -60,7 +61,7 @@ struct PieceFinder: Sendable {
       let number = item.itemID.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !number.isEmpty, seen.insert(number.lowercased()).inserted else { continue }
       let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
-      result.append(PieceGuess(partNumber: number, name: name.isEmpty ? "Part \(number)" : name))
+      result.append(PieceGuess(partNumber: number, name: name.isEmpty ? String(localized: "Part \(number)") : name))
     }
     return result
   }
@@ -69,7 +70,7 @@ struct PieceFinder: Sendable {
   /// be a part number.
   static func typedGuess(_ text: String) -> PieceGuess? {
     guard let number = cleanedPartNumber(text) else { return nil }
-    return PieceGuess(partNumber: number, name: "Part \(number)")
+    return PieceGuess(partNumber: number, name: String(localized: "Part \(number)"))
   }
 
   /// A typed part number, trimmed and without a leading "#". Nil when it is

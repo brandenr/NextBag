@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 private func part(
   _ number: String,
@@ -134,7 +135,7 @@ struct PartsListRulesTests {
 
 // MARK: - Loading
 
-private struct PartsCatalog: SetCatalog {
+private nonisolated struct PartsCatalog: SetCatalog {
   var partsBySet: [String: [CatalogPart]] = [:]
   var failure: ServiceError?
 
@@ -149,7 +150,6 @@ private struct PartsCatalog: SetCatalog {
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
 }
 
-@MainActor
 struct SetPartsLoaderTests {
   @Test func loadsTheSetsParts() async {
     let catalog = PartsCatalog(partsBySet: ["75316": [part("3001", "Brick 2 x 4")]])

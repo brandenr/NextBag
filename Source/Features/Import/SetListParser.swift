@@ -1,7 +1,7 @@
 import Foundation
 
 /// One set found in a pasted list or an imported file.
-struct ParsedSet: Hashable, Sendable, Identifiable {
+nonisolated struct ParsedSet: Hashable, Sendable, Identifiable {
   /// With its variant, as catalogs write it: "75316-1".
   var setNumber: String
   /// The name the list gave, when it gave one.
@@ -29,7 +29,7 @@ struct ParsedSet: Hashable, Sendable, Identifiable {
 ///   mention can add a name the first one lacked.
 /// - A line whose first number is a year, like "Bought 2021", is still read
 ///   as a set; the preview shows it so it can be removed before importing.
-enum SetListParser {
+nonisolated enum SetListParser {
   static func parse(_ text: String) -> [ParsedSet] {
     var cleaned = text
     if cleaned.hasPrefix("\u{FEFF}") { cleaned.removeFirst() }
@@ -110,7 +110,7 @@ enum SetListParser {
 
   // MARK: Set numbers
 
-  struct FoundNumber {
+  nonisolated struct FoundNumber {
     var base: Substring
     var variant: Substring?
     var range: Range<String.Index>
@@ -129,7 +129,7 @@ enum SetListParser {
 
   // MARK: CSV
 
-  private struct CSVHeader {
+  private nonisolated struct CSVHeader {
     var delimiter: Character
     var numberColumn: Int
     var nameColumn: Int?
@@ -187,7 +187,7 @@ enum SetListParser {
 
   // MARK: Collecting
 
-  private struct Collector {
+  private nonisolated struct Collector {
     var sets: [ParsedSet] = []
     private var positions: [String: Int] = [:]
 

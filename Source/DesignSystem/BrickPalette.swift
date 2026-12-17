@@ -1,3 +1,4 @@
+import NextBagKit
 import SwiftUI
 #if canImport(UIKit)
 import UIKit

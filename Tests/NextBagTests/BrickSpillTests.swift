@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import NextBag
+@testable import NextBagKit
 
 struct SpillGravityTests {
   /// Gravity the device measures when it stands upright in each

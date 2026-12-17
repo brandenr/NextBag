@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import NextBagKit
 
 // Which bricks a spill pours: shapes and colors taken from one set's parts
 // list, so spilling a set looks like tipping out its bags. Pure, so it can
