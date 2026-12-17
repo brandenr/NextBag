@@ -5,9 +5,13 @@ import SwiftUI
 /// Missing-piece marks on a parts list: what's marked now and how to save a
 /// change. Only an owned set has them.
 struct MissingPiecesMarking {
-  var missing: MissingParts
+  /// Reads the stored marks each time, so two quick changes in a row each
+  /// start from the latest marks rather than from the last redraw.
+  var current: () -> MissingParts
   /// Saves new marks. False when the save failed.
   var save: (MissingParts) -> Bool
+
+  var missing: MissingParts { current() }
 }
 
 /// Any set's parts list by its number: loads the list from the catalog when
@@ -174,9 +178,10 @@ struct PartsListSection: View {
 
   private func setMissing(_ count: Int, for line: PartsListLine) {
     guard let marking else { return }
-    var missing = marking.missing
+    let before = marking.missing
+    var missing = before
     missing.setCount(PartsListRules.clamped(count, quantity: line.part.quantity), for: line.key)
-    guard missing != marking.missing else { return }
+    guard missing != before else { return }
     saveFailed = !marking.save(missing)
   }
 }

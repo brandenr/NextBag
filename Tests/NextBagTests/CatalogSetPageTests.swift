@@ -19,11 +19,12 @@ private final nonisolated class PictureHTTPClient: HTTPClient, @unchecked Sendab
   private let lock = NSLock()
   private var recorded: [URLRequest] = []
   /// Runs while a download is in flight, as the person could edit meanwhile.
-  var during: (@MainActor () -> Void)?
+  let during: (@MainActor () -> Void)?
 
-  init(status: Int = 200, body: Data) {
+  init(status: Int = 200, body: Data, during: (@MainActor () -> Void)? = nil) {
     self.status = status
     self.body = body
+    self.during = during
   }
 
   var requests: [URLRequest] { lock.withLock { recorded } }
@@ -36,9 +37,8 @@ private final nonisolated class PictureHTTPClient: HTTPClient, @unchecked Sendab
   }
 }
 
-/// Stands in for the set just added. Tests run on the main actor, so the
-/// lock-free state is only ever touched from there.
-private final nonisolated class AddedSet: CatalogPictureTarget, @unchecked Sendable {
+/// Stands in for the set just added. Main-actor isolated, like the protocol.
+private final class AddedSet: CatalogPictureTarget {
   var setNumber: String
   var hasPicture: Bool
   var saveFails = false
@@ -65,8 +65,8 @@ private let starfighter = CatalogSet(
 )
 
 /// A download that answers with a small picture.
-private func pictureClient(status: Int = 200) -> PictureHTTPClient {
-  PictureHTTPClient(status: status, body: TestImages.png(width: 40, height: 30))
+private func pictureClient(status: Int = 200, during: (@MainActor () -> Void)? = nil) -> PictureHTTPClient {
+  PictureHTTPClient(status: status, body: TestImages.png(width: 40, height: 30), during: during)
 }
 
 private func fetcher(_ http: PictureHTTPClient) -> CatalogPictureFetcher {
@@ -175,8 +175,7 @@ struct CatalogSetPictureTests {
 
   @Test func skipsASetRenumberedWhileThePictureDownloaded() async {
     let added = AddedSet("75316")
-    let http = pictureClient()
-    http.during = { added.setNumber = "10230" }
+    let http = pictureClient(during: { added.setNumber = "10230" })
     #expect(await !CatalogSetPicture.attach(starfighter, to: added, using: fetcher(http)))
     #expect(added.attached == nil)
   }

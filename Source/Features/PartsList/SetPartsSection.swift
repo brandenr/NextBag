@@ -16,7 +16,7 @@ struct SetPartsSection: View {
   var body: some View {
     PartsListSection(
       setNumber: set.setNumber,
-      marking: MissingPiecesMarking(missing: set.missingParts, save: saveMissing)
+      marking: MissingPiecesMarking(current: { set.missingParts }, save: saveMissing)
     )
   }
 
