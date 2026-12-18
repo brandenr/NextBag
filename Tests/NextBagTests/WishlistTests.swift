@@ -351,13 +351,21 @@ struct WishlistMoveTests {
     #expect(newSet.sortedPhotos.isEmpty)
   }
 
-  @Test func theAddFormOpensWithTheMovesDraft() throws {
-    let move = WishlistMove(try listedStarfighter())
-    let mode = SetEditorView.Mode.moveFromWishlist(move)
-    #expect(mode.openingDraft == move.draft)
-    #expect(mode.isAdding)
-    #expect(!mode.offersPhotoLookup)
-    #expect(mode.wishlistMove?.id == move.id)
-    #expect(SetEditorView.Mode.addPrefilled(move.draft).wishlistMove == nil)
+  @Test func anEntryMergedIntoAnotherDevicesCopyMovesThatCopy() throws {
+    let context = container.mainContext
+    let tapped = try listedStarfighter()
+    let move = WishlistMove(tapped)
+    // A sync merge kept the other device's entry for the same set.
+    let kept = WishlistItem(setNumber: "75316", name: "Mandalorian Starfighter", theme: "Star Wars")
+    kept.picture = picture
+    context.insert(kept)
+    context.delete(tapped)
+    try context.save()
+
+    let (newSet, staged) = add(move.draft, moving: move)
+    #expect(staged)
+    try context.save()
+    #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 0)
+    #expect(newSet.sortedPhotos.first?.imageData == picture)
   }
 }

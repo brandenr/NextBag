@@ -40,7 +40,10 @@ enum CatalogSetPicture {
     }
   }
 
+  /// Whether the target still wants this set's picture. A target deleted
+  /// meanwhile (a wishlist entry moved by Got It or removed while its
+  /// picture downloaded) is checked first, before any of its properties.
   private static func wants(_ catalogSet: CatalogSet, _ target: some CatalogPictureTarget) -> Bool {
-    OwnedSetMatcher.isSameSet(target.setNumber, catalogSet.setNumber) && target.needsCatalogPicture
+    !target.isGone && OwnedSetMatcher.isSameSet(target.setNumber, catalogSet.setNumber) && target.needsCatalogPicture
   }
 }

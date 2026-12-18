@@ -1,8 +1,12 @@
 import Foundation
+import SwiftData
 
 /// A set the catalog fill can complete: `LegoSet` in the app, a plain
 /// class in tests.
 public protocol CatalogPictureTarget: AnyObject {
+  /// Deleted, here or on another device. Checked before reading anything
+  /// else, since reading a deleted, saved model's properties can crash.
+  var isGone: Bool { get }
   var setNumber: String { get }
   /// Read again just before each lookup, since sync or the user may have
   /// added a photo while a fill ran.
@@ -17,7 +21,14 @@ public protocol CatalogPictureTarget: AnyObject {
   func applyCatalogFill(_ fill: CatalogFill) throws -> Bool
 }
 
+public extension CatalogPictureTarget where Self: PersistentModel {
+  var isGone: Bool { isDeleted || modelContext == nil }
+}
+
 public extension CatalogPictureTarget {
+  /// A plain object is never deleted from a store.
+  var isGone: Bool { false }
+
   /// A target that only takes pictures.
   var catalogNeeds: CatalogNeeds { needsCatalogPicture ? .picture : [] }
 

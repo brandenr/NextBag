@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 /// Moving a wishlist set into the collection ("Got It", issue 26). Built
@@ -28,16 +29,31 @@ public struct WishlistMove: Identifiable {
   /// (only when the set kept the entry's number) and the entry is deleted.
   /// Nothing is saved, so the caller saves the new set and the move in one
   /// save, and rolls back when it fails. Returns false, staging nothing, when
-  /// the entry was removed meanwhile (here or on another device).
+  /// the set is no longer on the wishlist (removed here or on another device).
   @discardableResult
   public func stage(into newSet: LegoSet, in context: ModelContext) -> Bool {
-    guard !item.isDeleted, item.modelContext != nil else { return false }
-    if let picture = item.picture, OwnedSetMatcher.isSameSet(newSet.setNumber, item.setNumber) {
+    guard let entry = currentEntry(in: context) else { return false }
+    if let picture = entry.picture, OwnedSetMatcher.isSameSet(newSet.setNumber, entry.setNumber) {
       let photo = SetPhoto(imageData: picture, caption: SetPictureRules.catalogCaption)
       context.insert(photo)
       photo.legoSet = newSet
     }
-    context.delete(item)
+    context.delete(entry)
     return true
   }
+
+  /// The entry Got It was tapped on, or, when a sync merge folded it into
+  /// another device's entry for the same set while the form was open, that
+  /// entry. Nil when the set has left the wishlist.
+  private func currentEntry(in context: ModelContext) -> WishlistItem? {
+    if !item.isGone { return item }
+    do {
+      return Wishlist.entry(for: catalogSet.setNumber, in: try context.fetch(FetchDescriptor<WishlistItem>()))
+    } catch {
+      Self.logger.error("Finding the wishlist entry to move failed: \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+  }
+
+  private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Wishlist")
 }
