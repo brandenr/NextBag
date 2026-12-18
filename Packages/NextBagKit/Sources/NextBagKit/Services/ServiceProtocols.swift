@@ -27,6 +27,14 @@ public nonisolated protocol PartRecognizer: Sendable {
   func recognize(imageData: Data) async throws -> [RecognizedItem]
 }
 
+/// Links that open a set at stores, for checking prices on each store's own
+/// site. Built from the set alone: no network, no key.
+public nonisolated protocol StoreLinkProvider: Sendable {
+  /// The links for a set, in the order they show. A set with no number is
+  /// searched for by name where a store can do that.
+  func links(forSetNumber setNumber: String, name: String) -> [StoreLink]
+}
+
 /// The network seam every web-backed service uses, so tests never go online.
 public nonisolated protocol HTTPClient: Sendable {
   /// Sends the request and returns the body of a 2xx response. Any other

@@ -100,6 +100,7 @@ struct WishlistView: View {
       if !isOwned {
         Button("Got It", systemImage: "gift") { moveToCollection(item) }
       }
+      StoreLinksMenu(setNumber: item.setNumber, name: item.name)
       WishlistPriorityPicker(selection: priority(of: item))
       Button("Edit Note…", systemImage: "square.and.pencil") { editingItem = item }
       Button("Remove from Wishlist", systemImage: "trash", role: .destructive) { remove(item) }

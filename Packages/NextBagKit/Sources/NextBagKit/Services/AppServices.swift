@@ -10,6 +10,8 @@ public nonisolated struct AppServices: Sendable {
   /// Plain downloads that need no key, such as set pictures and instruction
   /// PDFs. Tests and previews pass a fake.
   public var http: any HTTPClient = AppServices.liveHTTP
+  /// Where to buy a set. Needs no key, so it's the same in every build.
+  public var storeLinks: any StoreLinkProvider = StoreSearchLinks()
 
   /// The app's one network session. Every live service is handed this, so
   /// nothing else reaches for `URLSession` itself.
