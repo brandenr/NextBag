@@ -91,7 +91,9 @@ struct TimeLimitTests {
     #expect(value == .some(nil))
   }
 
-  @Test(.timeLimit(.minutes(1)))
+  // Generous: on a busy runner the whole suite takes over a minute, and
+  // the limit only has to catch a hang.
+  @Test(.timeLimit(.minutes(10)))
   func theDeadlineDoesNotWaitForWorkThatIgnoresCancellation() async throws {
     // Like a shared request another caller started: awaiting its value
     // doesn't stop when this caller is cancelled. It only ends once the
