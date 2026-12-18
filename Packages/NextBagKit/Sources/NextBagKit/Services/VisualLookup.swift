@@ -46,8 +46,11 @@ public nonisolated struct VisualLookup: Sendable {
   public func matches(upload: Data, ownedSetNumbers: Set<String>) async -> [VisualMatch] {
     // Owned sets are put first below, so the finder mustn't cut the list
     // by score before that; `maximumSets` caps it afterwards.
-    var search = search
-    search.finder.maximumCandidates = .max
+    let search = {
+      var search = self.search
+      search.finder.maximumCandidates = .max
+      return search
+    }()
     let recognized: [RecognizedItem]
     do {
       recognized = try await TimeLimit.run(recognitionLimit) { try await search.recognize(upload: upload) } ?? []
