@@ -13,6 +13,8 @@ struct NextBagApp: App {
   @State private var motionMonitor = BrickMotionMonitor()
   /// App-wide so a picture fill keeps going after Settings closes.
   @State private var pictureBackfill = CatalogPictureBackfill()
+  /// LEGO.com prices, cached for a week and shared by every set page and the wishlist.
+  @State private var retailPrices = RetailPriceLookup()
   @State private var syncMonitor: SyncMonitor
   /// Takes what Siri, Shortcuts, Spotlight and Visual Intelligence open to the window.
   @State private var setNavigator: SetNavigator
@@ -58,6 +60,7 @@ struct NextBagApp: App {
         .environment(pictureBackfill)
         .environment(syncMonitor)
         .environment(setNavigator)
+        .environment(retailPrices)
     }
     .modelContainer(store.container)
     .commands { CollectionCommands() }

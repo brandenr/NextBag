@@ -85,7 +85,7 @@ extension ServiceKey {
   var formTitle: LocalizedStringResource {
     switch self {
     case .rebrickable: "Catalog Key"
-    case .brickset: "Instructions Key"
+    case .brickset: "Instructions & Prices Key"
     }
   }
 
@@ -102,7 +102,7 @@ extension ServiceKey {
     case .rebrickable:
       "Set details and finding sets from photographed pieces come from Rebrickable, which needs a free API key. Sign in at rebrickable.com, open your account settings, choose API, and generate a key. The key syncs to your other devices through iCloud Keychain."
     case .brickset:
-      "Instruction booklets come from Brickset, which needs a free API key. Sign in at brickset.com and request a key; the API page below explains how. The key is kept in the Keychain on this device and syncs to your other devices through iCloud Keychain."
+      "Instruction booklets and LEGO.com retail prices come from Brickset, which needs a free API key. Sign in at brickset.com and request a key; the API page below explains how. The key is kept in the Keychain on this device and syncs to your other devices through iCloud Keychain."
     }
   }
 

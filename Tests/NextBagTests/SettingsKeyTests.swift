@@ -14,5 +14,6 @@ struct SettingsKeyTests {
     #expect(SettingsKey.hasImportedFromICloud == "hasImportedFromICloud")
     #expect(SettingsKey.catalogLookupUnfilled == "catalogLookupUnfilled")
     #expect(SettingsKey.wishlistSortOrder == "wishlistSortOrder")
+    #expect(SettingsKey.retailPriceCache == "retailPriceCache")
   }
 }

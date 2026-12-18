@@ -15,6 +15,9 @@ struct WishlistView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.modelContext) private var modelContext
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
+  @Environment(\.services) private var services
+  @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
+  @Environment(RetailPriceLookup.self) private var retailPrices: RetailPriceLookup?
   @Query(sort: \WishlistItem.dateAdded) private var allItems: [WishlistItem]
   /// The collection, to leave Got It off sets already owned and to spell
   /// a moved set's theme the way the collection does.
@@ -58,6 +61,7 @@ struct WishlistView: View {
       .background(BrickPalette.baseplate)
       .overlay { emptyState(isEmpty: items.isEmpty, hasResults: !sections.isEmpty) }
       .brickBurst(trigger: moves)
+      .task(id: serviceSettings?.bricksetKey) { await refreshPrices() }
       .searchable(text: $searchText, prompt: "Name, number, theme or note")
       .navigationTitle("Wishlist")
       #if os(iOS)
@@ -91,7 +95,7 @@ struct WishlistView: View {
   /// the collection has already.
   private func row(_ item: WishlistItem, isOwned: Bool) -> some View {
     Button { path.append(item.catalogSet) } label: {
-      WishlistRow(item: item)
+      WishlistRow(item: item, status: retailStatus(of: item))
     }
     .buttonStyle(.plain)
     .accessibilityHint("Shows the set's details")
@@ -116,6 +120,32 @@ struct WishlistView: View {
     .swipeActions(edge: .trailing) {
       Button("Remove", systemImage: "trash", role: .destructive) { remove(item) }
     }
+  }
+
+  // MARK: Prices
+
+  /// Looks up prices that are missing or a week old, a few per visit, so
+  /// the rows show them and the list can sort by price. Needs the Brickset
+  /// key; without one the rows simply show no price.
+  private func refreshPrices() async {
+    guard let retailPrices, serviceSettings?.hasBricksetKey == true else { return }
+    await WishlistPrices.refresh(
+      items,
+      region: RetailRegion(locale: .current),
+      lookup: retailPrices,
+      provider: (serviceSettings?.services ?? services).prices,
+      context: modelContext
+    )
+  }
+
+  /// Whether the set is still sold, from the last lookup, when that was in
+  /// the entry's currency.
+  private func retailStatus(of item: WishlistItem) -> RetailStatus? {
+    guard item.retailPrice != nil,
+          let info = retailPrices?.latestInfo(forSet: item.setNumber, region: RetailRegion(locale: .current)),
+          info.currencyCode == item.currencyCode
+    else { return nil }
+    return info.status()
   }
 
   /// Saves a priority picked from the row's menu.

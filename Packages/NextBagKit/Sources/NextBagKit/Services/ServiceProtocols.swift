@@ -27,6 +27,14 @@ public nonisolated protocol PartRecognizer: Sendable {
   func recognize(imageData: Data) async throws -> [RecognizedItem]
 }
 
+/// A set's retail price and availability at LEGO.com (source: Brickset).
+public nonisolated protocol PriceProvider: Sendable {
+  /// The set's LEGO.com details in a region. Throws `ServiceError.notFound`
+  /// when the source doesn't know the set; a set it knows without a price
+  /// there comes back with a nil `price`.
+  func retailInfo(forSet setNumber: String, region: RetailRegion) async throws -> RetailInfo
+}
+
 /// Links that open a set at stores, for checking prices on each store's own
 /// site. Built from the set alone: no network, no key.
 public nonisolated protocol StoreLinkProvider: Sendable {

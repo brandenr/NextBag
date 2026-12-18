@@ -7,6 +7,8 @@ public nonisolated struct AppServices: Sendable {
   public var catalog: any SetCatalog
   public var instructions: any InstructionsProvider
   public var partRecognizer: any PartRecognizer
+  /// LEGO.com retail prices. Needs the Brickset key, like instructions.
+  public var prices: any PriceProvider = UnconfiguredService()
   /// Plain downloads that need no key, such as set pictures and instruction
   /// PDFs. Tests and previews pass a fake.
   public var http: any HTTPClient = AppServices.liveHTTP
@@ -27,7 +29,7 @@ public nonisolated struct AppServices: Sendable {
   )
 
   /// The services the app runs with. Photo recognition (Brickognize) needs
-  /// no key; the set catalog (Rebrickable) and instructions (Brickset) need
+  /// no key; the set catalog (Rebrickable), instructions and prices (Brickset) need
   /// the user's own API keys and stay unconfigured until one is entered in
   /// Settings.
   public static func live(rebrickableKey: String, bricksetKey: String = "", http: any HTTPClient = AppServices.liveHTTP) -> AppServices {
@@ -35,17 +37,19 @@ public nonisolated struct AppServices: Sendable {
     let brickset = bricksetKey.trimmingCharacters(in: .whitespacesAndNewlines)
     let catalog: any SetCatalog = rebrickable.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: rebrickable, http: http)
     let instructions: any InstructionsProvider = brickset.isEmpty ? UnconfiguredService() : BricksetInstructions(apiKey: brickset, http: http)
+    let prices: any PriceProvider = brickset.isEmpty ? UnconfiguredService() : BricksetRetailPrices(apiKey: brickset, http: http)
     return AppServices(
       catalog: catalog,
       instructions: instructions,
       partRecognizer: BrickognizeRecognizer(http: http),
+      prices: prices,
       http: http
     )
   }
 }
 
 /// Stands in for any service that isn't built yet.
-nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRecognizer {
+nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRecognizer, PriceProvider {
   func set(number: String) async throws -> CatalogSet {
     throw ServiceError.notConfigured(feature: "Set catalog")
   }
@@ -72,5 +76,9 @@ nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRe
 
   func recognize(imageData: Data) async throws -> [RecognizedItem] {
     throw ServiceError.notConfigured(feature: "Photo part lookup")
+  }
+
+  func retailInfo(forSet setNumber: String, region: RetailRegion) async throws -> RetailInfo {
+    throw ServiceError.notConfigured(feature: "Retail prices")
   }
 }

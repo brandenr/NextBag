@@ -28,6 +28,7 @@ struct SetDetailView: View {
       SetInfoSection(set: set)
       notesSection
       buildLogSection
+      RetailPriceSection(setNumber: set.setNumber)
       StoreLinksSection(setNumber: set.setNumber, name: set.name)
     } trailing: {
       photosSection

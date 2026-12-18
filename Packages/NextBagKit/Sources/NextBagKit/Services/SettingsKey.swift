@@ -22,4 +22,7 @@ public nonisolated enum SettingsKey {
   public static let catalogLookupUnfilled = "catalogLookupUnfilled"
   /// The wishlist's sort order (`WishlistSortOrder`).
   public static let wishlistSortOrder = "wishlistSortOrder"
+  /// LEGO.com prices looked up from Brickset, per set and region, with when
+  /// (`RetailPriceCache`).
+  public static let retailPriceCache = "retailPriceCache"
 }

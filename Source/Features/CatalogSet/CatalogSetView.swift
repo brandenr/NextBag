@@ -53,8 +53,10 @@ struct CatalogSetView: View {
         onEdit: { editingWishlistItem = $0 },
         onRemove: { modelContext.removeFromWishlist($0, through: pendingDeletes) }
       )
+      RetailPriceSection(setNumber: catalogSet.setNumber) { info, number in
+        savePrice(info, forSetNumber: number)
+      }
       StoreLinksSection(setNumber: catalogSet.setNumber, name: catalogSet.name)
-      // The retail price (issue 28) joins the store links.
     } trailing: {
       InstructionsSection(setNumber: catalogSet.setNumber, onOpen: { openBooklet = $0 })
       PartsListSection(setNumber: catalogSet.setNumber)
@@ -82,6 +84,21 @@ struct CatalogSetView: View {
   /// The wishlist's entry for this set, leaving out one waiting to be removed.
   private var wishlistEntry: WishlistItem? {
     Wishlist.entry(for: catalogSet.setNumber, in: wishlist.leavingOutPendingDeletes(pendingDeletes))
+  }
+
+  /// Keeps a price the page found on the set's wishlist entry, so the list
+  /// shows and sorts by it without its own lookup. Saves only when the
+  /// entry's price is old or different.
+  private func savePrice(_ info: RetailInfo?, forSetNumber number: String) {
+    guard let entry = wishlistEntry, let wanted = SetDetailsDraft.catalogSetNumber(number),
+          SetDetailsDraft.catalogSetNumber(entry.setNumber)?.lowercased() == wanted.lowercased()
+    else { return }
+    guard WishlistPrices.needsRefresh(entry) || entry.retailPrice != info?.price else { return }
+    do {
+      try WishlistPrices.record(info, on: entry, in: modelContext)
+    } catch {
+      // Already logged; the entry keeps its old price.
+    }
   }
 
   private func addToWishlist() {
