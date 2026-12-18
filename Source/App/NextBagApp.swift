@@ -62,6 +62,8 @@ struct NextBagApp: App {
       // Sets that early builds seeded on two devices before their first sync
       // arrive as duplicates.
       SeedImporter.mergeSeededDuplicates(store.container.mainContext)
+      // So can wishlist sets added on two devices before they synced.
+      Wishlist.mergeDuplicates(store.container.mainContext)
       // A key entered on another device arrives through iCloud Keychain.
       serviceSettings.reloadFromKeychain()
     }

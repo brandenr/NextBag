@@ -20,4 +20,6 @@ public nonisolated enum SettingsKey {
   /// Sets whose catalog lookup found nothing to fill, with when
   /// (`CatalogLookupMemo`).
   public static let catalogLookupUnfilled = "catalogLookupUnfilled"
+  /// The wishlist's sort order (`WishlistSortOrder`).
+  public static let wishlistSortOrder = "wishlistSortOrder"
 }

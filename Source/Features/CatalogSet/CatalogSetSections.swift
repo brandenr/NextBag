@@ -71,3 +71,37 @@ struct CatalogSetCollectionSection: View {
     }
   }
 }
+
+/// Whether the set is on the wishlist, with Add, Edit and Remove.
+struct CatalogSetWishlistSection: View {
+  /// The wishlist's entry for the set, if it has one.
+  let entry: WishlistItem?
+  let onAdd: () -> Void
+  let onEdit: (WishlistItem) -> Void
+  let onRemove: (WishlistItem) -> Void
+
+  var body: some View {
+    Section {
+      if let entry {
+        HStack {
+          WishlistPriorityTag(priority: entry.priority)
+          Spacer(minLength: 0)
+        }
+        let note = entry.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !note.isEmpty {
+          Text(note)
+            .font(.callout)
+            .foregroundStyle(BrickPalette.inkSecondary)
+        }
+        Button("Edit Wishlist Note", systemImage: "square.and.pencil") { onEdit(entry) }
+        Button("Remove from Wishlist", systemImage: "star.slash", role: .destructive) { onRemove(entry) }
+      } else {
+        Button("Add to Wishlist", systemImage: "star", action: onAdd)
+          .buttonStyle(.brick(.yellow))
+          .padding(.vertical, 4)
+      }
+    } header: {
+      Text("Wishlist")
+    }
+  }
+}

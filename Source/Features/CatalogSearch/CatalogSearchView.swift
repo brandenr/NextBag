@@ -14,10 +14,12 @@ struct CatalogSearchView: View {
   var onSelect: ((LegoSet) -> Void)?
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.modelContext) private var modelContext
   @Environment(\.services) private var services
   @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
+  @Query(sort: \WishlistItem.dateAdded) private var allWishlist: [WishlistItem]
   @State private var model = CatalogSearchModel()
   /// The catalog pages pushed over the results.
   @State private var path: [CatalogSet] = []
@@ -28,11 +30,15 @@ struct CatalogSearchView: View {
   }
 
   /// The settings' services pick up a key added while the sheet is open.
-  private var catalog: any SetCatalog { (serviceSettings?.services ?? services).catalog }
+  private var currentServices: AppServices { serviceSettings?.services ?? services }
+  private var catalog: any SetCatalog { currentServices.catalog }
   private var hasKey: Bool { serviceSettings?.hasRebrickableKey ?? true }
 
   /// Sets in the collection, leaving out any waiting to be deleted.
   private var ownedSets: [LegoSet] { allSets.leavingOutPendingDeletes(pendingDeletes) }
+
+  /// The wishlist, leaving out a set waiting to be removed.
+  private var wishlist: [WishlistItem] { allWishlist.leavingOutPendingDeletes(pendingDeletes) }
 
   var body: some View {
     let ownedNumbers = Set(ownedSets.map(\.setNumber))
@@ -79,6 +85,7 @@ struct CatalogSearchView: View {
     }
     .onChange(of: ownedNumbers, initial: true) { _, numbers in model.setOwned(numbers) }
     .onDisappear { model.cancel() }
+    .undoToastInSheet()
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 520)
     #endif
@@ -209,8 +216,13 @@ struct CatalogSearchView: View {
   // MARK: Rows
 
   /// Plain buttons, so a tap opens only this row.
-  @ViewBuilder
   private func row(_ result: CatalogSet) -> some View {
+    rowButton(result)
+      .contextMenu { wishlistMenuItem(result) }
+  }
+
+  @ViewBuilder
+  private func rowButton(_ result: CatalogSet) -> some View {
     let owned = model.isOwned(result)
     if owned, let openOwned, let set = ownedSet(matching: result) {
       Button { openOwned(set) } label: {
@@ -224,6 +236,19 @@ struct CatalogSearchView: View {
       }
       .buttonStyle(.plain)
       .accessibilityHint("Shows the set's details")
+    }
+  }
+
+  /// Adds the set to the wishlist, or says it's there already.
+  @ViewBuilder
+  private func wishlistMenuItem(_ result: CatalogSet) -> some View {
+    if Wishlist.entry(for: result.setNumber, in: wishlist) != nil {
+      Button("On Your Wishlist", systemImage: "star.fill") {}
+        .disabled(true)
+    } else {
+      Button("Add to Wishlist", systemImage: "star") {
+        WishlistAdder(context: modelContext, services: currentServices).add(result, existing: wishlist)
+      }
     }
   }
 

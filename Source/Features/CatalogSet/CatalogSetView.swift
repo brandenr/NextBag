@@ -14,14 +14,17 @@ struct CatalogSetView: View {
   /// Opens the collection's copy of the set. Nil leaves that button out.
   var onOpenOwned: ((LegoSet) -> Void)?
 
+  @Environment(\.modelContext) private var modelContext
   @Environment(\.services) private var services
   @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
+  @Query(sort: \WishlistItem.dateAdded) private var wishlist: [WishlistItem]
   @State private var isAdding = false
   /// Counts adds, so each one sets off a brick burst.
   @State private var adds = 0
   @State private var openBooklet: InstructionBooklet?
+  @State private var editingWishlistItem: WishlistItem?
 
   init(catalogSet: CatalogSet, onOpenOwned: ((LegoSet) -> Void)? = nil) {
     self.catalogSet = catalogSet
@@ -41,8 +44,13 @@ struct CatalogSetView: View {
         onAdd: { isAdding = true },
         onOpen: onOpenOwned
       )
-      // Later issues add the wishlist button (25), store links (27) and
-      // the retail price (28) beside this.
+      CatalogSetWishlistSection(
+        entry: wishlistEntry,
+        onAdd: addToWishlist,
+        onEdit: { editingWishlistItem = $0 },
+        onRemove: { modelContext.removeFromWishlist($0, through: pendingDeletes) }
+      )
+      // Later issues add store links (27) and the retail price (28) beside this.
     } trailing: {
       InstructionsSection(setNumber: catalogSet.setNumber, onOpen: { openBooklet = $0 })
       PartsListSection(setNumber: catalogSet.setNumber)
@@ -50,6 +58,9 @@ struct CatalogSetView: View {
     .navigationTitle(catalogSet.name)
     .sheet(isPresented: $isAdding) {
       SetEditorView(mode: .addPrefilled(draft), onAdd: added)
+    }
+    .sheet(item: $editingWishlistItem) { item in
+      WishlistItemEditor(item: item)
     }
     .instructionsViewer(booklet: $openBooklet)
   }
@@ -61,6 +72,16 @@ struct CatalogSetView: View {
       in: allSets.leavingOutPendingDeletes(pendingDeletes),
       number: { $0.setNumber }
     )
+  }
+
+  /// The wishlist's entry for this set, leaving out one waiting to be removed.
+  private var wishlistEntry: WishlistItem? {
+    Wishlist.entry(for: catalogSet.setNumber, in: wishlist.leavingOutPendingDeletes(pendingDeletes))
+  }
+
+  private func addToWishlist() {
+    let items = wishlist.leavingOutPendingDeletes(pendingDeletes)
+    WishlistAdder(context: modelContext, services: currentServices).add(catalogSet, existing: items)
   }
 
   /// The catalog's details, with the theme spelled as the collection already has it.
