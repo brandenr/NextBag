@@ -1,4 +1,5 @@
 import NextBagKit
+import OSLog
 import SwiftData
 import SwiftUI
 
@@ -6,6 +7,8 @@ import SwiftUI
 /// number from outside the app (Visual Intelligence). Shows the page at
 /// once and fills in the catalog's details when they arrive.
 struct CatalogSetSheet: View {
+  private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Catalog")
+
   let setNumber: String
   /// Called with the collection's copy of the set, after which the sheet closes.
   var onOpenOwned: ((LegoSet) -> Void)?
@@ -44,8 +47,12 @@ struct CatalogSetSheet: View {
       let catalog = (serviceSettings?.services ?? services).catalog
       // Without the catalog the page still shows its instructions and
       // parts sections, which say what they need.
-      if let found = try? await catalog.set(number: setNumber) {
-        catalogSet = found
+      do {
+        catalogSet = try await catalog.set(number: setNumber)
+      } catch is CancellationError {
+        return
+      } catch {
+        Self.logger.error("Couldn't load set \(setNumber, privacy: .public): \(error.localizedDescription, privacy: .public)")
       }
     }
     #if os(macOS)

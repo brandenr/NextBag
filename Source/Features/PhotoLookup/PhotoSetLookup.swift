@@ -20,6 +20,13 @@ final class PhotoSetLookup {
   private(set) var needsCatalogKey = false
   /// Counts lookups, so one that a newer lookup replaced stops writing.
   @ObservationIgnored private var generation = 0
+  /// Lists the collection's sets first (the photo matches page), ranking
+  /// every match before the usual cut so an owned set is never dropped.
+  @ObservationIgnored private let ownedFirst: Bool
+
+  init(ownedFirst: Bool = false) {
+    self.ownedFirst = ownedFirst
+  }
 
   /// The pieces shown as "spotted", most likely first.
   var spottedPieces: [RecognizedItem] {
@@ -53,7 +60,9 @@ final class PhotoSetLookup {
       return
     }
 
-    let search = PhotoSetSearch(services: services)
+    let search = ownedFirst
+      ? PhotoSetSearch(services: services).rankingEveryMatch()
+      : PhotoSetSearch(services: services)
     let found: [RecognizedItem]
     do {
       found = try await search.recognize(upload: upload)
@@ -70,7 +79,9 @@ final class PhotoSetLookup {
 
     let result = await search.findSets(for: found, ownedSetNumbers: ownedSetNumbers)
     guard isCurrent else { return }
-    candidates = result.candidates
+    candidates = ownedFirst
+      ? result.candidates.ownedFirst(limit: SetFinder.defaultMaximumCandidates)
+      : result.candidates
     if let failure = result.findFailure {
       message = Self.describe(failure)
     } else if result.needsCatalog {

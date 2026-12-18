@@ -44,13 +44,9 @@ public nonisolated struct VisualLookup: Sendable {
   /// The results for an image already shrunk for upload
   /// (`PhotoSetSearch.upload(from:)`).
   public func matches(upload: Data, ownedSetNumbers: Set<String>) async -> [VisualMatch] {
-    // Owned sets are put first below, so the finder mustn't cut the list
+    // Owned sets go first in `arrange`, so the finder mustn't cut the list
     // by score before that; `maximumSets` caps it afterwards.
-    let search = {
-      var search = self.search
-      search.finder.maximumCandidates = .max
-      return search
-    }()
+    let search = search.rankingEveryMatch()
     let recognized: [RecognizedItem]
     do {
       recognized = try await TimeLimit.run(recognitionLimit) { try await search.recognize(upload: upload) } ?? []
@@ -70,8 +66,7 @@ public nonisolated struct VisualLookup: Sendable {
   /// Owned sets first, then catalog sets (each in ranked order, capped
   /// together), then the likeliest pieces.
   public func arrange(candidates: [SetCandidate], recognized: [RecognizedItem]) -> [VisualMatch] {
-    let sets = candidates.filter(\.isOwned) + candidates.filter { !$0.isOwned }
-    let setMatches = sets.prefix(maximumSets).map { candidate in
+    let setMatches = candidates.ownedFirst(limit: maximumSets).map { candidate in
       candidate.isOwned ? VisualMatch.ownedSet(candidate.set) : .catalogSet(candidate.set)
     }
     let pieces = recognized

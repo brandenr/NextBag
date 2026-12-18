@@ -17,6 +17,14 @@ public nonisolated struct PhotoSetSearch: Sendable {
     self.init(recognizer: services.partRecognizer, finder: SetFinder(catalog: services.catalog))
   }
 
+  /// This search with the finder's cut lifted, for callers that put owned
+  /// sets first and cut afterwards (`ownedFirst(limit:)`).
+  public func rankingEveryMatch() -> PhotoSetSearch {
+    var search = self
+    search.finder.maximumCandidates = .max
+    return search
+  }
+
   /// What the photo showed and the sets it could be from.
   public nonisolated struct Result: Sendable {
     public var recognized: [RecognizedItem]

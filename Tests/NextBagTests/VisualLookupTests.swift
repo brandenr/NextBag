@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 @testable import NextBag
 @testable import NextBagIntents
@@ -20,12 +21,11 @@ private nonisolated struct FakeRecognizer: PartRecognizer {
   }
 }
 
-private nonisolated final class FakeCatalog: PartialSetCatalog, @unchecked Sendable {
-  var setsByPart: [String: [CatalogSet]] = [:]
-  var failure: ServiceError?
-  var delay: Duration = .zero
-  private let lock = NSLock()
-  private var askedCount = 0
+private nonisolated final class FakeCatalog: PartialSetCatalog, Sendable {
+  let setsByPart: [String: [CatalogSet]]
+  let failure: ServiceError?
+  let delay: Duration
+  private let askedCount = Mutex(0)
 
   init(setsByPart: [String: [CatalogSet]] = [:], failure: ServiceError? = nil, delay: Duration = .zero) {
     self.setsByPart = setsByPart
@@ -33,13 +33,13 @@ private nonisolated final class FakeCatalog: PartialSetCatalog, @unchecked Senda
     self.delay = delay
   }
 
-  var asked: Int { lock.withLock { askedCount } }
+  var asked: Int { askedCount.withLock { $0 } }
 
   func set(number: String) async throws -> CatalogSet { throw ServiceError.notFound }
   func parts(inSet setNumber: String) async throws -> [CatalogPart] { [] }
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
-    lock.withLock { askedCount += 1 }
+    askedCount.withLock { $0 += 1 }
     if delay > .zero { try await Task.sleep(for: delay) }
     if let failure { throw failure }
     return setsByPart[partNumber] ?? []

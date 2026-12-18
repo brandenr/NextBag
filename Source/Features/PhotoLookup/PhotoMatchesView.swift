@@ -17,7 +17,7 @@ struct PhotoMatchesView: View {
   @Environment(ServiceSettings.self) private var serviceSettings: ServiceSettings?
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
-  @State private var lookup = PhotoSetLookup()
+  @State private var lookup = PhotoSetLookup(ownedFirst: true)
   /// The catalog pages pushed over the results.
   @State private var path: [CatalogSet] = []
 
@@ -28,9 +28,7 @@ struct PhotoMatchesView: View {
   private var ownedSets: [LegoSet] { allSets.leavingOutPendingDeletes(pendingDeletes) }
 
   /// Owned sets first, each group in ranked order.
-  private var candidates: [SetCandidate] {
-    lookup.candidates.filter(\.isOwned) + lookup.candidates.filter { !$0.isOwned }
-  }
+  private var candidates: [SetCandidate] { lookup.candidates }
 
   var body: some View {
     NavigationStack(path: $path) {

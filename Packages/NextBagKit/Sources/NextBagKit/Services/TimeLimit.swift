@@ -27,7 +27,11 @@ public nonisolated enum TimeLimit {
           }
         }
         let timer = Task {
-          try? await Task.sleep(for: limit)
+          do {
+            try await Task.sleep(for: limit)
+          } catch {
+            return  // Cancelled: something else answered first.
+          }
           race.finish(.success(nil))
         }
         race.track(work, timer)

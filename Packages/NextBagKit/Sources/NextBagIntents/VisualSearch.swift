@@ -3,6 +3,7 @@ import CoreImage
 import CoreVideo
 import Foundation
 import NextBagKit
+import OSLog
 import SwiftData
 
 // Visual Intelligence is in the device SDKs only, not the simulator's, so
@@ -38,7 +39,15 @@ public struct VisualSearchQuery: IntentValueQuery {
     else { return [] }
 
     let services = serviceSettings.services
-    let owned = (try? SetEntityQuery.allSets(in: container.mainContext)) ?? []
+    // Without the collection every match shows as a catalog set, which is
+    // still worth offering.
+    let owned: [LegoSet]
+    do {
+      owned = try SetEntityQuery.allSets(in: container.mainContext)
+    } catch {
+      VisualSearchLog.logger.error("Couldn't read the collection: \(error.localizedDescription, privacy: .public)")
+      owned = []
+    }
     let matches = await VisualLookup(search: PhotoSetSearch(services: services))
       .matches(upload: upload, ownedSetNumbers: Set(owned.map(\.setNumber)))
     let fetcher = CatalogPictureFetcher(
@@ -166,9 +175,21 @@ nonisolated enum VisualSearchThumbnails {
   static func thumbnail(for source: Source, fetcher: CatalogPictureFetcher) async -> Data? {
     switch source {
     case .photo(let data):
-      SetEntity.thumbnailJPEG(from: data)
+      return SetEntity.thumbnailJPEG(from: data)
     case .picture(let url):
-      if let url { try? await fetcher.picture(at: url) } else { nil }
+      guard let url else { return nil }
+      do {
+        return try await fetcher.picture(at: url)
+      } catch is CancellationError {
+        return nil
+      } catch {
+        VisualSearchLog.logger.error("Couldn't load a result's picture: \(error.localizedDescription, privacy: .public)")
+        return nil
+      }
     }
   }
+}
+
+nonisolated enum VisualSearchLog {
+  static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Intents")
 }
