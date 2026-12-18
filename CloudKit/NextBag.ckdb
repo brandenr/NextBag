@@ -60,6 +60,7 @@ DEFINE SCHEMA
         CD_currencyCode_ckAsset ASSET,
         CD_dateAdded TIMESTAMP,
         CD_entityName STRING,
+        CD_entryID STRING,
         CD_name STRING,
         CD_name_ckAsset ASSET,
         CD_note STRING,

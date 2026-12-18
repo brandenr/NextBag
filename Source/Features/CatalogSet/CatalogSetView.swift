@@ -80,8 +80,8 @@ struct CatalogSetView: View {
   }
 
   private func addToWishlist() {
-    let items = wishlist.leavingOutPendingDeletes(pendingDeletes)
-    WishlistAdder(context: modelContext, services: currentServices).add(catalogSet, existing: items)
+    WishlistAdder(context: modelContext, services: currentServices, pendingDeletes: pendingDeletes)
+      .add(catalogSet, wishlist: wishlist)
   }
 
   /// The catalog's details, with the theme spelled as the collection already has it.

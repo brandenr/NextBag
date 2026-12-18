@@ -247,7 +247,8 @@ struct CatalogSearchView: View {
         .disabled(true)
     } else {
       Button("Add to Wishlist", systemImage: "star") {
-        WishlistAdder(context: modelContext, services: currentServices).add(result, existing: wishlist)
+        WishlistAdder(context: modelContext, services: currentServices, pendingDeletes: pendingDeletes)
+          .add(result, wishlist: allWishlist)
       }
     }
   }

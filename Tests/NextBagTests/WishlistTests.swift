@@ -128,10 +128,16 @@ struct WishlistStoreTests {
     #expect(!context.hasChanges)
   }
 
-  @Test func duplicatesFromTwoDevicesMergeIntoTheOldest() throws {
+  private func id(_ last: Int) -> UUID {
+    UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", last))!
+  }
+
+  @Test func duplicatesFromTwoDevicesMergeIntoOne() throws {
     let context = try makeContainer().mainContext
     let older = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", note: "Gift idea", priority: .low, dateAdded: Date(timeIntervalSince1970: 100), currencyCode: "USD")
     let newer = WishlistItem(setNumber: "75316", name: "", theme: "", year: 2021, note: "Saw it on sale", priority: .high, dateAdded: Date(timeIntervalSince1970: 200), currencyCode: "USD")
+    older.entryID = id(1)
+    newer.entryID = id(2)
     newer.retailPrice = 59.99
     newer.picture = Data([0xFF, 0xD8])
     let other = WishlistItem(setNumber: "21137-1", name: "The Mountain Cave", theme: "Minecraft")
@@ -159,8 +165,10 @@ struct WishlistStoreTests {
   @Test func mergingKeepsPricesInTheirOwnCurrency() throws {
     let context = try makeContainer().mainContext
     let keeper = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: Date(timeIntervalSince1970: 100), currencyCode: "USD")
+    keeper.entryID = id(1)
     keeper.targetPrice = 45
     let other = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: Date(timeIntervalSince1970: 200), currencyCode: "CAD")
+    other.entryID = id(2)
     other.retailPrice = 79.99
     context.insert(keeper)
     context.insert(other)
@@ -171,6 +179,28 @@ struct WishlistStoreTests {
     #expect(keeper.targetPrice == 45)
     #expect(keeper.retailPrice == nil)
     #expect(keeper.currencyCode == "USD")
+  }
+
+  /// Two devices must keep the same entry whatever order they find them
+  /// in, or each deletes the other's keeper and the set is lost.
+  @Test(arguments: [false, true])
+  func everyDeviceKeepsTheSameEntry(reversed: Bool) throws {
+    let context = try makeContainer().mainContext
+    let date = Date(timeIntervalSince1970: 500)
+    let first = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: date.addingTimeInterval(0.0004))
+    let second = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: date)
+    first.entryID = id(1)
+    second.entryID = id(2)
+    for item in reversed ? [second, first] : [first, second] { context.insert(item) }
+    try context.save()
+
+    Wishlist.mergeDuplicates(context)
+
+    let items = try context.fetch(FetchDescriptor<WishlistItem>())
+    #expect(items.count == 1)
+    #expect(items.first?.entryID == id(1))
+    // The keeper takes the earliest date.
+    #expect(items.first?.dateAdded == date)
   }
 
   @Test func attachingAPictureSavesIt() throws {

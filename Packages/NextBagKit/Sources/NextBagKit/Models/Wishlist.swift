@@ -61,8 +61,16 @@ public enum Wishlist {
     }
   }
 
+  /// The entry to keep sorts first, by `entryID`, which every device sees
+  /// the same, so no two devices keep different entries. (Dates can't
+  /// decide it: iCloud stores them less precisely than the device that
+  /// made them.) The keeper takes the earliest date added.
+  static func keptFirst(_ lhs: WishlistItem, _ rhs: WishlistItem) -> Bool {
+    lhs.entryID.uuidString < rhs.entryID.uuidString
+  }
+
   /// Merges entries for the same set, which two devices can make before
-  /// they sync. Keeps the oldest and folds the others into it.
+  /// they sync. Keeps one by `keptFirst` and folds the others into it.
   public static func mergeDuplicates(_ context: ModelContext) {
     do {
       let items = try context.fetch(FetchDescriptor<WishlistItem>())
@@ -71,7 +79,7 @@ public enum Wishlist {
         .filter { $0.count > 1 }
       guard !groups.isEmpty else { return }
       for group in groups {
-        let ordered = group.sorted { $0.dateAdded < $1.dateAdded }
+        let ordered = group.sorted(by: keptFirst)
         guard let keeper = ordered.first else { continue }
         for duplicate in ordered.dropFirst() {
           keeper.absorb(duplicate)
@@ -87,9 +95,10 @@ public enum Wishlist {
 }
 
 extension WishlistItem {
-  /// Takes what a duplicate entry adds: the higher priority, its note,
+  /// Takes what a duplicate entry adds: the earlier date, the higher priority, its note,
   /// and any detail, picture or price this entry is missing.
   func absorb(_ other: WishlistItem) {
+    dateAdded = min(dateAdded, other.dateAdded)
     priority = max(priority, other.priority)
     let extraNote = other.note.trimmingCharacters(in: .whitespacesAndNewlines)
     if !extraNote.isEmpty, !note.contains(extraNote) {

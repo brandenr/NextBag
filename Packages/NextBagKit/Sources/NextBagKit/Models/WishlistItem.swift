@@ -25,6 +25,9 @@ public final class WishlistItem {
   /// `WishlistPriority`'s raw value. Read and write it through `priority`.
   public var priorityRawValue: Int = WishlistPriority.medium.rawValue
   public var dateAdded: Date = Date.now
+  /// Made once per entry and synced with it, so every device picks the
+  /// same entry to keep when two share a `dateAdded`.
+  public var entryID: UUID = UUID()
   // Kept for the price features (issues 28 to 30), so they need no second
   // schema change. Prices are in `currencyCode`.
   /// The price the person would buy at.

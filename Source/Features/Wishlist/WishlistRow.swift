@@ -1,4 +1,5 @@
 import NextBagKit
+import SwiftData
 import SwiftUI
 
 /// One wishlist set: its picture, name, number and year, theme and how much

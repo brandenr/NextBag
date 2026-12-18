@@ -17,6 +17,7 @@ struct NextBagApp: App {
   /// Takes what Siri, Shortcuts, Spotlight and Visual Intelligence open to the window.
   @State private var setNavigator: SetNavigator
   private let spotlightIndexer: SetSpotlightIndexer?
+  private let wishlistMerger: WishlistSyncMerger
 
   init() {
     let store = Self.openStore()
@@ -30,6 +31,9 @@ struct NextBagApp: App {
     AppDependencyManager.shared.add(dependency: store.container)
     AppDependencyManager.shared.add(dependency: navigator)
     AppDependencyManager.shared.add(dependency: settings)
+    let merger = WishlistSyncMerger(context: store.container.mainContext)
+    merger.start()
+    wishlistMerger = merger
     // UI tests use a throwaway store that Spotlight must never show.
     if UITestingLaunch.isActive {
       spotlightIndexer = nil

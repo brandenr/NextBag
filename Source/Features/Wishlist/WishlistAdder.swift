@@ -1,3 +1,4 @@
+import Foundation
 import NextBagKit
 import SwiftData
 
@@ -7,14 +8,24 @@ import SwiftData
 struct WishlistAdder {
   let context: ModelContext
   let services: AppServices
+  let pendingDeletes: PendingDeletes?
 
-  /// Adds the set, or returns its entry when `existing` (the list as shown)
-  /// has it already. Nil when the save failed; `Wishlist.add` logs why.
+  /// Adds the set, or returns its entry when the wishlist has it already.
+  /// An entry waiting out its Undo window after Remove comes back (its
+  /// removal undone) rather than a second entry being saved. Nil when the
+  /// save failed; `Wishlist.add` logs why.
+  ///
+  /// - Parameter wishlist: every entry, including any waiting to be removed.
   @discardableResult
-  func add(_ catalogSet: CatalogSet, existing: [WishlistItem]) -> Wishlist.AddOutcome? {
+  func add(_ catalogSet: CatalogSet, wishlist: [WishlistItem]) -> Wishlist.AddOutcome? {
+    if let pendingDeletes,
+       let removing = Wishlist.entry(for: catalogSet.setNumber, in: wishlist.filter { pendingDeletes.isHidden($0.persistentModelID) }) {
+      pendingDeletes.undo()
+      return .alreadyListed(removing)
+    }
     let outcome: Wishlist.AddOutcome
     do {
-      outcome = try Wishlist.add(catalogSet, to: context, existing: existing)
+      outcome = try Wishlist.add(catalogSet, to: context, existing: wishlist.leavingOutPendingDeletes(pendingDeletes))
     } catch {
       // Already logged by `Wishlist.add`.
       return nil

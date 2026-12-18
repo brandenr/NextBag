@@ -137,7 +137,6 @@ struct ContentView: View {
       ))
     }
     .undoToast(for: pendingDeletes, reduceMotion: reduceMotion)
-    .environment(pendingDeletes)
     .focusedSceneValue(\.collectionActions, CollectionActions(addSet: { isAddingSet = true }))
     .onChange(of: selection) {
       oneSetFocus = nil
@@ -150,6 +149,9 @@ struct ContentView: View {
       // Don't leave a delete hanging while the app is away.
       if phase != .active { pendingDeletes.commitNow() }
     }
+    // Last, so every sheet above (including the ones Siri and Visual
+    // Intelligence open) hides and undoes deletes through it.
+    .environment(pendingDeletes)
   }
 
   /// Pins the set a one-set posture opened on: the one already pinned
