@@ -1,6 +1,8 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ at LEGO.com" : {},
+    "%@ at LEGO.com · %@" : {},
     "%lld more sets are under way." : {
       "localizations" : {
         "en" : {
@@ -101,6 +103,7 @@
     "Building" : {},
     "Built Set" : {},
     "Built Sets" : {},
+    "Coming %@" : {},
     "Date added" : {},
     "In progress" : {},
     "Lowest price first" : {},
@@ -132,6 +135,8 @@
         }
       }
     },
+    "On sale" : {},
+    "On sale since %@" : {},
     "Price" : {},
     "Priority" : {},
     "Progress" : {},
@@ -141,6 +146,7 @@
     "Rebuilding" : {},
     "Rebuilt" : {},
     "Recently worked on" : {},
+    "Retired %@" : {},
     "Set number" : {},
     "Someday" : {},
     "Still built" : {},

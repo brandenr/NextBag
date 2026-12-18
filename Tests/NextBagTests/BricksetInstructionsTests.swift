@@ -69,9 +69,9 @@ struct BricksetInstructionsTests {
   }
 
   @Test func otherErrorsMapToServiceErrors() async {
-    #expect(BricksetInstructions.error(forMessage: "API limit exceeded") == .rateLimited)
-    #expect(BricksetInstructions.error(forMessage: "Something odd") == .unreadableResponse)
-    #expect(BricksetInstructions.error(forMessage: nil) == .unreadableResponse)
+    #expect(BricksetClient.error(forMessage: "API limit exceeded") == .rateLimited)
+    #expect(BricksetClient.error(forMessage: "Something odd") == .unreadableResponse)
+    #expect(BricksetClient.error(forMessage: nil) == .unreadableResponse)
 
     let garbled = FakeHTTPClient([key("75316-1"): [.init(status: 200, body: "<html>")]])
     await #expect(throws: ServiceError.unreadableResponse) {

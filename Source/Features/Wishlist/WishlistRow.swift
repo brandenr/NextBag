@@ -2,10 +2,18 @@ import NextBagKit
 import SwiftData
 import SwiftUI
 
-/// One wishlist set: its picture, name, number and year, theme and how much
-/// it's wanted, and the start of its note.
+/// One wishlist set: its picture, name, number and year, LEGO.com price,
+/// theme and how much it's wanted, and the start of its note.
 struct WishlistRow: View {
   let item: WishlistItem
+  /// Whether the set is still sold, when a price lookup said so.
+  var status: RetailStatus?
+
+  /// "$59.99 at LEGO.com · Retired 2024", or nil without a price.
+  private var priceLine: String? {
+    guard item.retailPrice != nil else { return nil }
+    return RetailInfo.summary(price: item.retailPrice, currencyCode: item.currencyCode, status: status)
+  }
 
   private var details: String {
     var parts = ["#\(SetDetailsDraft.cleanedSetNumber(item.setNumber))"]
@@ -27,6 +35,12 @@ struct WishlistRow: View {
           .font(.caption)
           .monospacedDigit()
           .foregroundStyle(BrickPalette.inkSecondary)
+        if let priceLine {
+          Text(priceLine)
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(BrickPalette.ink)
+        }
         HStack(spacing: 6) {
           WishlistPriorityTag(priority: item.priority)
           if !item.theme.isEmpty {

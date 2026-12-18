@@ -32,7 +32,7 @@ struct SettingsView: View {
         } header: {
           Text("Catalog")
         } footer: {
-          Text("Building instructions come from Brickset, which needs a free API key from brickset.com. Keys are kept in the Keychain on this device and sync through iCloud Keychain.")
+          Text("Building instructions and LEGO.com prices come from Brickset, which needs a free API key from brickset.com. Keys are kept in the Keychain on this device and sync through iCloud Keychain.")
         }
 
         CatalogPictureSection()
