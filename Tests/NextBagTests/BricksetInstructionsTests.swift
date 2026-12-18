@@ -23,14 +23,14 @@ struct BricksetInstructionsTests {
     #expect(components.queryItems?.first { $0.name == "setNumber" }?.value == "75316-1")
   }
 
-  @Test(arguments: [("75316", "75316-1"), ("6038-2", "6038-2"), (" 10230-1 ", "10230-1"), ("abc-x", "abc-x-1")])
+  @Test(arguments: [("75316", "75316-1"), ("6038-2", "6038-2"), (" 10230-1 ", "10230-1"), ("abc-x", "abc-x-1"), ("comcon012-1", "comcon012-1")])
   func setNumbersGetAVariant(raw: String, expected: String) {
-    #expect(BricksetInstructions.bricksetSetNumber(raw) == expected)
+    #expect(SetDetailsDraft.catalogSetNumber(raw) == expected)
   }
 
   @Test func blankOrOddNumbersAreNotFound() async {
     let instructions = BricksetInstructions(apiKey: "k", http: FakeHTTPClient([:]))
-    #expect(BricksetInstructions.bricksetSetNumber("  ") == nil)
+    #expect(SetDetailsDraft.catalogSetNumber("  ") == nil)
     await #expect(throws: ServiceError.notFound) { try await instructions.booklets(forSet: "") }
     await #expect(throws: ServiceError.notFound) { try await instructions.booklets(forSet: "a/b") }
   }

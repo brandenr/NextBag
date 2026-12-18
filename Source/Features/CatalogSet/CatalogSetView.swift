@@ -53,7 +53,8 @@ struct CatalogSetView: View {
         onEdit: { editingWishlistItem = $0 },
         onRemove: { modelContext.removeFromWishlist($0, through: pendingDeletes) }
       )
-      // Later issues add store links (27) and the retail price (28) beside this.
+      StoreLinksSection(setNumber: catalogSet.setNumber, name: catalogSet.name)
+      // The retail price (issue 28) joins the store links.
     } trailing: {
       InstructionsSection(setNumber: catalogSet.setNumber, onOpen: { openBooklet = $0 })
       PartsListSection(setNumber: catalogSet.setNumber)
