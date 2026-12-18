@@ -12,21 +12,22 @@ public nonisolated enum WishlistExporter {
     String(localized: "My LEGO Wishlist", bundle: .module)
   }
 
-  /// The list as text, or an empty string when there are no sets. Every set
+  /// The list as text, or an empty string when there are no sets to list. Every set
   /// gets the first link `storeLinks` gives it (LEGO.com in the US), on its
   /// own line so a message app shows it as a link.
   public static func shareText<Item: WishlistSortable>(for items: [Item], storeLinks: any StoreLinkProvider) -> String {
-    let sections = WishlistOrganizer.sections(for: items, order: .priority)
-    guard !sections.isEmpty else { return "" }
-    let blocks = sections.map { section in
-      ([section.title] + section.items.flatMap { lines(for: $0, storeLinks: storeLinks) })
-        .joined(separator: "\n")
+    let blocks = WishlistOrganizer.sections(for: items, order: .priority).compactMap { section -> String? in
+      let setLines = section.items.flatMap { lines(for: $0, storeLinks: storeLinks) }
+      guard !setLines.isEmpty else { return nil }
+      return ([section.title] + setLines).joined(separator: "\n")
     }
+    guard !blocks.isEmpty else { return "" }
     return ([title] + blocks).joined(separator: "\n\n")
   }
 
   /// A set's line, then its store link when it has one. Nothing for an
-  /// entry with neither a number nor a name.
+  /// entry with neither a number nor a name. The number is the box number
+  /// shown in the app ("75316"), so a rare "-2" variant reads back as "-1".
   static func lines(for item: some WishlistSortable, storeLinks: any StoreLinkProvider) -> [String] {
     let number = SetDetailsDraft.cleanedSetNumber(item.setNumber)
     let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)

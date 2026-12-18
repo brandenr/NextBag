@@ -41,6 +41,7 @@ struct WishlistView: View {
   var body: some View {
     let items = items
     let owned = ownedSetNumbers
+    let shareText = WishlistExporter.shareText(for: items, storeLinks: services.storeLinks)
     let sections = WishlistOrganizer.sections(
       for: WishlistOrganizer.search(items, query: searchText),
       order: sortOrder
@@ -74,8 +75,10 @@ struct WishlistView: View {
         ToolbarItem(placement: .cancellationAction) {
           Button("Done") { dismiss() }
         }
-        ToolbarItem {
-          shareButton(items)
+        if !shareText.isEmpty {
+          ToolbarItem {
+            shareButton(shareText)
+          }
         }
         ToolbarItem {
           sortMenu(hasPrices: WishlistOrganizer.hasPrices(items))
@@ -181,19 +184,17 @@ struct WishlistView: View {
   }
 
   /// Shares the whole wishlist (not just a search's results) as a text
-  /// list of gift ideas, most wanted first. Left out while the list is empty.
-  @ViewBuilder
-  private func shareButton(_ items: [WishlistItem]) -> some View {
-    let text = WishlistExporter.shareText(for: items, storeLinks: services.storeLinks)
-    if !text.isEmpty {
-      ShareLink(
-        item: text,
-        subject: Text(WishlistExporter.title),
-        preview: SharePreview(WishlistExporter.title)
-      )
-      .accessibilityHint("Shares your wishlist as a list with a store link for each set")
-      .help("Share your wishlist as a list with a store link for each set")
-    }
+  /// list of gift ideas, most wanted first. Left out while there's nothing
+  /// to share.
+  private func shareButton(_ text: String) -> some View {
+    let hint = String(localized: "Shares your wishlist as a list with a store link for each set")
+    return ShareLink(
+      item: text,
+      subject: Text(WishlistExporter.title),
+      preview: SharePreview(WishlistExporter.title)
+    )
+    .accessibilityHint(hint)
+    .help(hint)
   }
 
   private func sortMenu(hasPrices: Bool) -> some View {

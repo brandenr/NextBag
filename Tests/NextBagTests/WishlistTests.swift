@@ -126,7 +126,11 @@ struct WishlistExporterTests {
   }
 
   @Test func entryWithNoNumberOrNameIsLeftOut() {
-    #expect(WishlistExporter.lines(for: WantedSet(setNumber: " ", name: " "), storeLinks: StoreSearchLinks()).isEmpty)
+    let blank = WantedSet(setNumber: " ", name: " ", priority: .low)
+    #expect(WishlistExporter.lines(for: blank, storeLinks: StoreSearchLinks()).isEmpty)
+    // No empty priority heading, and nothing to share when it's all blank.
+    #expect(!WishlistExporter.shareText(for: [sets[2], blank], storeLinks: StoreSearchLinks()).contains(WishlistPriority.low.title))
+    #expect(WishlistExporter.shareText(for: [blank], storeLinks: StoreSearchLinks()).isEmpty)
   }
 
   @Test func sharedListPastesBackIntoAddSets() {
