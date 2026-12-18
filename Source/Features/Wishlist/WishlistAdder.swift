@@ -31,14 +31,7 @@ struct WishlistAdder {
       return nil
     }
     if case .added(let item) = outcome {
-      let source = CatalogPictureFetcher(
-        catalog: services.catalog,
-        http: services.http,
-        maxEdge: WishlistItem.pictureEdge
-      )
-      Task {
-        await CatalogSetPicture.attach(catalogSet, to: item, using: source)
-      }
+      CatalogSetPicture.startAttaching(catalogSet, to: item, services: services, maxEdge: WishlistItem.pictureEdge)
     }
     return outcome
   }

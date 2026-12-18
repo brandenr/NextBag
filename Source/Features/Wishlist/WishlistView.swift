@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The sets the person wants, kept apart from the collection and synced
 /// through iCloud. Grouped and sorted by `WishlistOrganizer`; a set opens
-/// its catalog page, where it can be added to the collection. Shown as a
-/// sheet with its own navigation stack and Done button.
+/// its catalog page. Got It (row menu or swipe) moves a set you don't own
+/// yet into the collection. Shown as a sheet with its own navigation stack
+/// and Done button.
 struct WishlistView: View {
   /// Called with an owned set the user opens from a catalog page, after
   /// which the sheet closes. Nil leaves that button out.
@@ -15,11 +16,17 @@ struct WishlistView: View {
   @Environment(\.modelContext) private var modelContext
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \WishlistItem.dateAdded) private var allItems: [WishlistItem]
+  /// The collection, to leave Got It off sets already owned and to spell
+  /// a moved set's theme the way the collection does.
+  @Query private var collection: [LegoSet]
   @AppStorage(SettingsKey.wishlistSortOrder) private var sortOrder: WishlistSortOrder = .priority
   @State private var searchText = ""
   /// The catalog pages pushed over the list.
   @State private var path: [CatalogSet] = []
   @State private var editingItem: WishlistItem?
+  @State private var gotIt: WishlistMove?
+  /// Counts Got It moves; each one bursts bricks over the list.
+  @State private var moves = 0
 
   init(onOpenOwned: ((LegoSet) -> Void)? = nil) {
     self.onOpenOwned = onOpenOwned
@@ -30,6 +37,7 @@ struct WishlistView: View {
 
   var body: some View {
     let items = items
+    let owned = ownedSetNumbers
     let sections = WishlistOrganizer.sections(
       for: WishlistOrganizer.search(items, query: searchText),
       order: sortOrder
@@ -39,7 +47,7 @@ struct WishlistView: View {
         ForEach(sections) { section in
           Section {
             ForEach(section.items) { item in
-              row(item)
+              row(item, isOwned: owned.contains(OwnedSetMatcher.normalized(item.setNumber)))
             }
           } header: {
             SectionHeader(title: section.title, count: section.items.count, isTheme: sortOrder == .theme)
@@ -49,6 +57,7 @@ struct WishlistView: View {
       .scrollContentBackground(.hidden)
       .background(BrickPalette.baseplate)
       .overlay { emptyState(isEmpty: items.isEmpty, hasResults: !sections.isEmpty) }
+      .brickBurst(trigger: moves)
       .searchable(text: $searchText, prompt: "Name, number, theme or note")
       .navigationTitle("Wishlist")
       #if os(iOS)
@@ -69,6 +78,7 @@ struct WishlistView: View {
     .sheet(item: $editingItem) { item in
       WishlistItemEditor(item: item)
     }
+    .wishlistGotItSheet($gotIt) { _ in moves += 1 }
     .undoToastInSheet()
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 520)
@@ -77,8 +87,9 @@ struct WishlistView: View {
 
   // MARK: Rows
 
-  /// A plain button, so a tap opens only this row.
-  private func row(_ item: WishlistItem) -> some View {
+  /// A plain button, so a tap opens only this row. Got It is left off a set
+  /// the collection has already.
+  private func row(_ item: WishlistItem, isOwned: Bool) -> some View {
     Button { path.append(item.catalogSet) } label: {
       WishlistRow(item: item)
     }
@@ -86,6 +97,9 @@ struct WishlistView: View {
     .accessibilityHint("Shows the set's details")
     .listRowBackground(BrickPalette.tile)
     .contextMenu {
+      if !isOwned {
+        Button("Got It", systemImage: "gift") { moveToCollection(item) }
+      }
       WishlistPriorityPicker(selection: priority(of: item))
       Button("Edit Note…", systemImage: "square.and.pencil") { editingItem = item }
       Button("Remove from Wishlist", systemImage: "trash", role: .destructive) { remove(item) }
@@ -93,6 +107,10 @@ struct WishlistView: View {
     .swipeActions(edge: .leading) {
       Button("Edit", systemImage: "square.and.pencil") { editingItem = item }
         .tint(BrickColor.blue.fill)
+      if !isOwned {
+        Button("Got It", systemImage: "gift") { moveToCollection(item) }
+          .tint(BrickColor.green.fill)
+      }
     }
     .swipeActions(edge: .trailing) {
       Button("Remove", systemImage: "trash", role: .destructive) { remove(item) }
@@ -111,6 +129,16 @@ struct WishlistView: View {
         }
       }
     )
+  }
+
+  /// Set numbers in the collection (normalized), leaving out sets waiting
+  /// to be deleted.
+  private var ownedSetNumbers: Set<String> {
+    Set(collection.leavingOutPendingDeletes(pendingDeletes).map { OwnedSetMatcher.normalized($0.setNumber) }.filter { !$0.isEmpty })
+  }
+
+  private func moveToCollection(_ item: WishlistItem) {
+    gotIt = WishlistMove(item, existingThemes: SetDetailsDraft.themeChoices(from: collection.map(\.theme)))
   }
 
   private func remove(_ item: WishlistItem) {
