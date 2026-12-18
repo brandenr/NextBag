@@ -12,19 +12,26 @@ struct OpenRequestedSet: ViewModifier {
   let sets: [LegoSet]
   @Binding var selection: LegoSet?
   @State private var sheet: RequestSheet?
+  /// An owned set picked in the sheet, opened once the sheet has closed.
+  @State private var sheetPick = SheetPick<LegoSet>()
+  /// The sheet was closed but hasn't finished animating away yet.
+  @State private var isSheetClosing = false
 
   func body(content: Content) -> some View {
     content
       .onChange(of: navigator?.request, initial: true) { showRequest() }
       .onChange(of: sets.count) { showRequest() }
-      .sheet(item: $sheet) { sheet in
+      .onChange(of: sheet == nil) { _, isClosed in
+        if isClosed { isSheetClosing = true }
+      }
+      .sheet(item: $sheet, onDismiss: openSheetPick) { sheet in
         switch sheet.request {
         case .catalogSet(let number):
-          CatalogSetSheet(setNumber: number) { selection = $0 }
+          CatalogSetSheet(setNumber: number) { sheetPick.pick($0) }
         case .piece(let partNumber):
-          PieceFinderView(initialPartNumber: partNumber) { selection = $0 }
+          PieceFinderView(initialPartNumber: partNumber) { sheetPick.pick($0) }
         case .photoMatches(let jpeg):
-          PhotoMatchesView(imageData: jpeg) { selection = $0 }
+          PhotoMatchesView(imageData: jpeg) { sheetPick.pick($0) }
         case .set:
           EmptyView()
         }
@@ -36,12 +43,30 @@ struct OpenRequestedSet: ViewModifier {
     switch request {
     case .set(let id):
       guard let set = sets.first(where: { $0.persistentModelID == id }) else { return }
-      sheet = nil
-      selection = set
+      if sheet == nil, !isSheetClosing {
+        sheetPick.cancel()
+        selection = set
+      } else {
+        // Open it once the sheet showing (or closing on) an earlier
+        // request has finished closing.
+        sheetPick.pick(set)
+        sheet = nil
+      }
     case .catalogSet, .piece, .photoMatches:
+      // The newer request wins over a set an earlier one is waiting to open.
+      sheetPick.cancel()
       sheet = RequestSheet(request: request)
     }
     navigator.clearRequest()
+  }
+
+  private func openSheetPick() {
+    // Another request may have replaced the sheet: only a closed one is done.
+    if sheet == nil { isSheetClosing = false }
+    sheetPick.sheetClosed { set in
+      guard !set.isDeleted else { return }
+      selection = set
+    }
   }
 }
 
