@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import NextBag
 @testable import NextBagKit
@@ -39,6 +40,7 @@ private final nonisolated class PictureHTTPClient: HTTPClient, @unchecked Sendab
 
 /// Stands in for the set just added. Main-actor isolated, like the protocol.
 private final class AddedSet: CatalogPictureTarget {
+  var isGone = false
   var setNumber: String
   var hasPicture: Bool
   var saveFails = false
@@ -118,6 +120,20 @@ struct SetEditorModeTests {
     #expect(mode.offersPhotoLookup)
   }
 
+  @Test func gotItOpensWithTheWishlistSetAsANewBuild() throws {
+    let schema = NextBagStore.schema
+    let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+    let item = WishlistItem(starfighter)
+    container.mainContext.insert(item)
+    let move = WishlistMove(item, existingThemes: ["star wars"])
+    let mode = SetEditorView.Mode.moveFromWishlist(move)
+    #expect(mode.openingDraft == SetDetailsDraft(starfighter, existingThemes: ["star wars"], kind: .newBuild))
+    #expect(mode.isAdding)
+    #expect(!mode.offersPhotoLookup)
+    #expect(mode.wishlistMove?.id == move.id)
+    #expect(SetEditorView.Mode.addPrefilled(move.draft).wishlistMove == nil)
+  }
+
   @Test func editingOpensWithTheSetsDetails() {
     let set = LegoSet(setNumber: "75316", name: "Mandalorian Starfighter", theme: "Star Wars", pieceCount: 544)
     let mode = SetEditorView.Mode.edit(set)
@@ -176,6 +192,14 @@ struct CatalogSetPictureTests {
   @Test func skipsASetRenumberedWhileThePictureDownloaded() async {
     let added = AddedSet("75316")
     let http = pictureClient(during: { added.setNumber = "10230" })
+    #expect(await !CatalogSetPicture.attach(starfighter, to: added, using: fetcher(http)))
+    #expect(added.attached == nil)
+  }
+
+  /// A wishlist entry moved by Got It while its picture downloaded.
+  @Test func skipsATargetDeletedWhileThePictureDownloaded() async {
+    let added = AddedSet("75316")
+    let http = pictureClient(during: { added.isGone = true })
     #expect(await !CatalogSetPicture.attach(starfighter, to: added, using: fetcher(http)))
     #expect(added.attached == nil)
   }

@@ -30,10 +30,13 @@ struct CatalogSetSummarySection: View {
 }
 
 /// Whether the collection has a catalog set, with Add to Collection when it
-/// doesn't and Open Your Set when it does.
+/// doesn't (Got It when the set is on the wishlist) and Open Your Set when
+/// it does.
 struct CatalogSetCollectionSection: View {
   /// The collection's copy of the set, if it has one.
   let ownedSet: LegoSet?
+  /// Whether the wishlist has the set, so adding it moves it off the list.
+  let isWished: Bool
   /// Counts adds; each change bursts bricks around the status.
   let adds: Int
   let onAdd: () -> Void
@@ -47,9 +50,15 @@ struct CatalogSetCollectionSection: View {
         if ownedSet != nil {
           BrickTag("In your sets", color: .yellow)
         } else {
-          Text("Not in your sets yet.")
-            .font(.callout)
-            .foregroundStyle(BrickPalette.inkSecondary)
+          Group {
+            if isWished {
+              Text("On your wishlist, not in your sets yet.")
+            } else {
+              Text("Not in your sets yet.")
+            }
+          }
+          .font(.callout)
+          .foregroundStyle(BrickPalette.inkSecondary)
         }
         Spacer(minLength: 0)
       }
@@ -61,6 +70,11 @@ struct CatalogSetCollectionSection: View {
             .buttonStyle(.brick(.blue))
             .padding(.vertical, 4)
         }
+      } else if isWished {
+        Button("Got It", systemImage: "gift", action: onAdd)
+          .buttonStyle(.brick(.green))
+          .padding(.vertical, 4)
+          .accessibilityHint("Adds the set to your sets and takes it off your wishlist")
       } else {
         Button("Add to Collection", systemImage: "plus", action: onAdd)
           .buttonStyle(.brick(.green))

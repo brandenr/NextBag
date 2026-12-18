@@ -156,10 +156,11 @@ struct SetEditorView: View {
     var added: LegoSet?
     var edited: SavedSetState?
     switch mode {
-    case .add, .addPrefilled:
+    case .add, .addPrefilled, .moveFromWishlist:
       let newSet = LegoSet(setNumber: "", name: "", theme: "")
       draft.apply(to: newSet)
       modelContext.insert(newSet)
+      mode.wishlistMove?.stage(into: newSet, in: modelContext)
       if keepsLookupPhoto, !photoLookup.candidates.isEmpty, let photoData = photoLookup.photoData {
         let photo = SetPhoto(imageData: photoData, caption: SetPictureRules.piecesCaption)
         modelContext.insert(photo)
@@ -184,7 +185,12 @@ struct SetEditorView: View {
       // Keep the sheet open with the draft, so Save can be tried again.
       // Roll back what this save changed, so Cancel leaves the set as it
       // was and a later save elsewhere doesn't write it.
-      if let added { modelContext.delete(added) }
+      if mode.wishlistMove != nil {
+        // Also brings back the wishlist entry the move deleted.
+        modelContext.rollback()
+      } else if let added {
+        modelContext.delete(added)
+      }
       edited?.restore()
       saveFailed = true
       return

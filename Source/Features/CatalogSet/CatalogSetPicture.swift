@@ -26,7 +26,24 @@ enum CatalogSetPicture {
     }
   }
 
+  /// Starts `attach` with a fetcher for the app's services, for a set or
+  /// wishlist entry just saved; the save doesn't wait for the picture.
+  static func startAttaching(
+    _ catalogSet: CatalogSet,
+    to target: some CatalogPictureTarget,
+    services: AppServices,
+    maxEdge: Int = CatalogPictureFetcher.pictureEdge
+  ) {
+    let source = CatalogPictureFetcher(catalog: services.catalog, http: services.http, maxEdge: maxEdge)
+    Task {
+      await attach(catalogSet, to: target, using: source)
+    }
+  }
+
+  /// Whether the target still wants this set's picture. A target deleted
+  /// meanwhile (a wishlist entry moved by Got It or removed while its
+  /// picture downloaded) is checked first, before any of its properties.
   private static func wants(_ catalogSet: CatalogSet, _ target: some CatalogPictureTarget) -> Bool {
-    OwnedSetMatcher.isSameSet(target.setNumber, catalogSet.setNumber) && target.needsCatalogPicture
+    !target.isGone && OwnedSetMatcher.isSameSet(target.setNumber, catalogSet.setNumber) && target.needsCatalogPicture
   }
 }

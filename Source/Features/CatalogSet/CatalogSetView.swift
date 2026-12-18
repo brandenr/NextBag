@@ -25,6 +25,7 @@ struct CatalogSetView: View {
   @State private var adds = 0
   @State private var openBooklet: InstructionBooklet?
   @State private var editingWishlistItem: WishlistItem?
+  @State private var gotIt: WishlistMove?
 
   init(catalogSet: CatalogSet, onOpenOwned: ((LegoSet) -> Void)? = nil) {
     self.catalogSet = catalogSet
@@ -36,12 +37,14 @@ struct CatalogSetView: View {
 
   var body: some View {
     let ownedSet = ownedCopy
+    let wishlistEntry = wishlistEntry
     SetPageColumns {
       CatalogSetSummarySection(catalogSet: catalogSet)
       CatalogSetCollectionSection(
         ownedSet: ownedSet,
+        isWished: wishlistEntry != nil,
         adds: adds,
-        onAdd: { isAdding = true },
+        onAdd: { add(movingFrom: wishlistEntry) },
         onOpen: onOpenOwned
       )
       CatalogSetWishlistSection(
@@ -59,6 +62,7 @@ struct CatalogSetView: View {
     .sheet(isPresented: $isAdding) {
       SetEditorView(mode: .addPrefilled(draft), onAdd: added)
     }
+    .wishlistGotItSheet($gotIt) { _ in adds += 1 }
     .sheet(item: $editingWishlistItem) { item in
       WishlistItemEditor(item: item)
     }
@@ -84,18 +88,29 @@ struct CatalogSetView: View {
       .add(catalogSet, wishlist: wishlist)
   }
 
+  /// The collection's themes, so an added set takes an existing theme's spelling.
+  private var existingThemes: [String] {
+    SetDetailsDraft.themeChoices(from: allSets.map(\.theme))
+  }
+
   /// The catalog's details, with the theme spelled as the collection already has it.
   private var draft: SetDetailsDraft {
-    SetDetailsDraft(catalogSet, existingThemes: SetDetailsDraft.themeChoices(from: allSets.map(\.theme)))
+    SetDetailsDraft(catalogSet, existingThemes: existingThemes)
+  }
+
+  /// A set on the wishlist moves off it as it's added (Got It); any other
+  /// set opens the plain prefilled add form.
+  private func add(movingFrom entry: WishlistItem?) {
+    if let entry {
+      gotIt = WishlistMove(entry, existingThemes: existingThemes)
+    } else {
+      isAdding = true
+    }
   }
 
   private func added(_ newSet: LegoSet) {
     adds += 1
-    let source = CatalogPictureFetcher(catalog: currentServices.catalog, http: currentServices.http)
-    let catalogSet = catalogSet
-    Task {
-      await CatalogSetPicture.attach(catalogSet, to: newSet, using: source)
-    }
+    CatalogSetPicture.startAttaching(catalogSet, to: newSet, services: currentServices)
   }
 }
 

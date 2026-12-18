@@ -233,3 +233,139 @@ struct WishlistStoreTests {
     #expect(WishlistItem.localCurrencyCode(Locale(identifier: "en_US")) == "USD")
   }
 }
+
+/// Got It: moving a wishlist set into the collection (issue 26), against an
+/// in-memory store. The add form inserts the set, stages the move and saves
+/// once; Cancel never stages it.
+struct WishlistMoveTests {
+  /// Held for the whole test, as in `WishlistStoreTests`.
+  private let container: ModelContainer
+
+  init() throws {
+    let schema = NextBagStore.schema
+    container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+  }
+
+  private let picture = Data([0xFF, 0xD8, 0xFF, 0xD9])
+
+  private func listedStarfighter(picture: Data? = nil) throws -> WishlistItem {
+    let item = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", year: 2021, pieceCount: 544)
+    item.picture = picture
+    container.mainContext.insert(item)
+    try container.mainContext.save()
+    return item
+  }
+
+  /// What the add form does on Add: a new set from the draft, inserted, then the move.
+  private func add(_ draft: SetDetailsDraft, moving move: WishlistMove) -> (set: LegoSet, staged: Bool) {
+    let context = container.mainContext
+    let newSet = LegoSet(setNumber: "", name: "", theme: "")
+    draft.apply(to: newSet)
+    context.insert(newSet)
+    return (newSet, move.stage(into: newSet, in: context))
+  }
+
+  @Test func draftIsTheCatalogsDetailsAsANewBuild() throws {
+    let item = try listedStarfighter()
+    let move = WishlistMove(item, existingThemes: ["star wars", "Town"])
+    #expect(move.draft.kind == .newBuild)
+    #expect(move.draft.name == "Mandalorian Starfighter")
+    #expect(move.draft.setNumber == "75316")
+    #expect(move.draft.pieceCount == 544)
+    // The collection's spelling of the theme wins.
+    #expect(move.draft.theme == "star wars")
+    // The same details the catalog page's Add to Collection starts from, only the kind differs.
+    #expect(move.draft == SetDetailsDraft(item.catalogSet, existingThemes: ["star wars", "Town"], kind: .newBuild))
+    #expect(move.catalogSet.setNumber == "75316-1")
+    #expect(move.id == item.persistentModelID)
+  }
+
+  @Test func gotItAddsTheSetWithItsPictureAndTakesItOffTheWishlist() throws {
+    let context = container.mainContext
+    let item = try listedStarfighter(picture: picture)
+    let move = WishlistMove(item)
+    let (newSet, staged) = add(move.draft, moving: move)
+    #expect(staged)
+    try context.save()
+
+    #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 0)
+    let sets = try context.fetch(FetchDescriptor<LegoSet>())
+    #expect(sets.count == 1)
+    #expect(sets.first === newSet)
+    #expect(newSet.name == "Mandalorian Starfighter")
+    #expect(newSet.kind == .newBuild)
+    #expect(newSet.sortedPhotos.count == 1)
+    #expect(newSet.sortedPhotos.first?.role == .catalog)
+    #expect(newSet.sortedPhotos.first?.imageData == picture)
+    #expect(!newSet.needsCatalogPicture)
+  }
+
+  @Test func withoutAStoredPictureTheSetStillNeedsOne() throws {
+    let context = container.mainContext
+    let move = WishlistMove(try listedStarfighter())
+    let (newSet, _) = add(move.draft, moving: move)
+    try context.save()
+    #expect(newSet.sortedPhotos.isEmpty)
+    #expect(newSet.needsCatalogPicture)
+    #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 0)
+  }
+
+  @Test func aNumberChangedInTheFormLeavesThePictureBehind() throws {
+    let context = container.mainContext
+    let move = WishlistMove(try listedStarfighter(picture: picture))
+    var draft = move.draft
+    draft.setNumber = "75360"
+    let (newSet, staged) = add(draft, moving: move)
+    #expect(staged)
+    try context.save()
+    // The picture shows another set, but the entry was still the one picked.
+    #expect(newSet.sortedPhotos.isEmpty)
+    #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 0)
+  }
+
+  @Test func aFailedSaveRolledBackLeavesBothListsAsTheyWere() throws {
+    let context = container.mainContext
+    let item = try listedStarfighter(picture: picture)
+    let move = WishlistMove(item)
+    _ = add(move.draft, moving: move)
+    // What the add form does when the save throws.
+    context.rollback()
+    #expect(try context.fetchCount(FetchDescriptor<LegoSet>()) == 0)
+    #expect(try context.fetchCount(FetchDescriptor<SetPhoto>()) == 0)
+    let items = try context.fetch(FetchDescriptor<WishlistItem>())
+    #expect(items.count == 1)
+    #expect(items.first?.picture == picture)
+  }
+
+  @Test func anEntryRemovedMeanwhileStillLetsTheSetBeAdded() throws {
+    let context = container.mainContext
+    let item = try listedStarfighter(picture: picture)
+    let move = WishlistMove(item)
+    // Removed on another device while the form was open.
+    context.delete(item)
+    try context.save()
+    let (newSet, staged) = add(move.draft, moving: move)
+    #expect(!staged)
+    try context.save()
+    #expect(try context.fetchCount(FetchDescriptor<LegoSet>()) == 1)
+    #expect(newSet.sortedPhotos.isEmpty)
+  }
+
+  @Test func anEntryMergedIntoAnotherDevicesCopyMovesThatCopy() throws {
+    let context = container.mainContext
+    let tapped = try listedStarfighter()
+    let move = WishlistMove(tapped)
+    // A sync merge kept the other device's entry for the same set.
+    let kept = WishlistItem(setNumber: "75316", name: "Mandalorian Starfighter", theme: "Star Wars")
+    kept.picture = picture
+    context.insert(kept)
+    context.delete(tapped)
+    try context.save()
+
+    let (newSet, staged) = add(move.draft, moving: move)
+    #expect(staged)
+    try context.save()
+    #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 0)
+    #expect(newSet.sortedPhotos.first?.imageData == picture)
+  }
+}
