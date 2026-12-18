@@ -53,6 +53,8 @@ struct OpenRequestedSet: ViewModifier {
         sheet = nil
       }
     case .catalogSet, .piece, .photoMatches:
+      // The newer request wins over a set an earlier one is waiting to open.
+      sheetPick.cancel()
       sheet = RequestSheet(request: request)
     }
     navigator.clearRequest()
