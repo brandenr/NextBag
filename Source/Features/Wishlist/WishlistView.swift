@@ -5,8 +5,8 @@ import SwiftUI
 /// The sets the person wants, kept apart from the collection and synced
 /// through iCloud. Grouped and sorted by `WishlistOrganizer`; a set opens
 /// its catalog page. Got It (row menu or swipe) moves a set you don't own
-/// yet into the collection. Shown as a sheet with its own navigation stack
-/// and Done button.
+/// yet into the collection. Share sends the list as text (issue 31).
+/// Shown as a sheet with its own navigation stack and Done button.
 struct WishlistView: View {
   /// Called with an owned set the user opens from a catalog page, after
   /// which the sheet closes. Nil leaves that button out.
@@ -41,6 +41,7 @@ struct WishlistView: View {
   var body: some View {
     let items = items
     let owned = ownedSetNumbers
+    let shareText = WishlistExporter.shareText(for: items, storeLinks: services.storeLinks)
     let sections = WishlistOrganizer.sections(
       for: WishlistOrganizer.search(items, query: searchText),
       order: sortOrder
@@ -73,6 +74,11 @@ struct WishlistView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Done") { dismiss() }
+        }
+        if !shareText.isEmpty {
+          ToolbarItem {
+            shareButton(shareText)
+          }
         }
         ToolbarItem {
           sortMenu(hasPrices: WishlistOrganizer.hasPrices(items))
@@ -175,6 +181,20 @@ struct WishlistView: View {
   private func remove(_ item: WishlistItem) {
     if editingItem == item { editingItem = nil }
     modelContext.removeFromWishlist(item, through: pendingDeletes)
+  }
+
+  /// Shares the whole wishlist (not just a search's results) as a text
+  /// list of gift ideas, most wanted first. Left out while there's nothing
+  /// to share.
+  private func shareButton(_ text: String) -> some View {
+    let hint = String(localized: "Shares your wishlist as a list with a store link for each set")
+    return ShareLink(
+      item: text,
+      subject: Text(WishlistExporter.title),
+      preview: SharePreview(WishlistExporter.title)
+    )
+    .accessibilityHint(hint)
+    .help(hint)
   }
 
   private func sortMenu(hasPrices: Bool) -> some View {

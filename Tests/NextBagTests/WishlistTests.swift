@@ -73,6 +73,74 @@ struct WishlistOrganizerTests {
   }
 }
 
+/// A store list with no stores, for a set no store can look up.
+private nonisolated struct NoStoreLinks: StoreLinkProvider {
+  func links(forSetNumber setNumber: String, name: String) -> [StoreLink] { [] }
+}
+
+struct WishlistExporterTests {
+  private let sets = [
+    WantedSet(setNumber: "21137-1", name: "The Mountain Cave", priority: .low),
+    WantedSet(setNumber: "75360-1", name: "Yoda's Jedi Starfighter", priority: .medium),
+    WantedSet(setNumber: "75316-1", name: "Mandalorian Starfighter", priority: .high),
+    WantedSet(setNumber: "10230-1", name: "Mini Modulars", priority: .high),
+  ]
+
+  @Test func listsSetsByPriorityMostWantedFirstWithOneStoreLinkEach() {
+    let text = WishlistExporter.shareText(for: sets, storeLinks: StoreSearchLinks())
+    let expected = """
+      \(WishlistExporter.title)
+
+      \(WishlistPriority.high.title)
+      • 75316 Mandalorian Starfighter
+        https://www.lego.com/en-us/search?q=75316
+      • 10230 Mini Modulars
+        https://www.lego.com/en-us/search?q=10230
+
+      \(WishlistPriority.medium.title)
+      • 75360 Yoda's Jedi Starfighter
+        https://www.lego.com/en-us/search?q=75360
+
+      \(WishlistPriority.low.title)
+      • 21137 The Mountain Cave
+        https://www.lego.com/en-us/search?q=21137
+      """
+    #expect(text == expected)
+  }
+
+  @Test func emptyWishlistSharesNothing() {
+    #expect(WishlistExporter.shareText(for: [WantedSet](), storeLinks: StoreSearchLinks()).isEmpty)
+  }
+
+  @Test func setWithNoStoreLinkGetsOnlyItsLine() {
+    let text = WishlistExporter.shareText(for: [sets[2]], storeLinks: NoStoreLinks())
+    #expect(text == "\(WishlistExporter.title)\n\n\(WishlistPriority.high.title)\n• 75316 Mandalorian Starfighter")
+  }
+
+  @Test func setWithoutANumberIsListedByName() {
+    let custom = WantedSet(setNumber: "", name: "  Grandma's castle  ", priority: .high)
+    let lines = WishlistExporter.lines(for: custom, storeLinks: StoreSearchLinks())
+    #expect(lines.first == "• Grandma's castle")
+    // Stores that search by name still give a link.
+    #expect(lines.count == 2)
+  }
+
+  @Test func entryWithNoNumberOrNameIsLeftOut() {
+    let blank = WantedSet(setNumber: " ", name: " ", priority: .low)
+    #expect(WishlistExporter.lines(for: blank, storeLinks: StoreSearchLinks()).isEmpty)
+    // No empty priority heading, and nothing to share when it's all blank.
+    #expect(!WishlistExporter.shareText(for: [sets[2], blank], storeLinks: StoreSearchLinks()).contains(WishlistPriority.low.title))
+    #expect(WishlistExporter.shareText(for: [blank], storeLinks: StoreSearchLinks()).isEmpty)
+  }
+
+  @Test func sharedListPastesBackIntoAddSets() {
+    let text = WishlistExporter.shareText(for: sets, storeLinks: StoreSearchLinks())
+    let parsed = SetListParser.parse(text)
+    #expect(parsed.map(\.setNumber) == ["75316-1", "10230-1", "75360-1", "21137-1"])
+    #expect(parsed.map(\.name) == ["Mandalorian Starfighter", "Mini Modulars", "Yoda's Jedi Starfighter", "The Mountain Cave"])
+  }
+}
+
 /// The wishlist against a real (in-memory) SwiftData store.
 struct WishlistStoreTests {
   /// Held for the whole test: a context doesn't keep its container alive,

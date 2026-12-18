@@ -25,6 +25,8 @@ nonisolated struct ParsedSet: Hashable, Sendable, Identifiable {
 ///   its first number, and the words beside it become the name ("75316
 ///   Mandalorian Starfighter", "Mandalorian Starfighter (75316)"), so a
 ///   year or a piece count later on the line isn't read as a set.
+/// - A line that is only a web link is skipped, so a shared wishlist's
+///   store links don't add sets.
 /// - Numbers repeat at most once, in the order first seen; a later
 ///   mention can add a name the first one lacked.
 /// - A line whose first number is a year, like "Bought 2021", is still read
@@ -81,6 +83,7 @@ nonisolated enum SetListParser {
   // MARK: Lines
 
   private static func parsedLine(_ line: String) -> [ParsedSet] {
+    guard !isWebLink(line) else { return [] }
     let found = setNumbers(in: line)
     guard let first = found.first else { return [] }
     guard line.contains(where: \.isLetter) else {
@@ -97,6 +100,13 @@ nonisolated enum SetListParser {
       name = nil
     }
     return [ParsedSet(setNumber: first.normalized, name: name)]
+  }
+
+  /// A line that is only a web link, such as a store link in a shared
+  /// wishlist. Its digits belong to the link, not to a set.
+  private static func isWebLink(_ line: String) -> Bool {
+    let trimmed = line.trimmingCharacters(in: .whitespaces).lowercased()
+    return (trimmed.hasPrefix("https://") || trimmed.hasPrefix("http://")) && !trimmed.contains(" ")
   }
 
   /// Trims spaces, bullets, brackets and separators from around a name.

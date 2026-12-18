@@ -42,6 +42,11 @@ struct SetListParserTests {
     ])
   }
 
+  @Test func skipsLinesThatAreOnlyWebLinks() {
+    let text = "• Grandma's castle\n  https://www.lego.com/en-us/search?q=Castle%202024\n• 75316 Mandalorian Starfighter"
+    #expect(SetListParser.parse(text).map(\.setNumber) == ["75316-1"])
+  }
+
   @Test func dropsRepeatsButKeepsALaterName() {
     let sets = SetListParser.parse("75316\n10230\n75316-1 Mandalorian Starfighter\n75316 Other name")
     #expect(sets == [
