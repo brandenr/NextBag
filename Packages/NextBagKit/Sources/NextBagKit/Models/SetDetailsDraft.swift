@@ -175,6 +175,20 @@ public nonisolated struct SetDetailsDraft: Equatable, Sendable {
     return String(base)
   }
 
+  /// A set number as catalogs such as Brickset and BrickLink key it, with a
+  /// variant suffix ("75316-1"). People usually type the box number, so one
+  /// without a numeric suffix gets "-1" ("comcon012-1" keeps its own). Nil
+  /// for text that can't be a set number (blank, spaces or a slash).
+  public static func catalogSetNumber(_ raw: String) -> String? {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, !trimmed.contains("/"), !trimmed.contains(where: \.isWhitespace) else { return nil }
+    if let dash = trimmed.lastIndex(of: "-"), dash != trimmed.startIndex {
+      let suffix = trimmed[trimmed.index(after: dash)...]
+      if !suffix.isEmpty, suffix.allSatisfy(\.isNumber) { return trimmed }
+    }
+    return "\(trimmed)-1"
+  }
+
   /// Themes already in use, in name order and without repeats, for picking
   /// one instead of retyping it (and getting a second spelling).
   public static func themeChoices(from themes: [String]) -> [String] {

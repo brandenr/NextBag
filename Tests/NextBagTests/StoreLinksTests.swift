@@ -32,6 +32,8 @@ struct StoreLinksTests {
     #expect(url("bricklink", setNumber: "75316-1") == page + "75316-1")
     // A second release keeps its own variant.
     #expect(url("bricklink", setNumber: "6038-2") == page + "6038-2")
+    // A promo number keeps the variant the catalog gave it.
+    #expect(url("bricklink", setNumber: "comcon012-1") == page + "comcon012-1")
     #expect(stores.links(forSetNumber: "75316", name: "").first { $0.storeID == "bricklink" }?.kind == .productPage)
     #expect(stores.links(forSetNumber: "75316", name: "").first { $0.storeID == "amazon" }?.kind == .search)
   }

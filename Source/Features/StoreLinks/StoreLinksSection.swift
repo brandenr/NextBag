@@ -2,7 +2,7 @@ import NextBagKit
 import SwiftUI
 
 /// "Where to Buy" on a set page: a brick button for each store that opens
-/// the set there in the browser, so prices are checked on the store's own
+/// the set there, so prices are checked on the store's own
 /// site. Left out when the set gives no store anything to look for.
 struct StoreLinksSection: View {
   let setNumber: String
@@ -25,7 +25,7 @@ struct StoreLinksSection: View {
       } header: {
         Text("Where to Buy")
       } footer: {
-        Text("Each store opens in your browser, so you can check its price and stock there.")
+        Text("Each store opens its own site or app, so you can check its price and stock there.")
       }
     }
   }
@@ -51,7 +51,7 @@ struct StoreLinksMenu: View {
 }
 
 /// Opens one store link through the environment's `openURL`, so the system
-/// picks the browser (or the store's own app).
+/// picks the browser or the store's own app.
 struct StoreLinkButton: View {
   let link: StoreLink
 
@@ -65,6 +65,7 @@ struct StoreLinkButton: View {
       Label(link.storeName, systemImage: link.kind == .search ? "magnifyingglass" : "arrow.up.right.square")
         .frame(maxWidth: .infinity)
     }
+    .accessibilityAddTraits(.isLink)
     .accessibilityHint(hint)
     .help(hint)
   }

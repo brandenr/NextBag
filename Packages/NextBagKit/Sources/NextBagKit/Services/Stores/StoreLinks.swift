@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a store link opens: the store's own search, or the set's own page.
-public nonisolated enum StoreLinkKind: String, Sendable, Hashable {
+public nonisolated enum StoreLinkKind: Sendable, Hashable {
   case search
   case productPage
 }
@@ -80,17 +80,14 @@ public nonisolated struct StoreLinkTemplate: Sendable, Hashable, Identifiable {
   /// What the store is asked for: the set number without a catalog variant
   /// for a search ("75316"), with one for a catalog page ("75316-1").
   private func term(setNumber: String, name: String) -> String? {
-    let number = setNumber.trimmingCharacters(in: .whitespacesAndNewlines)
-    let bareNumber = SetDetailsDraft.cleanedSetNumber(number)
     switch lookup {
     case .search(_, let addsBrand):
+      let bareNumber = SetDetailsDraft.cleanedSetNumber(setNumber)
       let query = bareNumber.isEmpty ? name.trimmingCharacters(in: .whitespacesAndNewlines) : bareNumber
       guard !query.isEmpty else { return nil }
       return addsBrand ? "LEGO \(query)" : query
     case .catalogItem:
-      guard !number.isEmpty else { return nil }
-      // A number that already names its variant keeps it; the rest are the first.
-      return bareNumber != number ? number : "\(number)-1"
+      return SetDetailsDraft.catalogSetNumber(setNumber)
     }
   }
 

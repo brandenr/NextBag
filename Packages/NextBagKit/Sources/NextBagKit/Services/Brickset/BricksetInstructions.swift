@@ -15,7 +15,7 @@ nonisolated struct BricksetInstructions: InstructionsProvider {
   }
 
   func booklets(forSet setNumber: String) async throws -> [InstructionBooklet] {
-    guard let number = Self.bricksetSetNumber(setNumber) else { throw ServiceError.notFound }
+    guard let number = SetDetailsDraft.catalogSetNumber(setNumber) else { throw ServiceError.notFound }
     let request = try makeRequest(for: number)
 
     let data: Data
@@ -52,19 +52,6 @@ nonisolated struct BricksetInstructions: InstructionsProvider {
     request.timeoutInterval = 30
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     return request
-  }
-
-  /// Brickset numbers carry a variant suffix ("75316-1"); people usually
-  /// type the box number, so one without a suffix gets "-1". Nil for text
-  /// that can't be a set number.
-  static func bricksetSetNumber(_ raw: String) -> String? {
-    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, !trimmed.contains("/"), !trimmed.contains(where: \.isWhitespace) else { return nil }
-    if let dash = trimmed.lastIndex(of: "-"), dash != trimmed.startIndex {
-      let suffix = trimmed[trimmed.index(after: dash)...]
-      if !suffix.isEmpty, suffix.allSatisfy(\.isNumber) { return trimmed }
-    }
-    return "\(trimmed)-1"
   }
 
   /// Booklets in Brickset's order, skipping entries without a usable link.
