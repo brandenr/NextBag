@@ -5,7 +5,6 @@ import SwiftData
 /// Merges wishlist duplicates a moment after each finished download from
 /// iCloud, since a set added on two devices while one was offline arrives
 /// as a second entry. The app also merges when it becomes active.
-@MainActor
 public final class WishlistSyncMerger {
   private let context: ModelContext
   private var watcher: Task<Void, Never>?
@@ -23,7 +22,7 @@ public final class WishlistSyncMerger {
   /// Starts listening. Calling it again does nothing.
   public func start() {
     guard watcher == nil else { return }
-    watcher = Task { @MainActor [weak self] in
+    watcher = Task { [weak self] in
       let syncEvents = NotificationCenter.default.notifications(named: NSPersistentCloudKitContainer.eventChangedNotification)
       for await note in syncEvents {
         guard let self else { return }
