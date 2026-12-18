@@ -12,19 +12,21 @@ struct OpenRequestedSet: ViewModifier {
   let sets: [LegoSet]
   @Binding var selection: LegoSet?
   @State private var sheet: RequestSheet?
+  /// An owned set picked in the sheet, opened once the sheet has closed.
+  @State private var sheetPick = SheetPick<LegoSet>()
 
   func body(content: Content) -> some View {
     content
       .onChange(of: navigator?.request, initial: true) { showRequest() }
       .onChange(of: sets.count) { showRequest() }
-      .sheet(item: $sheet) { sheet in
+      .sheet(item: $sheet, onDismiss: openSheetPick) { sheet in
         switch sheet.request {
         case .catalogSet(let number):
-          CatalogSetSheet(setNumber: number) { selection = $0 }
+          CatalogSetSheet(setNumber: number) { sheetPick.pick($0) }
         case .piece(let partNumber):
-          PieceFinderView(initialPartNumber: partNumber) { selection = $0 }
+          PieceFinderView(initialPartNumber: partNumber) { sheetPick.pick($0) }
         case .photoMatches(let jpeg):
-          PhotoMatchesView(imageData: jpeg) { selection = $0 }
+          PhotoMatchesView(imageData: jpeg) { sheetPick.pick($0) }
         case .set:
           EmptyView()
         }
@@ -36,12 +38,25 @@ struct OpenRequestedSet: ViewModifier {
     switch request {
     case .set(let id):
       guard let set = sets.first(where: { $0.persistentModelID == id }) else { return }
-      sheet = nil
-      selection = set
+      if sheet == nil {
+        sheetPick.cancel()
+        selection = set
+      } else {
+        // Open it once the sheet showing an earlier request has closed.
+        sheetPick.pick(set)
+        sheet = nil
+      }
     case .catalogSet, .piece, .photoMatches:
       sheet = RequestSheet(request: request)
     }
     navigator.clearRequest()
+  }
+
+  private func openSheetPick() {
+    sheetPick.sheetClosed { set in
+      guard !set.isDeleted else { return }
+      selection = set
+    }
   }
 }
 

@@ -85,8 +85,11 @@ final class NextBagUITests: XCTestCase {
     expectValue(of: bar, "30 percent")
   }
 
-  /// Adding a set saves it and closes the form. Build 16.2 had the form
-  /// close early when the camera opened; this checks the plain add path.
+  /// Adding a set saves it, closes the form and opens the new set's page
+  /// with its name as the title. Build 16.2 had the form close early when
+  /// the camera opened; this checks the plain add path. The page used to
+  /// open sometimes with a blank title, when it pushed while the form was
+  /// still closing.
   @MainActor
   func testAddingASetSavesIt() {
     let app = launch()
@@ -101,15 +104,12 @@ final class NextBagUITests: XCTestCase {
 
     let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: name)
     XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 10), .completed, "Adding should close the form")
-    // On iPhone the new set may open on its own page; otherwise it's listed.
+    // Found by its title, so a page with a blank title fails here.
     let opened = app.navigationBars["Moon Base"]
-    let listed = row("Moon Base", in: app)
-    let wasOpened = opened.waitForExistence(timeout: 5)
-    if !(wasOpened || listed.waitForExistence(timeout: 5)) {
+    if !opened.waitForExistence(timeout: 10) {
       print(app.debugDescription)
-      XCTFail("The new set should be saved and shown")
+      XCTFail("The new set's page should open with its name as the title")
     }
-    print("NextBagUITests: new set \(wasOpened ? "opened" : "listed")")
   }
 
   @MainActor

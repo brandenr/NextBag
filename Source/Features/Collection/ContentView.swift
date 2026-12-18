@@ -24,9 +24,10 @@ struct ContentView: View {
   @State private var isImportingSets = false
   @State private var isFindingPiece = false
   @State private var isFindingSet = false
-  /// Opens a just-added set after its brick lands; cancelled if the user
-  /// picks or deletes something first.
-  @State private var pendingSelection: Task<Void, Never>?
+  /// A set added or picked in a sheet, opened once that sheet has closed
+  /// (and, for a new set, its brick has landed); dropped if the user picks
+  /// or deletes something first.
+  @State private var sheetPick = SheetPick<LegoSet>()
   /// Sets the user asked to delete, waiting on the confirmation.
   @State private var setsToConfirmDeleting: [LegoSet] = []
   /// Kept apart from `setsToConfirmDeleting`, which empties as the dialog
@@ -90,8 +91,12 @@ struct ContentView: View {
         splitView(collection)
       }
     }
-    .sheet(isPresented: $isAddingSet) {
-      SetEditorView(mode: .add) { newSet in select(added: newSet) }
+    .sheet(isPresented: $isAddingSet, onDismiss: openSheetPick) {
+      SetEditorView(mode: .add) { newSet in
+        // Opening it at once would cover the collection stack on iPhone
+        // before the new set's brick lands on it.
+        sheetPick.pick(newSet, after: reduceMotion ? .zero : .milliseconds(800))
+      }
     }
     .sheet(item: $editingSet) { set in
       SetEditorView(mode: .edit(set))
@@ -99,11 +104,11 @@ struct ContentView: View {
     .sheet(isPresented: $isImportingSets) {
       ImportSetsView()
     }
-    .sheet(isPresented: $isFindingPiece) {
-      PieceFinderView { set in selection = set }
+    .sheet(isPresented: $isFindingPiece, onDismiss: openSheetPick) {
+      PieceFinderView { set in sheetPick.pick(set) }
     }
-    .sheet(isPresented: $isFindingSet) {
-      CatalogSearchView { set in selection = set }
+    .sheet(isPresented: $isFindingSet, onDismiss: openSheetPick) {
+      CatalogSearchView { set in sheetPick.pick(set) }
     }
     #if !os(macOS)
     .sheet(isPresented: $isShowingSettings) {
@@ -209,16 +214,13 @@ struct ContentView: View {
     }
   }
 
-  /// Opens a set that was just added once its brick has landed on the
-  /// collection stack. Opening it at once would cover the stack on iPhone.
-  private func select(added newSet: LegoSet) {
+  /// Opens the set a sheet added or picked, now that the sheet has closed.
+  private func openSheetPick() {
     let selectionBefore = selection
-    pendingSelection?.cancel()
-    pendingSelection = Task {
-      if !reduceMotion { try? await Task.sleep(for: .milliseconds(800)) }
-      // Leave it alone if a set was picked or the new one deleted meanwhile.
-      guard !Task.isCancelled, !newSet.isDeleted, selection == selectionBefore else { return }
-      selection = newSet
+    sheetPick.sheetClosed { set in
+      // Leave it alone if a set was picked or this one deleted meanwhile.
+      guard !set.isDeleted, selection == selectionBefore else { return }
+      selection = set
     }
   }
 
@@ -238,7 +240,7 @@ struct ContentView: View {
   /// Hides the sets with Undo offered for a few seconds, then deletes them.
   private func delete(_ doomed: [LegoSet]) {
     setsToConfirmDeleting = []
-    pendingSelection?.cancel()
+    sheetPick.cancel()
     if let editingSet, doomed.contains(editingSet) { self.editingSet = nil }
     if let selection, doomed.contains(selection) { self.selection = nil }
     if let oneSetFocus, doomed.contains(oneSetFocus) { self.oneSetFocus = nil }
