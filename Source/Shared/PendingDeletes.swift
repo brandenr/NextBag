@@ -148,6 +148,28 @@ extension View {
   }
 }
 
+/// The Undo toast for the window's `PendingDeletes`, read from the
+/// environment. For sheets, which cover the toast the window shows.
+private struct EnvironmentUndoToast: ViewModifier {
+  @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View {
+    if let pendingDeletes {
+      content.undoToast(for: pendingDeletes, reduceMotion: reduceMotion)
+    } else {
+      content
+    }
+  }
+}
+
+extension View {
+  /// Shows the Undo toast in a sheet, for a delete made from that sheet.
+  func undoToastInSheet() -> some View {
+    modifier(EnvironmentUndoToast())
+  }
+}
+
 extension Sequence where Element: PersistentModel {
   /// The items, leaving out any waiting to be deleted, as every list shows them.
   func leavingOutPendingDeletes(_ pending: PendingDeletes?) -> [Element] {

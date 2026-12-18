@@ -36,13 +36,14 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 |---|---|
 | `Packages/NextBagKit/Package.swift` | The local package: library `NextBagKit` (iOS and macOS 26), the app's Swift settings, its own `Resources/Localizable.xcstrings` |
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container opened through the migration plan, duplicate merge and Keychain reload on activation, Mac Settings window, menu commands |
-| `Kit/Models/NextBagSchema.swift` | `NextBagSchemaV1` (frozen), `NextBagSchemaV2` (current: bags, storage spot, missing parts, build log, saved instructions), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
+| `Kit/Models/NextBagSchema.swift` | `NextBagSchemaV1` and `NextBagSchemaV2` (frozen copies of the models as they shipped; V2 added bags, storage spot, missing parts, build log, saved instructions), `NextBagSchemaV3` (current: adds the wishlist), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
 | `Kit/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events and publishes `status` only when what's shown changes |
 | `Kit/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models; bag counting (`setBagCount`, `setBagsDone`), `missingParts`, `savedBooklets`, `lastWorkedOn` |
 | `Kit/Models/BuildLogEntry.swift`, `MissingParts.swift` | Build log entries (dated note and optional photo) and the missing-pieces list stored as text on the set |
 | `Kit/Models/SetOrganizer.swift` | Sorting, grouping (theme, progress, name, number, recently worked on) and search (also the storage spot) |
 | `Kit/Models/SetKind.swift` | Project Set (rebuilding from loose pieces, percent progress), New Build (numbered bags, "Bag 3 of 8") or Built Set (still built, no progress), and the list's kind filter |
 | `Kit/Models/SetDetailsDraft.swift` | Unsaved edits to a set's name, number, theme, pieces and kind; cleans them (trims, drops a catalog's "-1" suffix) before saving |
+| `Kit/Models/WishlistItem.swift`, `Wishlist.swift`, `WishlistOrganizer.swift` | The wishlist (issue 25), a model of its own so the collection's counts and filters don't change: `WishlistItem` (catalog details, a stored picture, note, `WishlistPriority`, and price fields kept for issues 28 to 30), `Wishlist` (add once per set, update, merge duplicates two devices made before syncing, keeping the entry with the lowest `entryID` so every device keeps the same one) and `WishlistOrganizer` (priority, theme, date added and price order, search). `Kit/Services/WishlistSyncMerger.swift` runs the merge after each iCloud import |
 | `Kit/Models/SeedImporter.swift` | Merges sets that two devices both seeded in early builds (the app now starts empty) |
 | `Source/Features/Collection/` | The window's root `ContentView` (posture layouts, sheets, deletes), `SetListView` (list, empty states, toolbar), `CollectionRows` (header brick stack, section headers, `SetRow`), `SetGridView` (cards beside the list), `SetDeletionWording`, `CollectionCommands` (File > Add Set, Command-N) |
 | `Source/Features/SetDetail/` | The set page (`SetDetailView`, two columns when wide through the shared `SetPageColumns`) and its `SetInfoSection` and `SetPhotosSection`, the shared `SetProgressPanel`, `PhotoViewer` (zoom, cover, delete) |
@@ -59,7 +60,8 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 | `Source/Features/PartsList/` | The parts list with stickers and printed parts: `PartsListSection` takes a set number and, when given `MissingPiecesMarking`, lets pieces be marked missing (the owned page's `SetPartsSection` does this); without it the list is read-only, as on a catalog set's page. `PartRow` is one part |
 | `Source/Features/PieceFinder/` | "Which of my sets is this piece from": photo or part number, owned sets only |
 | `Source/Features/CatalogSearch/` | "Find a Set" (More menu): search every set in the catalog by name, number or top-level theme, owned or not. `CatalogSearchModel` waits for typing to pause, drops replaced searches, pages on scroll and marks owned sets (`OwnedSetMatcher.normalized`); `CatalogSetRow` is one result. A set you own opens your set; any other opens its catalog page |
-| `Source/Features/CatalogSet/` | The page for a catalog set you may not own (issue 24): `CatalogSetView` with the picture, facts, "In your collection" or Add to Collection (the add sheet prefilled; Cancel saves nothing), and the same instructions and parts list sections as your own sets. `CatalogSetPicture` gives a set added there the picture the page showed. `CatalogSetSheet` shows the page by set number in its own sheet, for Visual Intelligence. Wishlist, store links and retail price slots are marked in the view |
+| `Source/Features/Wishlist/` | The wishlist sheet (the list's Wishlist row and the More menu): `WishlistView` (sections, sort, search, Remove with Undo, a set opens its catalog page), `WishlistItemEditor` (priority and note), `WishlistRow`, `WishlistAdder` (adds from the catalog set page and Find a Set's row menu and fetches the picture) |
+| `Source/Features/CatalogSet/` | The page for a catalog set you may not own (issue 24): `CatalogSetView` with the picture, facts, "In your collection" or Add to Collection (the add sheet prefilled; Cancel saves nothing), and the same instructions and parts list sections as your own sets. `CatalogSetPicture` gives a set added there the picture the page showed. `CatalogSetSheet` shows the page by set number in its own sheet, for Visual Intelligence. `CatalogSetWishlistSection` adds the set to the wishlist or edits its entry. Store links and retail price slots are marked in the view |
 | `Source/Features/Instructions/` | The set page's instruction booklets and the in-app PDF reader |
 | `Source/Features/Import/` | Import sets from a pasted list or a Rebrickable CSV |
 | `Source/Features/BoxScan/` | Read a set number off a box with the camera (iOS, Live Text) |
@@ -202,10 +204,13 @@ features. In this repo that means:
   Catalog pictures are 1024 px JPEGs, and photos the user adds or takes are
   stored at most `ImageDownscaler.storageEdge` across, so they sync cheaply.
 - Stores open through `NextBagMigrationPlan` (`NextBagStore.schema`). To change
-  the models, freeze the current ones in `NextBagSchemaV1`, add a new version
-  and a lightweight stage, keep the change additive, update
+  the models, copy the current ones into a frozen version (like
+  `NextBagSchemaV2`, checked against the live models' hashes by
+  `CloudKitSchemaTests`), add a new version with the live types and a
+  lightweight stage, keep the change additive, update
   `CloudKit/NextBag.ckdb`, and run the "CloudKit schema" workflow and the
-  Production deploy before the next TestFlight build.
+  Production deploy before the next TestFlight build. Sheets that delete show
+  their own Undo toast with `.undoToastInSheet()`.
 - Deletes go through the window's `PendingDeletes`: the items are hidden, an
   Undo toast shows for a few seconds, then `ModelContext.deleteAndSave` deletes
   and saves (rolling back on failure). Lists filter out `isHidden` items. A
@@ -334,5 +339,6 @@ by hand, so the look and motion stay consistent:
    (needs the CloudKit shared database).
 4. Camera capture straight into a set's photos.
 5. Wishlist and store deals (plan issue 22). Done: catalog search, "Find a
-   Set" (issue 23), and a page for sets you don't own (issue 24). Next: the
-   wishlist (issue 25).
+   Set" (issue 23), a page for sets you don't own (issue 24) and the
+   wishlist (issue 25, schema version 3). Next: move a wishlist set to the
+   collection (issue 26).

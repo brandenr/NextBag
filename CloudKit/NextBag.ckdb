@@ -51,3 +51,30 @@ DEFINE SCHEMA
         CD_imageData_ckAsset ASSET,
         CD_legoSet STRING
     );
+
+    RECORD TYPE CD_WishlistItem (
+        "___recordID" REFERENCE QUERYABLE,
+        CD_catalogImageURL STRING,
+        CD_catalogImageURL_ckAsset ASSET,
+        CD_currencyCode STRING,
+        CD_currencyCode_ckAsset ASSET,
+        CD_dateAdded TIMESTAMP,
+        CD_entityName STRING,
+        CD_entryID STRING,
+        CD_name STRING,
+        CD_name_ckAsset ASSET,
+        CD_note STRING,
+        CD_note_ckAsset ASSET,
+        CD_picture BYTES,
+        CD_picture_ckAsset ASSET,
+        CD_pieceCount INT64,
+        CD_priceCheckedAt TIMESTAMP,
+        CD_priorityRawValue INT64,
+        CD_retailPrice DOUBLE,
+        CD_setNumber STRING,
+        CD_setNumber_ckAsset ASSET,
+        CD_targetPrice DOUBLE,
+        CD_theme STRING,
+        CD_theme_ckAsset ASSET,
+        CD_year INT64
+    );

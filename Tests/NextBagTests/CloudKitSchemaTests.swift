@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import SwiftData
 import Testing
@@ -24,7 +25,7 @@ struct CloudKitSchemaTests {
     let newest = try #require(NextBagMigrationPlan.schemas.last)
     #expect(newest.versionIdentifier == NextBagStore.Newest.versionIdentifier)
     let entities = Set(NextBagStore.schema.entities.map(\.name))
-    #expect(entities == ["BuildLogEntry", "LegoSet", "SetPhoto"])
+    #expect(entities == ["BuildLogEntry", "LegoSet", "SetPhoto", "WishlistItem"])
   }
 
   /// Version 1 stays frozen as it shipped, so stores made by the first
@@ -34,5 +35,80 @@ struct CloudKitSchemaTests {
     #expect(Set(entities.map(\.name)) == ["LegoSet", "SetPhoto"])
     let legoSet = try #require(entities.first { $0.name == "LegoSet" })
     #expect(!legoSet.attributes.contains { $0.name == "bagCount" })
+  }
+
+  /// Version 2's frozen copies must match the models that shipped in it, or
+  /// stores made by those builds wouldn't be found as version 2.
+  @Test func versionTwoIsFrozen() throws {
+    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
+    let shipped = try #require(NSManagedObjectModel.makeManagedObjectModel(for: [LegoSet.self, SetPhoto.self, BuildLogEntry.self]))
+    #expect(frozen.entityVersionHashesByName == shipped.entityVersionHashesByName)
+  }
+
+  /// The wishlist is the only change in version 3, so every model from
+  /// version 2 keeps its shape and older builds keep syncing.
+  @Test func versionThreeOnlyAddsTheWishlist() throws {
+    let two = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
+    let three = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV3.models))
+    var added = three.entityVersionHashesByName
+    added.removeValue(forKey: "WishlistItem")
+    #expect(added == two.entityVersionHashesByName)
+  }
+
+  /// A store made by a version 2 build opens as version 3 with its sets.
+  @Test func aVersionTwoStoreOpensAsVersionThree() throws {
+    let folder = URL.temporaryDirectory.appending(path: "NextBagMigration-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let storeURL = folder.appending(path: "NextBag.store")
+
+    try makeVersionTwoStore(at: storeURL)
+
+    let schema = NextBagStore.schema
+    let container = try ModelContainer(
+      for: schema,
+      migrationPlan: NextBagMigrationPlan.self,
+      configurations: ModelConfiguration(schema: schema, url: storeURL, cloudKitDatabase: .none)
+    )
+    let context = container.mainContext
+    let sets = try context.fetch(FetchDescriptor<LegoSet>())
+    #expect(sets.map(\.name) == ["Hive Crawler"])
+    #expect(sets.first?.bagCount == 4)
+    #expect(sets.first?.photos?.count == 1)
+    #expect(sets.first?.logEntries?.count == 1)
+
+    context.insert(WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars"))
+    try context.save()
+    #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 1)
+  }
+
+  /// Writes a store with version 2's model, as those builds did. It uses
+  /// Core Data objects, not the frozen classes, because making instances of
+  /// a second class for the same entity can upset other tests running at
+  /// the same time.
+  private func makeVersionTwoStore(at url: URL) throws {
+    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
+    let model = try #require(frozen.copy() as? NSManagedObjectModel)
+    for entity in model.entities {
+      entity.managedObjectClassName = NSStringFromClass(NSManagedObject.self)
+    }
+    let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+    let store = try coordinator.addPersistentStore(type: .sqlite, at: url)
+    defer { try? coordinator.remove(store) }
+    let context = NSManagedObjectContext(.privateQueue)
+    context.persistentStoreCoordinator = coordinator
+    try context.performAndWait {
+      let set = NSEntityDescription.insertNewObject(forEntityName: "LegoSet", into: context)
+      set.setValue("70708-1", forKey: "setNumber")
+      set.setValue("Hive Crawler", forKey: "name")
+      set.setValue(4, forKey: "bagCount")
+      let photo = NSEntityDescription.insertNewObject(forEntityName: "SetPhoto", into: context)
+      photo.setValue(Data([0xFF, 0xD8]), forKey: "imageData")
+      photo.setValue(set, forKey: "legoSet")
+      let entry = NSEntityDescription.insertNewObject(forEntityName: "BuildLogEntry", into: context)
+      entry.setValue("Bag 1 done", forKey: "note")
+      entry.setValue(set, forKey: "legoSet")
+      try context.save()
+    }
   }
 }

@@ -56,6 +56,7 @@ struct PhotoMatchesView: View {
         ownedSetNumbers: Set(ownedSets.map(\.setNumber))
       )
     }
+    .undoToastInSheet()
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 520)
     #endif

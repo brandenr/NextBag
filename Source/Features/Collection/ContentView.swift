@@ -9,6 +9,8 @@ struct ContentView: View {
   @Environment(SyncMonitor.self) private var syncMonitor: SyncMonitor?
   /// Every set, including any waiting out its Undo window.
   @Query private var allSets: [LegoSet]
+  /// Every wishlist set, for the list's count.
+  @Query private var wishlist: [WishlistItem]
   @AppStorage(SettingsKey.setSortOrder) private var sortOrder: SetSortOrder = .theme
   @AppStorage(SettingsKey.setKindFilter) private var kindFilter: SetKindFilter = .all
   @State private var selection: LegoSet?
@@ -24,6 +26,7 @@ struct ContentView: View {
   @State private var isImportingSets = false
   @State private var isFindingPiece = false
   @State private var isFindingSet = false
+  @State private var isShowingWishlist = false
   /// A set added or picked in a sheet, opened once that sheet has closed
   /// (and, for a new set, its brick has landed); dropped if the user picks
   /// or deletes something first.
@@ -110,6 +113,9 @@ struct ContentView: View {
     .sheet(isPresented: $isFindingSet, onDismiss: openSheetPick) {
       CatalogSearchView { set in sheetPick.pick(set) }
     }
+    .sheet(isPresented: $isShowingWishlist, onDismiss: openSheetPick) {
+      WishlistView { set in sheetPick.pick(set) }
+    }
     #if !os(macOS)
     .sheet(isPresented: $isShowingSettings) {
       SettingsView()
@@ -131,7 +137,6 @@ struct ContentView: View {
       ))
     }
     .undoToast(for: pendingDeletes, reduceMotion: reduceMotion)
-    .environment(pendingDeletes)
     .focusedSceneValue(\.collectionActions, CollectionActions(addSet: { isAddingSet = true }))
     .onChange(of: selection) {
       oneSetFocus = nil
@@ -144,6 +149,9 @@ struct ContentView: View {
       // Don't leave a delete hanging while the app is away.
       if phase != .active { pendingDeletes.commitNow() }
     }
+    // Last, so every sheet above (including the ones Siri and Visual
+    // Intelligence open) hides and undoes deletes through it.
+    .environment(pendingDeletes)
   }
 
   /// Pins the set a one-set posture opened on: the one already pinned
@@ -187,6 +195,7 @@ struct ContentView: View {
       searchText: $searchText,
       sortOrder: $sortOrder,
       kindFilter: $kindFilter,
+      wishlistCount: wishlist.leavingOutPendingDeletes(pendingDeletes).count,
       syncStatus: syncStatus,
       actions: listActions
     )
@@ -200,6 +209,7 @@ struct ContentView: View {
       findPiece: { isFindingPiece = true },
       findSet: { isFindingSet = true },
       importSets: { isImportingSets = true },
+      showWishlist: { isShowingWishlist = true },
       showSettings: { isShowingSettings = true }
     )
   }

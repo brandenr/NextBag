@@ -55,6 +55,7 @@ struct CatalogSetSheet: View {
         Self.logger.error("Couldn't load set \(setNumber, privacy: .public): \(error.localizedDescription, privacy: .public)")
       }
     }
+    .undoToastInSheet()
     #if os(macOS)
     .frame(minWidth: 440, minHeight: 520)
     #endif

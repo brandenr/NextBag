@@ -11,6 +11,8 @@ struct SetListActions {
   /// Looks up any set in the catalog, owned or not.
   var findSet: @MainActor () -> Void
   var importSets: @MainActor () -> Void
+  /// The sets the person wants, kept apart from the collection.
+  var showWishlist: @MainActor () -> Void
   /// iOS and iPadOS only; a Mac opens its Settings window instead.
   var showSettings: @MainActor () -> Void
 }
@@ -26,6 +28,8 @@ struct SetListView: View {
   @Binding var searchText: String
   @Binding var sortOrder: SetSortOrder
   @Binding var kindFilter: SetKindFilter
+  /// Sets on the wishlist, shown on its row.
+  let wishlistCount: Int
   let syncStatus: SyncActivity.Status?
   let actions: SetListActions
 
@@ -37,6 +41,10 @@ struct SetListView: View {
           CollectionHeader(setCount: collection.all.count, counts: collection.counts, syncSummary: syncStatus?.summary) { kindFilter = $0 }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+        }
+        Section {
+          WishlistListRow(count: wishlistCount, action: actions.showWishlist)
+            .listRowBackground(BrickPalette.tile)
         }
       }
       ForEach(collection.sections) { section in
@@ -168,6 +176,7 @@ private struct CollectionToolbar: ToolbarContent {
     ToolbarItem {
       Menu("More", systemImage: "ellipsis.circle") {
         Button("Find a Set", systemImage: "magnifyingglass") { actions.findSet() }
+        Button("Wishlist", systemImage: "star") { actions.showWishlist() }
         Button("Find a Piece's Set", systemImage: "puzzlepiece") { actions.findPiece() }
         Button("Import Sets…", systemImage: "square.and.arrow.down") { actions.importSets() }
       }
@@ -181,5 +190,34 @@ private struct CollectionToolbar: ToolbarContent {
       Button("Settings", systemImage: "gearshape") { actions.showSettings() }
       #endif
     }
+  }
+}
+
+/// The list's way into the wishlist, with how many sets it holds. A plain
+/// button with no tag, so the list never selects it.
+private struct WishlistListRow: View {
+  let count: Int
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 12) {
+        Label("Wishlist", systemImage: "star.fill")
+          .font(.brick(.subheadline, weight: .bold))
+          .foregroundStyle(BrickPalette.ink)
+        Spacer(minLength: 0)
+        Text("\(count) sets")
+          .font(.caption)
+          .monospacedDigit()
+          .foregroundStyle(BrickPalette.inkSecondary)
+        Image(systemName: "chevron.right")
+          .font(.footnote.weight(.semibold))
+          .foregroundStyle(BrickPalette.inkSecondary)
+          .accessibilityHidden(true)
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityHint("Shows the sets you want")
   }
 }

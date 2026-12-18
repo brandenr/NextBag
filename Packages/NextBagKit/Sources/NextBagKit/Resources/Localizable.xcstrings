@@ -101,10 +101,13 @@
     "Building" : {},
     "Built Set" : {},
     "Built Sets" : {},
+    "Date added" : {},
     "In progress" : {},
+    "Lowest price first" : {},
     "Name" : {},
     "New Build" : {},
     "New Builds" : {},
+    "Newest first" : {},
     "Not started" : {},
     "Not syncing with iCloud" : {},
     "Nothing's under way right now. %lld sets are waiting to be started." : {
@@ -129,16 +132,21 @@
         }
       }
     },
+    "Price" : {},
+    "Priority" : {},
     "Progress" : {},
     "Project Set" : {},
     "Project Sets" : {},
+    "Really want" : {},
     "Rebuilding" : {},
     "Rebuilt" : {},
     "Recently worked on" : {},
     "Set number" : {},
+    "Someday" : {},
     "Still built" : {},
     "Syncing with iCloud…" : {},
     "Theme" : {},
+    "Would like" : {},
     "iCloud sync didn't finish. It will try again." : {}
   },
   "version" : "1.0"
