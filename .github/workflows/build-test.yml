@@ -58,6 +58,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee "$NEXTBAG_TEST_OUTPUT/xcodebuild-ios.log"
 
+      - name: TEMPORARY stress the add-a-set UI test
+        env:
+          NEXTBAG_SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
+        run: |
+          set -euo pipefail
+          xcodebuild test-without-building -project NextBag.xcodeproj -scheme NextBag \
+            -destination "platform=iOS Simulator,id=$NEXTBAG_SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/NextBagDerivedData" \
+            -only-testing:NextBagUITests/NextBagUITests/testAddingASetSavesIt \
+            -test-iterations 15 -run-tests-until-failure \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tail -60
+
       - name: Confirm tests executed
         run: |
           set -euo pipefail
