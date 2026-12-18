@@ -82,27 +82,33 @@ struct CloudKitSchemaTests {
     #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 1)
   }
 
-  /// Writes a store with version 2's frozen models, as those builds did.
+  /// Writes a store with version 2's model, as those builds did. It uses
+  /// Core Data objects, not the frozen classes, because making instances of
+  /// a second class for the same entity can upset other tests running at
+  /// the same time.
   private func makeVersionTwoStore(at url: URL) throws {
-    let schema = Schema(versionedSchema: NextBagSchemaV2.self)
-    let container = try ModelContainer(
-      for: schema,
-      configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
-    )
-    let context = ModelContext(container)
-    let set = NextBagSchemaV2.LegoSet()
-    set.setNumber = "70708-1"
-    set.name = "Hive Crawler"
-    set.bagCount = 4
-    context.insert(set)
-    let photo = NextBagSchemaV2.SetPhoto()
-    photo.imageData = Data([0xFF, 0xD8])
-    context.insert(photo)
-    photo.legoSet = set
-    let entry = NextBagSchemaV2.BuildLogEntry()
-    entry.note = "Bag 1 done"
-    context.insert(entry)
-    entry.legoSet = set
-    try context.save()
+    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
+    let model = try #require(frozen.copy() as? NSManagedObjectModel)
+    for entity in model.entities {
+      entity.managedObjectClassName = NSStringFromClass(NSManagedObject.self)
+    }
+    let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
+    let store = try coordinator.addPersistentStore(type: .sqlite, at: url)
+    defer { try? coordinator.remove(store) }
+    let context = NSManagedObjectContext(.privateQueue)
+    context.persistentStoreCoordinator = coordinator
+    try context.performAndWait {
+      let set = NSEntityDescription.insertNewObject(forEntityName: "LegoSet", into: context)
+      set.setValue("70708-1", forKey: "setNumber")
+      set.setValue("Hive Crawler", forKey: "name")
+      set.setValue(4, forKey: "bagCount")
+      let photo = NSEntityDescription.insertNewObject(forEntityName: "SetPhoto", into: context)
+      photo.setValue(Data([0xFF, 0xD8]), forKey: "imageData")
+      photo.setValue(set, forKey: "legoSet")
+      let entry = NSEntityDescription.insertNewObject(forEntityName: "BuildLogEntry", into: context)
+      entry.setValue("Bag 1 done", forKey: "note")
+      entry.setValue(set, forKey: "legoSet")
+      try context.save()
+    }
   }
 }
