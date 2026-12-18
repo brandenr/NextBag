@@ -75,9 +75,13 @@ struct WishlistOrganizerTests {
 
 /// The wishlist against a real (in-memory) SwiftData store.
 struct WishlistStoreTests {
-  private func makeContainer() throws -> ModelContainer {
+  /// Held for the whole test: a context doesn't keep its container alive,
+  /// and using one after its container is gone crashes.
+  private let container: ModelContainer
+
+  init() throws {
     let schema = NextBagStore.schema
-    return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+    container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
   }
 
   private let starfighter = CatalogSet(
@@ -90,7 +94,7 @@ struct WishlistStoreTests {
   )
 
   @Test func addingSavesTheCatalogDetails() throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let outcome = try Wishlist.add(starfighter, to: context, existing: [])
     guard case .added(let item) = outcome else {
       Issue.record("Expected a new entry")
@@ -105,7 +109,7 @@ struct WishlistStoreTests {
   }
 
   @Test func addingASetAlreadyListedChangesNothing() throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let first = try Wishlist.add(starfighter, to: context, existing: []).item
     // "75316" is the same set as "75316-1".
     var bare = starfighter
@@ -120,7 +124,7 @@ struct WishlistStoreTests {
   }
 
   @Test func updatingSavesPriorityAndTrimmedNote() throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let item = try Wishlist.add(starfighter, to: context, existing: []).item
     try Wishlist.update(item, priority: .high, note: "  For the shelf  ", in: context)
     #expect(item.priority == .high)
@@ -133,7 +137,7 @@ struct WishlistStoreTests {
   }
 
   @Test func duplicatesFromTwoDevicesMergeIntoOne() throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let older = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", note: "Gift idea", priority: .low, dateAdded: Date(timeIntervalSince1970: 100), currencyCode: "USD")
     let newer = WishlistItem(setNumber: "75316", name: "", theme: "", year: 2021, note: "Saw it on sale", priority: .high, dateAdded: Date(timeIntervalSince1970: 200), currencyCode: "USD")
     older.entryID = id(1)
@@ -163,7 +167,7 @@ struct WishlistStoreTests {
   }
 
   @Test func mergingKeepsPricesInTheirOwnCurrency() throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let keeper = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: Date(timeIntervalSince1970: 100), currencyCode: "USD")
     keeper.entryID = id(1)
     keeper.targetPrice = 45
@@ -185,7 +189,7 @@ struct WishlistStoreTests {
   /// in, or each deletes the other's keeper and the set is lost.
   @Test(arguments: [false, true])
   func everyDeviceKeepsTheSameEntry(reversed: Bool) throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let date = Date(timeIntervalSince1970: 500)
     let first = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: date.addingTimeInterval(0.0004))
     let second = WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars", dateAdded: date)
@@ -204,7 +208,7 @@ struct WishlistStoreTests {
   }
 
   @Test func attachingAPictureSavesIt() throws {
-    let context = try makeContainer().mainContext
+    let context = container.mainContext
     let item = try Wishlist.add(starfighter, to: context, existing: []).item
     #expect(try item.attachCatalogPicture(Data([0xFF, 0xD8])))
     #expect(!item.needsCatalogPicture)
