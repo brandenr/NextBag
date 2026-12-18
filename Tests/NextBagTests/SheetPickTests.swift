@@ -3,7 +3,6 @@ import Testing
 
 /// A set picked in a sheet opens only once the sheet has closed, so its
 /// page never pushes mid-dismissal (which left a blank title on iPhone).
-@MainActor
 struct SheetPickTests {
   /// Closes the sheet and waits for what the pick hands on, giving up
   /// after `limit` so a pick that never comes doesn't hang the test.

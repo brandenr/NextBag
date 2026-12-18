@@ -14,11 +14,16 @@ struct OpenRequestedSet: ViewModifier {
   @State private var sheet: RequestSheet?
   /// An owned set picked in the sheet, opened once the sheet has closed.
   @State private var sheetPick = SheetPick<LegoSet>()
+  /// The sheet was closed but hasn't finished animating away yet.
+  @State private var isSheetClosing = false
 
   func body(content: Content) -> some View {
     content
       .onChange(of: navigator?.request, initial: true) { showRequest() }
       .onChange(of: sets.count) { showRequest() }
+      .onChange(of: sheet == nil) { _, isClosed in
+        if isClosed { isSheetClosing = true }
+      }
       .sheet(item: $sheet, onDismiss: openSheetPick) { sheet in
         switch sheet.request {
         case .catalogSet(let number):
@@ -38,11 +43,12 @@ struct OpenRequestedSet: ViewModifier {
     switch request {
     case .set(let id):
       guard let set = sets.first(where: { $0.persistentModelID == id }) else { return }
-      if sheet == nil {
+      if sheet == nil, !isSheetClosing {
         sheetPick.cancel()
         selection = set
       } else {
-        // Open it once the sheet showing an earlier request has closed.
+        // Open it once the sheet showing (or closing on) an earlier
+        // request has finished closing.
         sheetPick.pick(set)
         sheet = nil
       }
@@ -53,6 +59,8 @@ struct OpenRequestedSet: ViewModifier {
   }
 
   private func openSheetPick() {
+    // Another request may have replaced the sheet: only a closed one is done.
+    if sheet == nil { isSheetClosing = false }
     sheetPick.sheetClosed { set in
       guard !set.isDeleted else { return }
       selection = set

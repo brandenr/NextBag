@@ -133,7 +133,12 @@ struct ContentView: View {
     .undoToast(for: pendingDeletes, reduceMotion: reduceMotion)
     .environment(pendingDeletes)
     .focusedSceneValue(\.collectionActions, CollectionActions(addSet: { isAddingSet = true }))
-    .onChange(of: selection) { oneSetFocus = nil }
+    .onChange(of: selection) {
+      oneSetFocus = nil
+      // A newer choice (a tap, Siri, Spotlight) wins over a set a sheet is
+      // still waiting to open.
+      sheetPick.cancel()
+    }
     .opensRequestedSets(from: sets, selection: $selection)
     .onChange(of: scenePhase) { _, phase in
       // Don't leave a delete hanging while the app is away.
@@ -215,11 +220,10 @@ struct ContentView: View {
   }
 
   /// Opens the set a sheet added or picked, now that the sheet has closed.
+  /// A set chosen meanwhile cancels the pick (see `onChange(of: selection)`).
   private func openSheetPick() {
-    let selectionBefore = selection
     sheetPick.sheetClosed { set in
-      // Leave it alone if a set was picked or this one deleted meanwhile.
-      guard !set.isDeleted, selection == selectionBefore else { return }
+      guard !set.isDeleted else { return }
       selection = set
     }
   }
