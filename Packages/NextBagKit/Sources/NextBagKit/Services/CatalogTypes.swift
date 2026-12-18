@@ -17,6 +17,15 @@ public nonisolated struct CatalogSet: Hashable, Sendable {
     self.pieceCount = pieceCount
     self.imageURL = imageURL
   }
+
+  /// "#75192 · Star Wars · 2017", or whichever of these the set has.
+  public var detailLine: String {
+    var parts = ["#\(SetDetailsDraft.cleanedSetNumber(setNumber))"]
+    let theme = theme.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !theme.isEmpty { parts.append(theme) }
+    if let year { parts.append(String(year)) }
+    return parts.joined(separator: " · ")
+  }
 }
 
 /// A top-level catalog theme, such as "Star Wars", for narrowing a search.

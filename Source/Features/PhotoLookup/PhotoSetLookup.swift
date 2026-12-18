@@ -2,9 +2,9 @@ import Foundation
 import NextBagKit
 import Observation
 
-/// Runs a photo lookup for the add-set form: recognize what the photo shows,
-/// then find the sets it could be from. Holds the photo so it can be saved
-/// with the new set.
+/// Runs a photo lookup for the add-set form and the photo matches page:
+/// recognize what the photo shows, then find the sets it could be from
+/// (`PhotoSetSearch`). Holds the photo so it can be saved with a new set.
 @Observable
 final class PhotoSetLookup {
   enum Phase { case idle, looking, finished }
@@ -20,6 +20,13 @@ final class PhotoSetLookup {
   private(set) var needsCatalogKey = false
   /// Counts lookups, so one that a newer lookup replaced stops writing.
   @ObservationIgnored private var generation = 0
+  /// Lists the collection's sets first (the photo matches page), ranking
+  /// every match before the usual cut so an owned set is never dropped.
+  @ObservationIgnored private let ownedFirst: Bool
+
+  init(ownedFirst: Bool = false) {
+    self.ownedFirst = ownedFirst
+  }
 
   /// The pieces shown as "spotted", most likely first.
   var spottedPieces: [RecognizedItem] {
@@ -53,9 +60,12 @@ final class PhotoSetLookup {
       return
     }
 
+    let search = ownedFirst
+      ? PhotoSetSearch(services: services).rankingEveryMatch()
+      : PhotoSetSearch(services: services)
     let found: [RecognizedItem]
     do {
-      found = try await services.partRecognizer.recognize(imageData: upload)
+      found = try await search.recognize(upload: upload)
     } catch {
       if isCurrent { message = Self.describe(error) }
       return
@@ -67,18 +77,18 @@ final class PhotoSetLookup {
       return
     }
 
-    do {
-      let result = try await SetFinder(catalog: services.catalog).candidates(for: recognized, ownedSetNumbers: ownedSetNumbers)
-      guard isCurrent else { return }
-      candidates = result.candidates
-      if result.needsCatalog {
-        needsCatalogKey = true
-        message = String(localized: "Add or check your Rebrickable key to see which sets these pieces come from.")
-      } else if candidates.isEmpty {
-        message = String(localized: "No sets turned up for these pieces. Printed pieces and stickers narrow it down best.")
-      }
-    } catch {
-      if isCurrent { message = Self.describe(error) }
+    let result = await search.findSets(for: found, ownedSetNumbers: ownedSetNumbers)
+    guard isCurrent else { return }
+    candidates = ownedFirst
+      ? result.candidates.ownedFirst(limit: SetFinder.defaultMaximumCandidates)
+      : result.candidates
+    if let failure = result.findFailure {
+      message = Self.describe(failure)
+    } else if result.needsCatalog {
+      needsCatalogKey = true
+      message = String(localized: "Add or check your Rebrickable key to see which sets these pieces come from.")
+    } else if candidates.isEmpty {
+      message = String(localized: "No sets turned up for these pieces. Printed pieces and stickers narrow it down best.")
     }
   }
 

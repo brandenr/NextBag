@@ -68,6 +68,17 @@ jobs:
           jq -e '.result == "Passed" and .passedTests > 0 and .failedTests == 0' \
             "$NEXTBAG_TEST_OUTPUT/summary.json"
 
+      # The simulator SDK leaves out device-only frameworks such as Visual
+      # Intelligence, so code that uses them only compiles here.
+      - name: Build for iOS devices
+        run: |
+          set -euo pipefail
+          xcodebuild build -project NextBag.xcodeproj -scheme NextBag \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/NextBagDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$NEXTBAG_TEST_OUTPUT/xcodebuild-ios-device.log"
+
       - name: Build for macOS
         run: |
           set -euo pipefail

@@ -70,7 +70,7 @@ struct PhotoLookupSection: View {
     }
     ForEach(lookup.candidates) { candidate in
       Button { onPick(candidate) } label: {
-        CandidateRow(
+        SetCandidateRow(
           candidate: candidate,
           isSelected: Self.sameSet(candidate.set.setNumber, selectedSetNumber)
         )
@@ -84,56 +84,5 @@ struct PhotoLookupSection: View {
 
   static func sameSet(_ lhs: String, _ rhs: String) -> Bool {
     !rhs.isEmpty && OwnedSetMatcher.normalized(lhs) == OwnedSetMatcher.normalized(rhs)
-  }
-}
-
-private struct CandidateRow: View {
-  let candidate: SetCandidate
-  let isSelected: Bool
-
-  private var details: String {
-    var parts = ["#\(SetDetailsDraft.cleanedSetNumber(candidate.set.setNumber))"]
-    if !candidate.set.theme.isEmpty { parts.append(candidate.set.theme) }
-    if let year = candidate.set.year { parts.append(String(year)) }
-    return parts.joined(separator: " · ")
-  }
-
-  private var why: String {
-    if candidate.matchedWholeSet { return String(localized: "Looks like the whole set") }
-    if let guess = candidate.matchedPieces.first { return String(localized: "Has \(guess)") }
-    return String(localized: "Has this piece")
-  }
-
-  var body: some View {
-    HStack(spacing: 12) {
-      CatalogThumbnail(url: candidate.set.imageURL)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text(candidate.set.name)
-          .font(.brick(.subheadline, weight: .bold))
-          .foregroundStyle(BrickPalette.ink)
-          .lineLimit(2)
-        Text(details)
-          .font(.caption)
-          .foregroundStyle(BrickPalette.inkSecondary)
-        HStack(spacing: 6) {
-          Text(why)
-            .font(.caption)
-            .foregroundStyle(BrickPalette.inkSecondary)
-          if candidate.isOwned {
-            BrickTag("In your sets", color: .yellow)
-          }
-        }
-      }
-      Spacer(minLength: 0)
-      if isSelected {
-        Image(systemName: "checkmark.circle.fill")
-          .font(.title3)
-          .foregroundStyle(BrickColor.green.fill)
-          .accessibilityLabel("Picked")
-      }
-    }
-    .contentShape(.rect)
-    .accessibilityElement(children: .combine)
   }
 }

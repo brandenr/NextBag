@@ -14,11 +14,14 @@ public enum SetIntentError: Error, CustomLocalizedStringResourceConvertible {
   /// The set was deleted, or the shortcut points at a set from another install.
   case setNotFound
   case saveFailed
+  /// Visual Intelligence handed over a picture that couldn't be read.
+  case pictureUnreadable
 
   public var localizedStringResource: LocalizedStringResource {
     switch self {
     case .setNotFound: "That set isn't in Next Bag anymore."
     case .saveFailed: "Next Bag couldn't save that change. Try again in the app."
+    case .pictureUnreadable: "Next Bag couldn't read that picture. Try again."
     }
   }
 }

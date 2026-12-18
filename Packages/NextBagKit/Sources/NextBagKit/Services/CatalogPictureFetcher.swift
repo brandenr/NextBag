@@ -124,6 +124,12 @@ public nonisolated struct CatalogPictureFetcher: SetPictureSource {
     try await download(set)
   }
 
+  /// A catalog picture from its web address, such as a recognized part's,
+  /// shrunk to `maxEdge`.
+  public func picture(at url: URL) async throws -> Data {
+    try await download(url)
+  }
+
   public func fill(forSetNumber setNumber: String, needs: CatalogNeeds) async throws -> CatalogFill {
     var fill = CatalogFill()
     if !needs.isDisjoint(with: [.picture, .details]) {
@@ -168,8 +174,13 @@ public nonisolated struct CatalogPictureFetcher: SetPictureSource {
   }
 
   private func download(_ set: CatalogSet) async throws -> Data {
+    guard let url = set.imageURL else { throw ServiceError.notFound }
+    return try await download(url)
+  }
+
+  private func download(_ url: URL) async throws -> Data {
     // Only the catalog's own https address; the download carries no key.
-    guard let url = set.imageURL, url.scheme?.lowercased() == "https" else { throw ServiceError.notFound }
+    guard url.scheme?.lowercased() == "https" else { throw ServiceError.notFound }
     var request = URLRequest(url: url)
     request.timeoutInterval = 30
     let data = try await http.send(request).0

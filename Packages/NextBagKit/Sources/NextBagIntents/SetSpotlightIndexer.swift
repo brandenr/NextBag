@@ -13,9 +13,6 @@ import SwiftData
 /// after each save here or each download from iCloud.
 @MainActor
 public final class SetSpotlightIndexer {
-  /// Cover thumbnails' longest side, in pixels.
-  nonisolated static let thumbnailEdge = 300
-
   private let container: ModelContainer
   private let afterIndexing: () -> Void
   private let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Spotlight")
@@ -172,7 +169,7 @@ public final class SetSpotlightIndexer {
   private nonisolated static func shrink(_ covers: [Cover]) async -> [Cover] {
     covers.map { cover in
       var shrunk = cover
-      shrunk.data = ImageDownscaler.jpeg(from: cover.data, maxEdge: thumbnailEdge) ?? Data()
+      shrunk.data = SetEntity.thumbnailJPEG(from: cover.data) ?? Data()
       return shrunk
     }
   }

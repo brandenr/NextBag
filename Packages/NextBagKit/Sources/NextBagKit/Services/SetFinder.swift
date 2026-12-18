@@ -29,9 +29,11 @@ public nonisolated struct SetFinder: Sendable {
   public var maximumPieces = 3
   /// Pieces the recognizer is less sure of than this are skipped.
   public var minimumConfidence = 0.25
-  public var maximumCandidates = 30
+  public var maximumCandidates = SetFinder.defaultMaximumCandidates
+  /// How many sets a lookup shows unless told otherwise.
+  public static let defaultMaximumCandidates = 30
 
-  public init(catalog: any SetCatalog, maximumPieces: Int = 3, minimumConfidence: Double = 0.25, maximumCandidates: Int = 30) {
+  public init(catalog: any SetCatalog, maximumPieces: Int = 3, minimumConfidence: Double = 0.25, maximumCandidates: Int = SetFinder.defaultMaximumCandidates) {
     self.catalog = catalog
     self.maximumPieces = maximumPieces
     self.minimumConfidence = minimumConfidence
@@ -68,7 +70,7 @@ public nonisolated struct SetFinder: Sendable {
         } else if (error as? ServiceError) != ServiceError.notFound {
           firstFailure = firstFailure ?? error
         }
-        namedSets.append((item, CatalogSet(setNumber: item.itemID, name: item.name, theme: "", imageURL: item.imageURL)))
+        namedSets.append((item, Self.placeholder(for: item)))
       }
     }
 
@@ -97,6 +99,24 @@ public nonisolated struct SetFinder: Sendable {
       limit: maximumCandidates
     )
     return Result(recognized: recognized, candidates: candidates, needsCatalog: needsCatalog)
+  }
+
+  /// The sets the recognizer named outright, as the recognizer described
+  /// them, without asking the catalog. For when the catalog can't be asked
+  /// in time; owned sets still match by number.
+  public func recognizedSetsOnly(_ recognized: [RecognizedItem], ownedSetNumbers: Set<String>) -> [SetCandidate] {
+    let wholeSets = recognized.filter { $0.kind == .set && $0.confidence >= minimumConfidence }.prefix(3)
+    return Self.rank(
+      namedSets: wholeSets.map { ($0, Self.placeholder(for: $0)) },
+      setsByPiece: [],
+      ownedSetNumbers: ownedSetNumbers,
+      limit: maximumCandidates
+    )
+  }
+
+  /// A set the recognizer named, described from its own result.
+  static func placeholder(for item: RecognizedItem) -> CatalogSet {
+    CatalogSet(setNumber: item.itemID, name: item.name, theme: "", imageURL: item.imageURL)
   }
 
   /// Pure ranking, split out for tests.
@@ -163,5 +183,14 @@ public nonisolated struct SetFinder: Sendable {
   public static func specificity(setCount: Int) -> Double {
     guard setCount > 0 else { return 0 }
     return 1 / log2(Double(setCount) + 1)
+  }
+}
+
+public nonisolated extension Array where Element == SetCandidate {
+  /// Sets the collection has first, then the rest, each group in its
+  /// ranked order, cut to `limit`. Rank with an uncut list
+  /// (`SetFinder.maximumCandidates`) so the cut can't drop an owned set.
+  public func ownedFirst(limit: Int) -> [SetCandidate] {
+    Array((filter(\.isOwned) + filter { !$0.isOwned }).prefix(limit))
   }
 }

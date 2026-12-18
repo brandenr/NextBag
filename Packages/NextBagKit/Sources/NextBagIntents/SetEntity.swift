@@ -25,9 +25,17 @@ public struct SetEntity: AppEntity, IndexedEntity {
   @Property(title: "Progress")
   public var status: String
 
-  /// A small JPEG of the set's cover photo, for Spotlight. Nil in query
-  /// results, which don't need one.
+  /// A small JPEG of the set's cover photo, for Spotlight and Visual
+  /// Intelligence. Nil in query results, which don't need one.
   public var thumbnail: Data?
+
+  /// Thumbnails' longest side, in pixels.
+  public nonisolated static let thumbnailEdge = 300
+
+  /// A photo shrunk to a thumbnail. Run it off the main actor.
+  public nonisolated static func thumbnailJPEG(from imageData: Data) -> Data? {
+    ImageDownscaler.jpeg(from: imageData, maxEdge: thumbnailEdge)
+  }
 
   public init(id: String, name: String, setNumber: String, theme: String, status: String, thumbnail: Data? = nil) {
     self.id = id
