@@ -91,19 +91,21 @@ struct TimeLimitTests {
     #expect(value == .some(nil))
   }
 
-  @Test func theDeadlineDoesNotWaitForWorkThatIgnoresCancellation() async throws {
+  @Test(.timeLimit(.minutes(1)))
+  func theDeadlineDoesNotWaitForWorkThatIgnoresCancellation() async throws {
     // Like a shared request another caller started: awaiting its value
-    // doesn't stop when this caller is cancelled.
+    // doesn't stop when this caller is cancelled. It only ends once the
+    // stream finishes, after the deadline has answered, so waiting for it
+    // would hang here.
+    let (gate, opener) = AsyncStream<Void>.makeStream()
     let shared = Task.detached { () -> Int in
-      try? await Task.sleep(for: .seconds(3))
+      for await _ in gate {}
       return 1
     }
-    let clock = ContinuousClock()
-    let start = clock.now
     let value = try await TimeLimit.run(.milliseconds(50)) { await shared.value }
     #expect(value == nil)
-    #expect(clock.now - start < .seconds(2))
-    shared.cancel()
+    opener.finish()
+    #expect(await shared.value == 1)
   }
 
   @Test func cancellingTheCallerThrows() async {
