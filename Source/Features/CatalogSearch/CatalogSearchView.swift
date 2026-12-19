@@ -20,7 +20,7 @@ struct CatalogSearchView: View {
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
   @Query(sort: \WishlistItem.dateAdded) private var allWishlist: [WishlistItem]
-  @State private var model = CatalogSearchModel()
+  @State private var model: CatalogSearchModel
   /// The catalog pages pushed over the results.
   @State private var path: [CatalogSet] = []
   @FocusState private var isSearchFocused: Bool

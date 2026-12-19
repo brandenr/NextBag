@@ -10,7 +10,8 @@ nonisolated enum CSVReader {
     var row: [String] = []
     var field: [UInt8] = []
     var inQuotes = false
-    var index = data.startIndex
+    // A byte order mark would stick to the first column's name.
+    var index = data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.startIndex + 3 : data.startIndex
     let comma: UInt8 = 0x2C, quote: UInt8 = 0x22, newline: UInt8 = 0x0A, carriageReturn: UInt8 = 0x0D
 
     func endField() {

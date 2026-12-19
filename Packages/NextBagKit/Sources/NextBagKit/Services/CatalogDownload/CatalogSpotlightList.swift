@@ -39,8 +39,9 @@ public nonisolated struct CatalogSpotlightList: Codable, Equatable, Sendable {
   }
 
   /// The changes from this list (what Spotlight holds) to `newSets` with
-  /// `owned` left out. A set is indexed again only when its details changed.
-  public func changes(to newSets: [CatalogSet], owned: Set<String>) -> Changes {
+  /// `owned` left out. A set is indexed again only when its details
+  /// changed, or every wanted set with `reindexingAll`.
+  public func changes(to newSets: [CatalogSet], owned: Set<String>, reindexingAll: Bool = false) -> Changes {
     let held = Dictionary(
       sets.filter { indexedNumbers.contains($0.setNumber) }.map { ($0.setNumber, $0) },
       uniquingKeysWith: { first, _ in first }
@@ -48,7 +49,7 @@ public nonisolated struct CatalogSpotlightList: Codable, Equatable, Sendable {
     let wanted = Self.wanted(from: newSets, owned: owned)
     let wantedNumbers = Set(wanted.map(\.setNumber))
     return Changes(
-      toIndex: wanted.filter { held[$0.setNumber] != $0 },
+      toIndex: reindexingAll ? wanted : wanted.filter { held[$0.setNumber] != $0 },
       toRemove: indexedNumbers.filter { !wantedNumbers.contains($0) }.sorted()
     )
   }

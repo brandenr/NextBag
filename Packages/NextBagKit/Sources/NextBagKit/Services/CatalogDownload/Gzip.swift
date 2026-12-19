@@ -10,6 +10,12 @@ nonisolated enum Gzip {
     case lengthMismatch
   }
 
+  /// The data unpacked if it's gzip, or as it came if it isn't (a server
+  /// that sent it with `Content-Encoding: gzip` has it unpacked already).
+  static func decompressIfNeeded(_ data: Data) throws -> Data {
+    data.starts(with: [0x1F, 0x8B]) ? try decompress(data) : data
+  }
+
   static func decompress(_ data: Data) throws -> Data {
     let bytes = [UInt8](data)
     guard bytes.count >= 18, bytes[0] == 0x1F, bytes[1] == 0x8B, bytes[2] == 8 else { throw Failure.notGzip }

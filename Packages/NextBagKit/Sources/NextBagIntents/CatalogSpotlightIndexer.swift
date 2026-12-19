@@ -37,6 +37,9 @@ public final class CatalogSpotlightIndexer {
   /// What Spotlight holds, loaded from `store` once.
   @ObservationIgnored private var list: CatalogSpotlightList?
   @ObservationIgnored private var hasLoaded = false
+  /// The owned set numbers the index last left out, so a change to a set
+  /// that leaves the collection as it was costs nothing.
+  @ObservationIgnored private var lastOwned: Set<String>?
   /// The latest update; each new one waits for it, so they never overlap.
   @ObservationIgnored private var lastWork: Task<Void, Never>?
   @ObservationIgnored private let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Spotlight")
@@ -59,17 +62,23 @@ public final class CatalogSpotlightIndexer {
 
   public var isEnabled: Bool { defaults.bool(forKey: SettingsKey.catalogSpotlightEnabled) }
 
-  /// At launch: brings the catalog up to date if it's on and a week has passed.
+  /// At launch and each time the app comes back: brings the catalog up to
+  /// date if it's on and a week has passed. Off, it clears catalog items an
+  /// earlier session left behind (one that quit before clearing them).
   public func start() {
-    guard isEnabled else { return }
-    status = .working
-    enqueue { await $0.update(force: false) }
+    if isEnabled {
+      enqueue { await $0.update(force: false) }
+    } else if store.exists {
+      enqueue { await $0.clear() }
+    }
   }
 
-  /// Turns the catalog on (indexing it now) or off (clearing it from Spotlight).
+  /// Turns the catalog on (indexing it now) or off (clearing it from
+  /// Spotlight, stopping an update under way).
   public func setEnabled(_ enabled: Bool) {
     defaults.set(enabled, forKey: SettingsKey.catalogSpotlightEnabled)
     status = enabled ? .working : .off
+    if !enabled { lastWork?.cancel() }
     enqueue { indexer in
       if enabled {
         await indexer.update(force: true)
@@ -111,156 +120,99 @@ public final class CatalogSpotlightIndexer {
   }
 
   /// Downloads the list when `force` or a week has passed (and `download`
-  /// allows), then applies what changed, owned sets left out.
+  /// allows), then applies what changed, owned sets left out. Without a
+  /// saved list, nothing happens until a download succeeds.
   private func update(force: Bool, download allowsDownload: Bool = true) async {
     guard isEnabled else { return }
     let previous = await loadList()
+    if let previous, status == .off {
+      status = .ready(count: previous.indexedNumbers.count, checkedAt: previous.checkedAt)
+    }
     let date = now()
     var sets = previous?.sets ?? []
     var version = previous?.version ?? ""
     var checkedAt = previous?.checkedAt ?? .distantPast
+    var isNewList = false
 
     if allowsDownload, force || previous?.isDue(now: date) ?? true {
+      status = .working
       do {
         switch try await download.fetch(ifChangedFrom: previous?.version) {
         case .unchanged: break
         case .updated(let newSets, let newVersion):
           sets = newSets
           version = newVersion
+          isNewList = true
         }
         checkedAt = date
       } catch {
         logger.error("The catalog list couldn't be downloaded: \(error.localizedDescription, privacy: .public)")
         status = previous.map { Status.ready(count: $0.indexedNumbers.count, checkedAt: $0.checkedAt) } ?? .failed
-        if previous == nil { return }
       }
     }
-    // Turned off while downloading.
-    guard isEnabled else { return }
+    // Turned off while downloading, or nothing to index yet.
+    guard isEnabled, previous != nil || isNewList else { return }
 
+    let owned = ownedSetNumbers()
+    if !isNewList, checkedAt == previous?.checkedAt, owned == lastOwned { return }
     let base = previous ?? CatalogSpotlightList(version: "", checkedAt: .distantPast, sets: [], indexedNumbers: [])
-    let changes = base.changes(to: sets, owned: ownedSetNumbers())
+    // A new list indexes every set again, which also restores any the
+    // system dropped from Spotlight since.
+    let plan = await Self.plan(from: base, to: sets, owned: owned, reindexingAll: isNewList, version: version, checkedAt: checkedAt)
     do {
       // With nothing on record, clear what an earlier install may have left.
       if previous == nil { try await writer.removeAll() }
-      if !changes.toRemove.isEmpty { try await writer.remove(changes.toRemove) }
-      if !changes.toIndex.isEmpty { try await writer.index(changes.toIndex) }
-      let updated = base.applying(changes, sets: sets, version: version, checkedAt: checkedAt)
-      if updated != previous {
-        list = updated
-        await store.save(updated)
+      if !plan.changes.toRemove.isEmpty { try await writer.remove(plan.changes.toRemove) }
+      if !plan.changes.toIndex.isEmpty { try await writer.index(plan.changes.toIndex) }
+      lastOwned = owned
+      if plan.updated != previous {
+        list = plan.updated
+        await store.save(plan.updated)
       }
-      status = .ready(count: updated.indexedNumbers.count, checkedAt: updated.checkedAt)
+      status = .ready(count: plan.updated.indexedNumbers.count, checkedAt: plan.updated.checkedAt)
+    } catch is CancellationError {
+      return
     } catch {
       logger.error("Spotlight didn't take the catalog: \(error.localizedDescription, privacy: .public)")
       status = .failed
     }
   }
 
+  /// Works out the changes and the list after them off the main actor: the
+  /// catalog has tens of thousands of sets.
+  @concurrent
+  private nonisolated static func plan(
+    from base: CatalogSpotlightList,
+    to sets: [CatalogSet],
+    owned: Set<String>,
+    reindexingAll: Bool,
+    version: String,
+    checkedAt: Date
+  ) async -> (changes: CatalogSpotlightList.Changes, updated: CatalogSpotlightList) {
+    let changes = base.changes(to: sets, owned: owned, reindexingAll: reindexingAll)
+    return (changes, base.applying(changes, sets: sets, version: version, checkedAt: checkedAt))
+  }
+
   private func clear() async {
     do {
       try await writer.removeAll()
     } catch {
+      // The saved list stays, so the next launch tries again.
       logger.error("The catalog couldn't be cleared from Spotlight: \(error.localizedDescription, privacy: .public)")
+      return
     }
     list = nil
     hasLoaded = true
+    lastOwned = nil
     await store.remove()
     if !isEnabled { status = .off }
   }
 
   private func ownedSetNumbers() -> Set<String> {
     do {
-      return Set(try container.mainContext.fetch(FetchDescriptor<LegoSet>()).map(\.setNumber))
+      return Set(try SetEntityQuery.allSets(in: container.mainContext).map(\.setNumber))
     } catch {
-      logger.error("The collection couldn't be read for Spotlight: \(error.localizedDescription, privacy: .public)")
       return []
     }
-  }
-}
-
-/// Where `CatalogSpotlightIndexer` keeps its `CatalogSpotlightList`, read
-/// and written off the main actor (it holds the whole catalog). Unreadable
-/// counts as none, which reindexes from scratch.
-public nonisolated struct CatalogSpotlightStore: Sendable {
-  public static let live = CatalogSpotlightStore(
-    file: URL.applicationSupportDirectory.appending(path: "CatalogSpotlight.json", directoryHint: .notDirectory)
-  )
-
-  let file: URL
-
-  public init(file: URL) {
-    self.file = file
-  }
-
-  @concurrent
-  func load() async -> CatalogSpotlightList? {
-    guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
-    do {
-      return try JSONDecoder().decode(CatalogSpotlightList.self, from: Data(contentsOf: file))
-    } catch {
-      Self.logger.error("The saved catalog list couldn't be read: \(error.localizedDescription, privacy: .public)")
-      return nil
-    }
-  }
-
-  @concurrent
-  func save(_ list: CatalogSpotlightList) async {
-    do {
-      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try JSONEncoder().encode(list).write(to: file, options: .atomic)
-    } catch {
-      Self.logger.error("The catalog list couldn't be saved: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  @concurrent
-  func remove() async {
-    guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return }
-    do {
-      try FileManager.default.removeItem(at: file)
-    } catch {
-      Self.logger.error("The catalog list couldn't be removed: \(error.localizedDescription, privacy: .public)")
-    }
-  }
-
-  private static let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "Spotlight")
-}
-
-/// Writes catalog sets to Spotlight. A protocol so tests can watch the writes.
-public nonisolated protocol CatalogSpotlightWriter: Sendable {
-  func index(_ sets: [CatalogSet]) async throws
-  func remove(_ setNumbers: [String]) async throws
-  func removeAll() async throws
-}
-
-/// Writes catalog sets to the device's Spotlight index as `CatalogSetEntity`
-/// items, in batches so a first run of tens of thousands stays manageable.
-public nonisolated struct LiveCatalogSpotlightWriter: CatalogSpotlightWriter {
-  private let batchSize = 1_000
-
-  public init() {}
-
-  @concurrent
-  public func index(_ sets: [CatalogSet]) async throws {
-    guard CSSearchableIndex.isIndexingAvailable() else { return }
-    let index = CSSearchableIndex.default()
-    for start in stride(from: 0, to: sets.count, by: batchSize) {
-      try Task.checkCancellation()
-      let batch = sets[start..<min(start + batchSize, sets.count)].map { CatalogSetEntity($0) }
-      try await index.indexAppEntities(batch)
-    }
-  }
-
-  @concurrent
-  public func remove(_ setNumbers: [String]) async throws {
-    guard CSSearchableIndex.isIndexingAvailable() else { return }
-    try await CSSearchableIndex.default().deleteAppEntities(identifiedBy: setNumbers, ofType: CatalogSetEntity.self)
-  }
-
-  @concurrent
-  public func removeAll() async throws {
-    guard CSSearchableIndex.isIndexingAvailable() else { return }
-    try await CSSearchableIndex.default().deleteAppEntities(ofType: CatalogSetEntity.self)
   }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import NextBagIntents
 import NextBagKit
 import SwiftUI

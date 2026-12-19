@@ -29,6 +29,8 @@ struct CatalogDownloadTests {
     #expect(text.hasPrefix("id,name,parent_id\n158,Star Wars,"))
     #expect(throws: Gzip.Failure.notGzip) { try Gzip.decompress(Data("id,name".utf8)) }
     #expect(throws: (any Error).self) { try Gzip.decompress(themesGzip.prefix(20)) }
+    // A file the server already unpacked comes through as it is.
+    #expect(try Gzip.decompressIfNeeded(Data("id,name".utf8)) == Data("id,name".utf8))
   }
 
   @Test func csvReadsQuotesCommasAndLineBreaks() {
@@ -118,6 +120,51 @@ struct CatalogSpotlightIndexerTests {
   private func makeContainer() throws -> ModelContainer {
     let schema = NextBagStore.schema
     return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+  }
+
+  private func temporaryDefaults() throws -> (UserDefaults, String) {
+    let suite = "CatalogSpotlightIndexerTests-\(UUID().uuidString)"
+    return (try #require(UserDefaults(suiteName: suite)), suite)
+  }
+
+  @Test func aFailedFirstDownloadStaysFailedUntilOneSucceeds() async throws {
+    let (defaults, suite) = try temporaryDefaults()
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let folder = FileManager.default.temporaryDirectory.appending(path: "CatalogSpotlight-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let writer = RecordingWriter()
+    let indexer = CatalogSpotlightIndexer(
+      container: try makeContainer(),
+      http: FakeHTTPClient([:]),
+      store: CatalogSpotlightStore(file: folder.appending(path: "list.json")),
+      writer: writer,
+      defaults: defaults
+    )
+
+    indexer.setEnabled(true)
+    await indexer.finishWork()
+    #expect(indexer.status == .failed)
+    // A change in the collection has no list to work from.
+    indexer.ownedSetsChanged()
+    await indexer.finishWork()
+    #expect(indexer.status == .failed)
+    #expect(writer.entries.isEmpty)
+  }
+
+  @Test func startingWhileOffClearsWhatAnEarlierSessionLeft() async throws {
+    let (defaults, suite) = try temporaryDefaults()
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let folder = FileManager.default.temporaryDirectory.appending(path: "CatalogSpotlight-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = CatalogSpotlightStore(file: folder.appending(path: "list.json"))
+    await store.save(CatalogSpotlightList(version: "1", checkedAt: .now, sets: [explorer], indexedNumbers: ["10497-1"]))
+    let writer = RecordingWriter()
+    let indexer = CatalogSpotlightIndexer(container: try makeContainer(), http: FakeHTTPClient([:]), store: store, writer: writer, defaults: defaults)
+
+    indexer.start()
+    await indexer.finishWork()
+    #expect(writer.entries == ["remove all"])
+    #expect(!store.exists)
   }
 
   @Test func turningItOnIndexesUnownedSetsFollowsTheCollectionAndTurningItOffClears() async throws {

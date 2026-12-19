@@ -3,6 +3,7 @@ import CoreSpotlight
 import Foundation
 import NextBagKit
 import OSLog
+import UniformTypeIdentifiers
 
 /// A catalog set the collection doesn't have, as Visual Intelligence and
 /// Spotlight show it (`CatalogSpotlightIndexer`). Its ID is the catalog's
@@ -57,7 +58,7 @@ public struct CatalogSetEntity: AppEntity, IndexedEntity {
     attributes.contentDescription = detailLine
     attributes.keywords = Array(Set([boxNumber, id, theme].filter { !$0.isEmpty })).sorted()
     attributes.thumbnailData = thumbnail
-    attributes.rankingHint = 0.2
+    attributes.rankingHint = 0
     return attributes
   }
 }

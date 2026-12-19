@@ -43,7 +43,7 @@ public nonisolated struct CatalogSetDownload: Sendable {
 
     let themesRequest = URLRequest(url: Self.themesURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
     let (themesFile, _) = try await http.send(themesRequest)
-    let sets = try Self.parse(sets: Gzip.decompress(setsFile), themes: Gzip.decompress(themesFile))
+    let sets = try Self.parse(sets: Gzip.decompressIfNeeded(setsFile), themes: Gzip.decompressIfNeeded(themesFile))
     return .updated(sets: sets, version: newVersion)
   }
 

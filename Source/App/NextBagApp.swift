@@ -51,7 +51,7 @@ struct NextBagApp: App {
         catalog.ownedSetsChanged()
       }
       indexer.start()
-      catalog.start()
+      // The catalog starts when the scene first becomes active.
       spotlightIndexer = indexer
       _catalogSpotlight = State(initialValue: catalog)
     }
@@ -82,6 +82,8 @@ struct NextBagApp: App {
       Wishlist.mergeDuplicates(store.container.mainContext)
       // A key entered on another device arrives through iCloud Keychain.
       serviceSettings.reloadFromKeychain()
+      // A long-lived session still gets the weekly check of every set.
+      catalogSpotlight?.start()
     }
 
     #if os(macOS)
