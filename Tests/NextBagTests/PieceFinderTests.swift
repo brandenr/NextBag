@@ -34,7 +34,8 @@ private nonisolated struct PieceCatalog: PartialSetCatalog {
     if notConfigured { throw ServiceError.notConfigured(feature: "Part lookup") }
     if failingParts.contains(partNumber) { throw ServiceError.rateLimited }
     let number = catalogNumbers[partNumber] ?? partNumber
-    let known = partsBySet.values.contains { $0.contains(number) } || setsByPart[partNumber] != nil
+    let known = partsBySet.values.joined().contains { $0.caseInsensitiveCompare(number) == .orderedSame }
+      || setsByPart[partNumber] != nil
     guard known else { throw ServiceError.notFound }
     return number
   }
@@ -44,6 +45,21 @@ private nonisolated struct PieceCatalog: PartialSetCatalog {
     if fallbackFails || failingParts.contains(partNumber) { throw ServiceError.rateLimited }
     return setsByPart[partNumber] ?? []
   }
+}
+
+/// Answers one set's parts list with a response that can't be read, as a
+/// broken inventory would, and passes everything else on.
+private nonisolated struct BrokenSetCatalog: PartialSetCatalog {
+  var base: PieceCatalog
+  var broken: String
+
+  func set(number: String) async throws -> CatalogSet { try await base.set(number: number) }
+  func parts(inSet setNumber: String) async throws -> [CatalogPart] {
+    if setNumber == broken { throw ServiceError.unreadableResponse }
+    return try await base.parts(inSet: setNumber)
+  }
+  func catalogPartNumber(for partNumber: String) async throws -> String { try await base.catalogPartNumber(for: partNumber) }
+  func sets(containingPart partNumber: String) async throws -> [CatalogSet] { try await base.sets(containingPart: partNumber) }
 }
 
 /// Records what a fake was asked, in order.
@@ -218,8 +234,19 @@ struct OwnedSetMatcherTests {
     )
     let found = try await OwnedSetMatcher(catalog: catalog)
       .ownedSets(containingPart: "a", ownedSetNumbers: ["1", "2", "3"])
-    #expect(found == OwnedSetMatcher.Matches(setNumbers: ["1", "3"]))
+    // Sets left only got the catalog's commonest-colors check, so they stay counted.
+    #expect(found == OwnedSetMatcher.Matches(setNumbers: ["1", "3"], uncheckedCount: 2))
     #expect(log.all == ["parts 1", "parts 2", "sets with a"])
+  }
+
+  @Test func aSetThatFailsAloneDoesntStopTheOthers() async throws {
+    let log = RequestLog()
+    let catalog = PieceCatalog(partsBySet: ["1": ["a"], "3": ["a"]], log: log)
+    let broken = BrokenSetCatalog(base: catalog, broken: "2")
+    let found = try await OwnedSetMatcher(catalog: broken)
+      .ownedSets(containingPart: "a", ownedSetNumbers: ["1", "2", "3"])
+    #expect(found == OwnedSetMatcher.Matches(setNumbers: ["1", "3"], uncheckedCount: 1))
+    #expect(log.all == ["parts 1", "parts 3", "sets with a"])
   }
 
   @Test func aFailedFallbackKeepsWhatWasReadAndCountsTheRest() async throws {

@@ -3,13 +3,14 @@ import os
 
 /// Sets' parts lists kept on the device, so each list is fetched once a
 /// month rather than every time it's shown, spilled or searched for a
-/// piece. A set the catalog has no list for is remembered too, so it isn't
-/// asked about again on every search. Lists live in memory and as one small
+/// piece. A set the catalog has no list for (or an empty one) is remembered
+/// for a day, so it isn't asked about on every search but a list added
+/// later still shows up. Lists live in memory and as one small
 /// file per set in the caches folder, which the system may clear; anything
 /// unreadable counts as not saved.
-public actor PartsListCache {
+actor PartsListCache {
   /// The app's one cache, in its caches folder.
-  public nonisolated static let shared = PartsListCache(
+  nonisolated static let shared = PartsListCache(
     directory: URL.cachesDirectory.appending(path: "PartsLists", directoryHint: .isDirectory)
   )
 
@@ -26,13 +27,15 @@ public actor PartsListCache {
   }
 
   private let directory: URL
-  /// How long a saved answer is trusted. A set's parts rarely change.
+  /// How long a saved list is trusted. A set's parts rarely change.
   private let maximumAge: TimeInterval
+  /// How long "no list" or an empty list is trusted.
+  private let emptyAge: TimeInterval = 24 * 60 * 60
   private let now: @Sendable () -> Date
   private var memory: [String: Entry] = [:]
   private let logger = Logger(subsystem: "com.goplaysoftware.nextbag", category: "PartsListCache")
 
-  public init(directory: URL, maximumAge: TimeInterval = 30 * 24 * 60 * 60, now: @escaping @Sendable () -> Date = { Date() }) {
+  init(directory: URL, maximumAge: TimeInterval = 30 * 24 * 60 * 60, now: @escaping @Sendable () -> Date = { Date() }) {
     self.directory = directory
     self.maximumAge = maximumAge
     self.now = now
@@ -42,7 +45,8 @@ public actor PartsListCache {
   func lookup(setNumber: String) -> Lookup? {
     guard let key = Self.key(for: setNumber) else { return nil }
     guard let entry = memory[key] ?? readEntry(key) else { return nil }
-    guard now().timeIntervalSince(entry.savedAt) < maximumAge else {
+    let age = entry.parts?.isEmpty == false ? maximumAge : min(emptyAge, maximumAge)
+    guard now().timeIntervalSince(entry.savedAt) < age else {
       memory[key] = nil
       return nil
     }
@@ -64,7 +68,7 @@ public actor PartsListCache {
   }
 
   /// Forgets every saved list.
-  public func removeAll() {
+  func removeAll() {
     memory = [:]
     do {
       if FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) {
@@ -120,6 +124,8 @@ actor CachedPartsCatalog: SetCatalog {
   }
 
   func parts(inSet setNumber: String) async throws -> [CatalogPart] {
+    // No catalog set has a number like this (spaces, slashes), so don't ask.
+    guard PartsListCache.key(for: setNumber) != nil else { throw ServiceError.notFound }
     switch await cache.lookup(setNumber: setNumber) {
     case .parts(let parts)?: return parts
     case .noList?: throw ServiceError.notFound

@@ -60,12 +60,28 @@ struct PartsListCacheTests {
     defer { try? FileManager.default.removeItem(at: folder) }
     let clock = TestClock()
     let cache = PartsListCache(directory: folder, now: { clock.now })
-    await cache.save(nil, setNumber: "6038")
+    await cache.save([brick("3001")], setNumber: "6038")
 
     clock.advance(days: 29)
-    #expect(await cache.lookup(setNumber: "6038") == .noList)
+    #expect(await cache.lookup(setNumber: "6038") == .parts([brick("3001")]))
     clock.advance(days: 2)
     #expect(await cache.lookup(setNumber: "6038") == nil)
+  }
+
+  @Test func noListOrAnEmptyListIsKeptForADay() async {
+    let folder = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let clock = TestClock()
+    let cache = PartsListCache(directory: folder, now: { clock.now })
+    await cache.save(nil, setNumber: "6038")
+    await cache.save([], setNumber: "6039")
+
+    clock.advance(days: 0.9)
+    #expect(await cache.lookup(setNumber: "6038") == .noList)
+    #expect(await cache.lookup(setNumber: "6039") == .parts([]))
+    clock.advance(days: 0.2)
+    #expect(await cache.lookup(setNumber: "6038") == nil)
+    #expect(await cache.lookup(setNumber: "6039") == nil)
   }
 
   @Test func removeAllForgetsEverything() async {
@@ -121,6 +137,10 @@ struct CachedPartsCatalogTests {
       await #expect(throws: ServiceError.rateLimited) { try await busyCatalog.parts(inSet: "10497") }
     }
     #expect(busy.requests == ["10497", "10497"])
+
+    // A number no catalog set has isn't asked about.
+    await #expect(throws: ServiceError.notFound) { try await catalog.parts(inSet: "my set") }
+    #expect(base.requests == ["Mixels"])
   }
 
   @Test func fetchesAreSpacedApart() async throws {

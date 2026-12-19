@@ -95,7 +95,8 @@ nonisolated struct PieceFinder: Sendable {
   /// Looks up each guess (up to `maximumPieces`) and keeps the owned sets
   /// that contain it. A failed lookup for one guess doesn't throw away what
   /// the others found; an error is thrown only when no guess got an answer.
-  /// `progress` hears how far each guess has got through the owned sets.
+  /// `progress` hears how far the first guess has got through the owned
+  /// sets; later guesses read the lists it saved, so they're quick.
   func ownedSets(
     for guesses: [PieceGuess],
     ownedSetNumbers: Set<String>,
@@ -113,12 +114,12 @@ nonisolated struct PieceFinder: Sendable {
     var isIncomplete = false
     var firstFailure: (any Error)?
 
-    lookups: for guess in searched {
+    lookups: for (index, guess) in searched.enumerated() {
       do {
         let owned = try await matcher.ownedSets(
           containingPart: guess.partNumber,
           ownedSetNumbers: ownedSetNumbers,
-          progress: progress
+          progress: index == 0 ? progress : nil
         )
         found.append((guess, owned.setNumbers))
         if owned.uncheckedCount > 0 { isIncomplete = true }
