@@ -134,6 +134,15 @@ struct PieceFinderTests {
     #expect(result.matches.isEmpty)
   }
 
+  @Test func aSearchCutShortIsNotANo() async throws {
+    let catalog = PieceCatalog(partsBySet: ["1": ["a"], "2": ["b"]], failingParts: ["b"])
+    let result = try await PieceFinder(catalog: catalog)
+      .ownedSets(for: [guess("a"), guess("b")], ownedSetNumbers: ["2"])
+    #expect(result.matches.isEmpty)
+    #expect(result.isIncomplete)
+    #expect(PieceFinderModel.noMatchMessage(result, typed: false).contains("isn't a final answer"))
+  }
+
   @Test func progressCountsEachOwnedSet() async throws {
     let catalog = PieceCatalog(partsBySet: ["1": ["a"], "2": [], "3": ["a"]])
     let seen = RequestLog()
@@ -186,7 +195,7 @@ struct OwnedSetMatcherTests {
     let catalog = PieceCatalog(partsBySet: ["1": ["3069BPR0099"], "2": ["3069b"]], catalogNumbers: ["bl-3069": "3069bpr0099"])
     let found = try await OwnedSetMatcher(catalog: catalog)
       .ownedSets(containingPart: "bl-3069", ownedSetNumbers: ["1", "2"])
-    #expect(found == ["1"])
+    #expect(found == OwnedSetMatcher.Matches(setNumbers: ["1"]))
   }
 
   @Test func eachSetIsReadOnceAndSetsWithoutAListAreSkipped() async throws {
@@ -194,7 +203,7 @@ struct OwnedSetMatcherTests {
     let catalog = PieceCatalog(partsBySet: ["75316": ["a"]], setsByPart: ["a": [catalogSet("75316-1")]], log: log)
     let found = try await OwnedSetMatcher(catalog: catalog)
       .ownedSets(containingPart: "a", ownedSetNumbers: ["75316", "75316-1", "Mixels", " "])
-    #expect(found == ["75316"])
+    #expect(found.setNumbers == ["75316"])
     // A set with no parts list can't be in the catalog's list either, so there's no fallback.
     #expect(log.all == ["parts 75316", "parts Mixels"])
   }
@@ -209,15 +218,23 @@ struct OwnedSetMatcherTests {
     )
     let found = try await OwnedSetMatcher(catalog: catalog)
       .ownedSets(containingPart: "a", ownedSetNumbers: ["1", "2", "3"])
-    #expect(found == ["1", "3"])
+    #expect(found == OwnedSetMatcher.Matches(setNumbers: ["1", "3"]))
     #expect(log.all == ["parts 1", "parts 2", "sets with a"])
   }
 
-  @Test func aFailedFallbackKeepsWhatWasRead() async throws {
-    let catalog = PieceCatalog(partsBySet: ["1": ["a"], "2": ["a"]], failingSets: ["2"], fallbackFails: true)
+  @Test func aFailedFallbackKeepsWhatWasReadAndCountsTheRest() async throws {
+    let catalog = PieceCatalog(partsBySet: ["1": ["a"], "2": ["a"], "3": ["a"]], failingSets: ["2"], fallbackFails: true)
     let found = try await OwnedSetMatcher(catalog: catalog)
-      .ownedSets(containingPart: "a", ownedSetNumbers: ["1", "2"])
-    #expect(found == ["1"])
+      .ownedSets(containingPart: "a", ownedSetNumbers: ["1", "2", "3"])
+    #expect(found == OwnedSetMatcher.Matches(setNumbers: ["1"], uncheckedCount: 2))
+  }
+
+  @Test func aSearchCutShortWithNothingFoundThrows() async {
+    // Set 1 was read and lacks the part, but set 2 was never checked.
+    let catalog = PieceCatalog(partsBySet: ["1": ["x"], "2": ["a"]], failingSets: ["2"], fallbackFails: true)
+    await #expect(throws: ServiceError.rateLimited) {
+      try await OwnedSetMatcher(catalog: catalog).ownedSets(containingPart: "a", ownedSetNumbers: ["1", "2"])
+    }
   }
 
   @Test func nothingReadAndAFailedFallbackThrows() async {

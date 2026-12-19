@@ -8,6 +8,20 @@ public nonisolated struct OwnedSetMatcher: Sendable {
   /// Reports how many owned sets have been checked, out of how many.
   public typealias Progress = @Sendable (_ checked: Int, _ total: Int) async -> Void
 
+  /// The owned sets found to have a part.
+  public nonisolated struct Matches: Equatable, Sendable {
+    /// Owned set numbers as they were given.
+    public var setNumbers: [String]
+    /// Owned sets left unchecked because the catalog stopped answering, so
+    /// more of them may have the part.
+    public var uncheckedCount: Int
+
+    public init(setNumbers: [String], uncheckedCount: Int = 0) {
+      self.setNumbers = setNumbers
+      self.uncheckedCount = uncheckedCount
+    }
+  }
+
   public var catalog: any SetCatalog
 
   public init(catalog: any SetCatalog) {
@@ -19,13 +33,15 @@ public nonisolated struct OwnedSetMatcher: Sendable {
   /// catalog makes later searches quick); a set the catalog has no list for
   /// is skipped. If the catalog stops answering partway (busy, offline),
   /// the sets left are checked against its own list of sets with the part,
-  /// which may cover only the part's commonest colors.
+  /// which may cover only the part's commonest colors; if that fails too,
+  /// they're counted as unchecked, and with nothing found the failure is
+  /// thrown, so a search cut short never reads as "none of your sets".
   /// Throws `ServiceError.notFound` for a part the catalog doesn't know.
   public func ownedSets(
     containingPart partNumber: String,
     ownedSetNumbers: Set<String>,
     progress: Progress? = nil
-  ) async throws -> [String] {
+  ) async throws -> Matches {
     let part = try await catalog.catalogPartNumber(for: partNumber)
     let owned = Self.oneNumberPerSet(ownedSetNumbers)
     var found: [String] = []
@@ -56,7 +72,7 @@ public nonisolated struct OwnedSetMatcher: Sendable {
       await progress?(index + 1, owned.count)
     }
 
-    guard let stoppedBy, !unchecked.isEmpty else { return found }
+    guard let stoppedBy, !unchecked.isEmpty else { return Matches(setNumbers: found) }
     let byKey = Dictionary(unchecked.map { (Self.normalized($0), $0) }, uniquingKeysWith: { first, _ in first })
     do {
       for set in try await catalog.sets(containingPart: partNumber) {
@@ -67,10 +83,11 @@ public nonisolated struct OwnedSetMatcher: Sendable {
     } catch is CancellationError {
       throw CancellationError()
     } catch {
-      // With nothing read at all, the first failure is the answer.
-      if unchecked.count == owned.count { throw stoppedBy }
+      // Unchecked sets may have the part, so an empty answer would mislead.
+      if found.isEmpty { throw stoppedBy }
+      return Matches(setNumbers: found, uncheckedCount: unchecked.count)
     }
-    return found
+    return Matches(setNumbers: found)
   }
 
   /// One number for each set, as given, in number order: "75316" and

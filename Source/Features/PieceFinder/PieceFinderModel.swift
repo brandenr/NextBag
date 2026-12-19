@@ -106,6 +106,8 @@ final class PieceFinderModel {
         message = String(localized: "Add or check your Rebrickable key in Settings to see which of your sets have this piece.")
       } else if matches.isEmpty {
         message = Self.noMatchMessage(result, typed: typed)
+      } else if result.isIncomplete {
+        message = String(localized: "Rebrickable stopped answering before every set was checked, so more of your sets may have this piece. Try again in a minute.")
       }
     } catch {
       guard isCurrent(ticket) else { return }
@@ -122,6 +124,9 @@ final class PieceFinderModel {
       return typed
         ? String(localized: "Rebrickable doesn't know part \(result.searched[0].partNumber). Check the number and try again.")
         : String(localized: "Rebrickable doesn't know this piece. Try another photo, or type its part number.")
+    }
+    if result.isIncomplete {
+      return String(localized: "Rebrickable stopped answering before every set was checked, so this isn't a final answer. Try again in a minute.")
     }
     return String(localized: "None of your sets has this piece, in any color, as far as Rebrickable's parts lists show. Only sets with a set number are checked.")
   }

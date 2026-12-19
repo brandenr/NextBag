@@ -40,6 +40,8 @@ nonisolated struct PieceFinder: Sendable {
     var unknownPieces: [PieceGuess] = []
     /// The catalog isn't set up (no key), so some guesses weren't looked up.
     var needsCatalog = false
+    /// Rebrickable stopped answering partway, so some owned sets weren't checked.
+    var isIncomplete = false
   }
 
   init(catalog: any SetCatalog, maximumPieces: Int = 3, minimumConfidence: Double = 0.25) {
@@ -108,16 +110,18 @@ nonisolated struct PieceFinder: Sendable {
     var found: [(piece: PieceGuess, setNumbers: [String])] = []
     var unknown: [PieceGuess] = []
     var needsCatalog = false
+    var isIncomplete = false
     var firstFailure: (any Error)?
 
     lookups: for guess in searched {
       do {
-        let numbers = try await matcher.ownedSets(
+        let owned = try await matcher.ownedSets(
           containingPart: guess.partNumber,
           ownedSetNumbers: ownedSetNumbers,
           progress: progress
         )
-        found.append((guess, numbers))
+        found.append((guess, owned.setNumbers))
+        if owned.uncheckedCount > 0 { isIncomplete = true }
       } catch ServiceError.notFound {
         unknown.append(guess)
       } catch let error as ServiceError where error.isNotConfigured {
@@ -138,7 +142,8 @@ nonisolated struct PieceFinder: Sendable {
       searched: searched,
       matches: Self.combine(found),
       unknownPieces: unknown,
-      needsCatalog: needsCatalog
+      needsCatalog: needsCatalog,
+      isIncomplete: isIncomplete || firstFailure != nil
     )
   }
 

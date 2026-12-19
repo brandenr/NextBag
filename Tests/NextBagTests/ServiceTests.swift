@@ -32,7 +32,7 @@ private nonisolated struct FakeCatalog: PartialSetCatalog {
     let catalog = FakeCatalog(partsBySet: ["75316": ["3001"], "10230": ["3001", "3020"], "99999": ["3001"], "21129": ["3020"]])
     let matches = try await OwnedSetMatcher(catalog: catalog)
       .ownedSets(containingPart: "3001", ownedSetNumbers: ["75316", "10230", "21129"])
-    #expect(matches == ["10230", "75316"])
+    #expect(matches.setNumbers == ["10230", "75316"])
   }
 
   @Test func liveServicesNeedAKeyOnlyForTheCatalog() async {

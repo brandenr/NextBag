@@ -700,6 +700,8 @@
     "Rebrickable has no parts list for this set number." : {},
     "Rebrickable is busy. Try again in a minute." : {},
     "Rebrickable lists no parts for this set." : {},
+    "Rebrickable stopped answering before every set was checked, so more of your sets may have this piece. Try again in a minute." : {},
+    "Rebrickable stopped answering before every set was checked, so this isn't a final answer. Try again in a minute." : {},
     "Rebuild progress" : {},
     "Rebuilt" : {},
     "Recently worked on" : {},
