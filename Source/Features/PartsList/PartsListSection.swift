@@ -2,18 +2,6 @@ import Foundation
 import NextBagKit
 import SwiftUI
 
-/// Missing-piece marks on a parts list: what's marked now and how to save a
-/// change. Only an owned set has them.
-struct MissingPiecesMarking {
-  /// Reads the stored marks each time, so two quick changes in a row each
-  /// start from the latest marks rather than from the last redraw.
-  var current: () -> MissingParts
-  /// Saves new marks. False when the save failed.
-  var save: (MissingParts) -> Bool
-
-  var missing: MissingParts { current() }
-}
-
 /// Any set's parts list by its number: loads the list from the catalog when
 /// asked and shows it grouped (parts, then stickers, then printed parts).
 /// With `marking`, as on an owned set's page, the user can also mark how many
@@ -86,30 +74,10 @@ struct PartsListSection: View {
         switch loader.phase {
         case .idle:
           loadPrompt
-        case .loading:
-          HStack(spacing: 14) {
-            BrickBuildingIndicator()
-            Text("Loading the parts list…")
-              .font(.brick(.subheadline, weight: .semibold))
-              .foregroundStyle(BrickPalette.ink)
-          }
-          .padding(.vertical, 6)
         case .loaded:
           loadedSummary
-        case .failed:
-          if let message = loader.message {
-            Text(message)
-              .font(.callout)
-              .foregroundStyle(BrickPalette.inkSecondary)
-          }
-          if loader.needsCatalogKey {
-            NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
-          }
-          if hasSetNumber {
-            Button("Try Again", systemImage: "arrow.clockwise", action: load)
-              .buttonStyle(.brick(.yellow))
-              .padding(.vertical, 4)
-          }
+        case .loading, .failed:
+          CatalogListStatusRows(loader: loader, loadingTitle: "Loading the parts list…", canRetry: hasSetNumber, retry: load)
         }
       } else {
         loadPrompt

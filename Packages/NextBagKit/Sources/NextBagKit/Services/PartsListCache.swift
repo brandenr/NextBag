@@ -146,6 +146,10 @@ actor CachedPartsCatalog: SetCatalog {
     try await base.set(number: number)
   }
 
+  func minifigures(inSet setNumber: String) async throws -> [CatalogMinifigure] {
+    try await base.minifigures(inSet: setNumber)
+  }
+
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     try await base.sets(containingPart: partNumber)
   }

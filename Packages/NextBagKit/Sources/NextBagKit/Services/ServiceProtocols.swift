@@ -8,6 +8,9 @@ import Foundation
 public nonisolated protocol SetCatalog: Sendable {
   func set(number: String) async throws -> CatalogSet
   func parts(inSet setNumber: String) async throws -> [CatalogPart]
+  /// The minifigures that come with a set. Throws `ServiceError.notFound`
+  /// when the catalog doesn't know the set.
+  func minifigures(inSet setNumber: String) async throws -> [CatalogMinifigure]
   /// Sets that contain a part, ranked for suggestions: a catalog may look
   /// through only a part's commonest colors, so this isn't a full list.
   func sets(containingPart partNumber: String) async throws -> [CatalogSet]

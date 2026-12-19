@@ -106,6 +106,25 @@ public nonisolated struct CatalogPart: Hashable, Sendable, Codable {
   }
 }
 
+/// A minifigure that comes with a set, as the catalog lists it.
+public nonisolated struct CatalogMinifigure: Hashable, Sendable, Identifiable {
+  /// The catalog's number for the figure, such as "fig-000123".
+  public var figureNumber: String
+  public var name: String
+  /// How many of the figure come with the set.
+  public var quantity: Int
+  public var imageURL: URL?
+
+  public init(figureNumber: String, name: String, quantity: Int, imageURL: URL? = nil) {
+    self.figureNumber = figureNumber
+    self.name = name
+    self.quantity = quantity
+    self.imageURL = imageURL
+  }
+
+  public var id: String { figureNumber }
+}
+
 /// A building instructions booklet for a set.
 public nonisolated struct InstructionBooklet: Hashable, Sendable, Identifiable {
   public var title: String

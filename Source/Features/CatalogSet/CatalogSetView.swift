@@ -59,6 +59,7 @@ struct CatalogSetView: View {
       StoreLinksSection(setNumber: catalogSet.setNumber, name: catalogSet.name)
     } trailing: {
       InstructionsSection(setNumber: catalogSet.setNumber, onOpen: { openBooklet = $0 })
+      MinifiguresSection(setNumber: catalogSet.setNumber)
       PartsListSection(setNumber: catalogSet.setNumber)
     }
     .navigationTitle(catalogSet.name)

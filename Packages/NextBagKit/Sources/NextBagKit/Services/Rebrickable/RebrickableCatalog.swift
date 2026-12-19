@@ -93,6 +93,19 @@ actor RebrickableCatalog: SetCatalog {
     return result
   }
 
+  func minifigures(inSet setNumber: String) async throws -> [CatalogMinifigure] {
+    guard let number = SetDetailsDraft.catalogSetNumber(setNumber) else { throw ServiceError.notFound }
+    let figures: [RBSetMinifig] = try await allPages("sets/\(number)/minifigs/", maxPages: 1)
+    return figures.map { figure in
+      CatalogMinifigure(
+        figureNumber: figure.setNum,
+        name: figure.setName,
+        quantity: figure.quantity,
+        imageURL: figure.setImgUrl.flatMap(URL.init(string:))
+      )
+    }
+  }
+
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     let partNum = try await catalogPartNumber(for: partNumber)
     let colors: [RBPartColor] = try await allPages("parts/\(partNum)/colors/", maxPages: 2)
@@ -295,6 +308,15 @@ nonisolated struct RBColor: Decodable, Sendable {
   var name: String
   var rgb: String?
   var isTrans: Bool?
+}
+
+/// One minifigure in a set's list. Rebrickable files minifigures like sets,
+/// so the figure's number and name come as `set_num` and `set_name`.
+nonisolated struct RBSetMinifig: Decodable, Sendable {
+  var setNum: String
+  var setName: String
+  var quantity: Int
+  var setImgUrl: String?
 }
 
 nonisolated struct RBSetPart: Decodable, Sendable {

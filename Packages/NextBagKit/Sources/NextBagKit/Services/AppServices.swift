@@ -60,6 +60,10 @@ nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRe
     throw ServiceError.notConfigured(feature: "Parts lists")
   }
 
+  func minifigures(inSet setNumber: String) async throws -> [CatalogMinifigure] {
+    throw ServiceError.notConfigured(feature: "Minifigures")
+  }
+
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
     throw ServiceError.notConfigured(feature: "Part lookup")
   }

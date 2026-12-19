@@ -29,6 +29,7 @@ private nonisolated final class SearchCatalog: SetCatalog, @unchecked Sendable {
 
   func set(number: String) async throws -> CatalogSet { throw ServiceError.notFound }
   func parts(inSet setNumber: String) async throws -> [CatalogPart] { [] }
+  func minifigures(inSet setNumber: String) async throws -> [CatalogMinifigure] { [] }
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] { [] }
 
   func searchSets(_ query: CatalogQuery) async throws -> CatalogPage {

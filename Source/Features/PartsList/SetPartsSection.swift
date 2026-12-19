@@ -1,6 +1,4 @@
-import Foundation
 import NextBagKit
-import OSLog
 import SwiftData
 import SwiftUI
 
@@ -16,23 +14,7 @@ struct SetPartsSection: View {
   var body: some View {
     PartsListSection(
       setNumber: set.setNumber,
-      marking: MissingPiecesMarking(current: { set.missingParts }, save: saveMissing)
+      marking: .stored(in: set, at: \.missingParts, context: modelContext)
     )
-  }
-
-  /// Saves new missing counts. On failure puts back only this change: a
-  /// rollback would also throw away the page's unsaved notes.
-  private func saveMissing(_ missing: MissingParts) -> Bool {
-    let before = set.missingParts
-    set.missingParts = missing
-    do {
-      try modelContext.save()
-      return true
-    } catch {
-      Logger(subsystem: "com.goplaysoftware.nextbag", category: "Store")
-        .error("Saving missing pieces failed: \(error.localizedDescription, privacy: .public)")
-      set.missingParts = before
-      return false
-    }
   }
 }

@@ -33,6 +33,7 @@ struct SetDetailView: View {
     } trailing: {
       photosSection
       instructionsSection
+      SetMinifiguresSection(set: set)
       SetPartsSection(set: set)
     }
     .navigationTitle(set.name)
