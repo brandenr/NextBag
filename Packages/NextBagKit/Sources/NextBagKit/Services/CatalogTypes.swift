@@ -76,8 +76,8 @@ public nonisolated struct CatalogPage: Hashable, Sendable {
 }
 
 /// One line of a set's parts list. Stickers and printed pieces are parts too.
-public nonisolated struct CatalogPart: Hashable, Sendable {
-  public nonisolated enum Kind: String, Hashable, Sendable {
+public nonisolated struct CatalogPart: Hashable, Sendable, Codable {
+  public nonisolated enum Kind: String, Hashable, Sendable, Codable {
     case brick, sticker, printed, minifigure, other
   }
 

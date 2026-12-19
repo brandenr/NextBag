@@ -55,8 +55,13 @@ actor RebrickableCatalog: SetCatalog {
 
   func parts(inSet setNumber: String) async throws -> [CatalogPart] {
     let number = setNumber.contains("-") ? setNumber : "\(setNumber)-1"
-    let lines: [RBSetPart] = try await allPages("sets/\(number)/parts/", maxPages: 5)
-    return lines.filter { !$0.isSpare }.map { line in
+    // Minifigure parts (heads, torsos, hair) are left out unless asked for.
+    let lines: [RBSetPart] = try await allPages(
+      "sets/\(number)/parts/",
+      maxPages: 5,
+      query: [URLQueryItem(name: "inc_minifig_parts", value: "1")]
+    )
+    let parts = lines.filter { !$0.isSpare }.map { line in
       CatalogPart(
         partNumber: line.part.partNum,
         name: line.part.name,
@@ -68,10 +73,28 @@ actor RebrickableCatalog: SetCatalog {
         isTransparent: line.color?.isTrans ?? false
       )
     }
+    return Self.combiningRepeats(parts)
+  }
+
+  /// A part in one color can come twice, loose and in a minifigure; one
+  /// line each, with the quantities added, keeps the list's lines unique.
+  static func combiningRepeats(_ parts: [CatalogPart]) -> [CatalogPart] {
+    var index: [String: Int] = [:]
+    var result: [CatalogPart] = []
+    for part in parts {
+      let key = "\(part.partNumber)\t\(part.color ?? "")"
+      if let existing = index[key] {
+        result[existing].quantity += part.quantity
+      } else {
+        index[key] = result.count
+        result.append(part)
+      }
+    }
+    return result
   }
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
-    let partNum = try await rebrickablePartNumber(for: partNumber)
+    let partNum = try await catalogPartNumber(for: partNumber)
     let colors: [RBPartColor] = try await allPages("parts/\(partNum)/colors/", maxPages: 2)
     let topColors = colors.sorted { $0.numSets > $1.numSets }.prefix(colorsPerPart)
     var seen = Set<String>()
@@ -112,11 +135,9 @@ actor RebrickableCatalog: SetCatalog {
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
-  // MARK: Helpers
-
   /// Brickognize names parts by their BrickLink number. Rebrickable mostly
   /// uses the same number; where it doesn't, look the BrickLink one up.
-  private func rebrickablePartNumber(for partNumber: String) async throws -> String {
+  func catalogPartNumber(for partNumber: String) async throws -> String {
     do {
       let part: RBPart = try await get("parts/\(partNumber)/")
       return part.partNum
@@ -126,6 +147,8 @@ actor RebrickableCatalog: SetCatalog {
       return first.partNum
     }
   }
+
+  // MARK: Helpers
 
   private func catalogSet(_ set: RBSet) async throws -> CatalogSet {
     CatalogSet(
@@ -186,14 +209,18 @@ actor RebrickableCatalog: SetCatalog {
 
   /// Reads a list, following Rebrickable's `next` page up to `maxPages`
   /// pages of 1,000, so long lists aren't cut off at the first page.
-  private func allPages<Item: Decodable & Sendable>(_ path: String, maxPages: Int) async throws -> [Item] {
-    let size = URLQueryItem(name: "page_size", value: "1000")
-    var page: RBPage<Item> = try await get(path, query: [size])
+  private func allPages<Item: Decodable & Sendable>(
+    _ path: String,
+    maxPages: Int,
+    query: [URLQueryItem] = []
+  ) async throws -> [Item] {
+    let first = query + [URLQueryItem(name: "page_size", value: "1000")]
+    var page: RBPage<Item> = try await get(path, query: first)
     var items = page.results
     var number = 1
     while page.next != nil, number < maxPages {
       number += 1
-      page = try await get(path, query: [size, URLQueryItem(name: "page", value: String(number))])
+      page = try await get(path, query: first + [URLQueryItem(name: "page", value: String(number))])
       items += page.results
     }
     return items

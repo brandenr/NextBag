@@ -35,7 +35,9 @@ public nonisolated struct AppServices: Sendable {
   public static func live(rebrickableKey: String, bricksetKey: String = "", http: any HTTPClient = AppServices.liveHTTP) -> AppServices {
     let rebrickable = rebrickableKey.trimmingCharacters(in: .whitespacesAndNewlines)
     let brickset = bricksetKey.trimmingCharacters(in: .whitespacesAndNewlines)
-    let catalog: any SetCatalog = rebrickable.isEmpty ? UnconfiguredService() : RebrickableCatalog(apiKey: rebrickable, http: http)
+    let catalog: any SetCatalog = rebrickable.isEmpty
+      ? UnconfiguredService()
+      : CachedPartsCatalog(base: RebrickableCatalog(apiKey: rebrickable, http: http), cache: .shared)
     let instructions: any InstructionsProvider = brickset.isEmpty ? UnconfiguredService() : BricksetInstructions(apiKey: brickset, http: http)
     let prices: any PriceProvider = brickset.isEmpty ? UnconfiguredService() : BricksetRetailPrices(apiKey: brickset, http: http)
     return AppServices(
@@ -59,6 +61,10 @@ nonisolated struct UnconfiguredService: SetCatalog, InstructionsProvider, PartRe
   }
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
+    throw ServiceError.notConfigured(feature: "Part lookup")
+  }
+
+  func catalogPartNumber(for partNumber: String) async throws -> String {
     throw ServiceError.notConfigured(feature: "Part lookup")
   }
 
