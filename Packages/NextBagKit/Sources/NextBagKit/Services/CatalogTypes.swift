@@ -1,7 +1,7 @@
 import Foundation
 
 /// A set as a catalog (Rebrickable, Brickset) describes it.
-public nonisolated struct CatalogSet: Hashable, Sendable {
+public nonisolated struct CatalogSet: Hashable, Sendable, Codable {
   public var setNumber: String
   public var name: String
   public var theme: String

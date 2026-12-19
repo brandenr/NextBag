@@ -43,5 +43,14 @@ nonisolated struct NextBagShortcuts: AppShortcutsProvider {
       shortTitle: "Open Set",
       systemImageName: "square.stack.3d.up"
     )
+    AppShortcut(
+      intent: FindCatalogSetIntent(),
+      phrases: [
+        "Find a set in \(.applicationName)",
+        "Search for a set in \(.applicationName)",
+      ],
+      shortTitle: "Find a Set",
+      systemImageName: "magnifyingglass"
+    )
   }
 }

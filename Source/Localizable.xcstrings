@@ -350,6 +350,28 @@
         }
       }
     },
+    "%lld sets in Spotlight" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set in Spotlight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets in Spotlight"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld sets the catalogs had nothing more for are skipped for up to a month." : {
       "localizations" : {
         "en" : {
@@ -475,6 +497,7 @@
       }
     },
     "Adding sets" : {},
+    "Adding sets to Spotlight…" : {},
     "Adds the set to your sets and takes it off your wishlist" : {},
     "All Themes" : {},
     "Already added" : {},
@@ -792,6 +815,7 @@
     "Shares your wishlist as a list with a store link for each set" : {},
     "Show" : {},
     "Show All %lld" : {},
+    "Show All LEGO Sets in Spotlight" : {},
     "Show All Sets" : {},
     "Show Fewer" : {},
     "Show missing only" : {},
@@ -807,6 +831,7 @@
     "Sort and Filter" : {},
     "Sort by" : {},
     "Spill Bricks" : {},
+    "Spotlight" : {},
     "Standard" : {},
     "Start counting bags" : {},
     "Start from a photo" : {},
@@ -841,6 +866,7 @@
     "The first pages had no sets to show. Load the next ones to keep looking." : {},
     "The first search reads each set's parts list, so it takes a while. Later ones are quick." : {},
     "The instructions couldn't be loaded this time. Try again." : {},
+    "The list of sets couldn't be downloaded. Next Bag tries again the next time it opens." : {},
     "The lookup didn't work this time. Try again." : {},
     "The lookup service is busy. Try again in a minute." : {},
     "The minifigures couldn't be loaded this time. Try again." : {},
@@ -899,6 +925,7 @@
     "Working" : {},
     "Year" : {},
     "Your Collection" : {},
+    "Your sets always show in Spotlight, first. With this on, every other LEGO set shows too, and opens its page here. The list comes from Rebrickable and is checked once a week." : {},
     "Your sets are coming from iCloud. They'll appear here as they arrive." : {},
     "Your sets couldn't be read, so nothing was imported. Try again." : {},
     "e.g. Blue bin 3" : {},

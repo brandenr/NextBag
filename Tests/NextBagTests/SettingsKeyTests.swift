@@ -15,5 +15,6 @@ struct SettingsKeyTests {
     #expect(SettingsKey.catalogLookupUnfilled == "catalogLookupUnfilled")
     #expect(SettingsKey.wishlistSortOrder == "wishlistSortOrder")
     #expect(SettingsKey.retailPriceCache == "retailPriceCache")
+    #expect(SettingsKey.catalogSpotlightEnabled == "catalogSpotlightEnabled")
   }
 }

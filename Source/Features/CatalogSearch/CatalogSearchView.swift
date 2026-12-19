@@ -25,8 +25,13 @@ struct CatalogSearchView: View {
   @State private var path: [CatalogSet] = []
   @FocusState private var isSearchFocused: Bool
 
-  init(onSelect: ((LegoSet) -> Void)? = nil) {
+  /// - Parameter initialText: Words to search for as the sheet opens, such
+  ///   as those handed over by "Find a set in Next Bag".
+  init(initialText: String = "", onSelect: ((LegoSet) -> Void)? = nil) {
     self.onSelect = onSelect
+    let model = CatalogSearchModel()
+    model.text = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
+    _model = State(initialValue: model)
   }
 
   /// The settings' services pick up a key added while the sheet is open.

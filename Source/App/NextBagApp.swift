@@ -19,6 +19,8 @@ struct NextBagApp: App {
   /// Takes what Siri, Shortcuts, Spotlight and Visual Intelligence open to the window.
   @State private var setNavigator: SetNavigator
   private let spotlightIndexer: SetSpotlightIndexer?
+  /// Every LEGO set in Spotlight, when that's on in Settings.
+  @State private var catalogSpotlight: CatalogSpotlightIndexer?
   private let wishlistMerger: WishlistSyncMerger
 
   init() {
@@ -39,13 +41,19 @@ struct NextBagApp: App {
     // UI tests use a throwaway store that Spotlight must never show.
     if UITestingLaunch.isActive {
       spotlightIndexer = nil
+      _catalogSpotlight = State(initialValue: nil)
     } else {
+      let catalog = CatalogSpotlightIndexer(container: store.container)
       let indexer = SetSpotlightIndexer(container: store.container) {
         // Siri learns new set names for the phrases from the same change.
         NextBagShortcuts.updateAppShortcutParameters()
+        // A set added or removed leaves or rejoins the catalog's part of Spotlight.
+        catalog.ownedSetsChanged()
       }
       indexer.start()
+      catalog.start()
       spotlightIndexer = indexer
+      _catalogSpotlight = State(initialValue: catalog)
     }
   }
 
@@ -61,6 +69,7 @@ struct NextBagApp: App {
         .environment(syncMonitor)
         .environment(setNavigator)
         .environment(retailPrices)
+        .environment(catalogSpotlight)
     }
     .modelContainer(store.container)
     .commands { CollectionCommands() }
@@ -82,6 +91,7 @@ struct NextBagApp: App {
         .environment(serviceSettings)
         .environment(pictureBackfill)
         .environment(syncMonitor)
+        .environment(catalogSpotlight)
     }
     .modelContainer(store.container)
     #endif

@@ -25,4 +25,7 @@ public nonisolated enum SettingsKey {
   /// LEGO.com prices looked up from Brickset, per set and region, with when
   /// (`RetailPriceCache`).
   public static let retailPriceCache = "retailPriceCache"
+  /// Whether Spotlight shows every LEGO set, not only owned ones
+  /// (`CatalogSpotlightIndexer`). Off by default.
+  public static let catalogSpotlightEnabled = "catalogSpotlightEnabled"
 }
