@@ -33,7 +33,8 @@ public final class LegoSet {
   /// When the rebuild last moved forward or the build log changed. Nil
   /// until then; the "Recently worked on" order falls back to `dateAdded`.
   public var lastWorkedOn: Date?
-  /// `MissingParts` as text. Read and write it through `missingParts`.
+  /// `MissingParts` as text. Read and write it through `missingParts`, which
+  /// keeps `missingPartList` in step.
   public var missingPartsRaw: String = ""
   /// `MissingMinifigures` as text. Read and write it through
   /// `missingMinifigures`. Added in schema version 4.
@@ -44,6 +45,14 @@ public final class LegoSet {
   /// When instructions were last looked up, so a fill doesn't ask again
   /// for a set that has none. Nil means never.
   public var instructionsCheckedAt: Date?
+  /// Typed copies of the three text lists above, added in schema version 5
+  /// (issue 38). The accessors write both, but read the text: builds before
+  /// version 5 still write only the text, so it's the copy every device
+  /// agrees on. A later build reads these once every device writes them.
+  /// See `syncTypedLists()`.
+  public var missingPartList: [MissingPartCount]?
+  public var missingMinifigureList: [MissingPartCount]?
+  public var instructionBooklets: [InstructionBooklet]?
 
   @Relationship(deleteRule: .cascade, inverse: \SetPhoto.legoSet)
   public var photos: [SetPhoto]? = []
@@ -85,6 +94,7 @@ public final class LegoSet {
     set {
       let encoded = newValue.encoded
       if encoded != missingPartsRaw { missingPartsRaw = encoded }
+      syncMissingPartList()
     }
   }
 
@@ -94,6 +104,7 @@ public final class LegoSet {
     set {
       let encoded = newValue.encoded
       if encoded != missingMinifiguresRaw { missingMinifiguresRaw = encoded }
+      syncMissingMinifigureList()
     }
   }
 
@@ -144,6 +155,7 @@ public final class LegoSet {
     if figures != missingMinifigures { missingMinifigures = figures }
     if instructionsRaw.isEmpty, !other.instructionsRaw.isEmpty {
       instructionsRaw = other.instructionsRaw
+      syncInstructionBooklets()
       instructionsCheckedAt = other.instructionsCheckedAt
     } else if instructionsCheckedAt == nil {
       instructionsCheckedAt = other.instructionsCheckedAt
@@ -156,13 +168,17 @@ public final class LegoSet {
   /// can be looked up for the new number.
   public func clearSavedInstructions() {
     if !instructionsRaw.isEmpty { instructionsRaw = "" }
+    syncInstructionBooklets()
     if instructionsCheckedAt != nil { instructionsCheckedAt = nil }
   }
 
   /// The instruction booklets saved with the set.
   public var savedBooklets: [InstructionBooklet] {
     get { InstructionBooklet.decodeList(instructionsRaw) }
-    set { instructionsRaw = InstructionBooklet.encodeList(newValue) }
+    set {
+      instructionsRaw = InstructionBooklet.encodeList(newValue)
+      syncInstructionBooklets()
+    }
   }
 
   /// Build log entries newest first.

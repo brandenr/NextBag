@@ -105,6 +105,7 @@ struct SetDetailView: View {
       // Put back only these fields: a rollback would also throw away notes
       // typed on this page that aren't saved yet.
       set.instructionsRaw = rawBefore
+      set.syncTypedLists()
       set.instructionsCheckedAt = checkedBefore
     }
   }

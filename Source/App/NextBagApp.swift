@@ -80,6 +80,8 @@ struct NextBagApp: App {
       SeedImporter.mergeSeededDuplicates(store.container.mainContext)
       // So can wishlist sets added on two devices before they synced.
       Wishlist.mergeDuplicates(store.container.mainContext)
+      // Sets changed by builds before schema version 5 have only the text lists.
+      LegoSet.syncTypedLists(in: store.container.mainContext)
       // A key entered on another device arrives through iCloud Keychain.
       serviceSettings.reloadFromKeychain()
       // A long-lived session still gets the weekly check of every set.

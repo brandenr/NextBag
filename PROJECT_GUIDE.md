@@ -36,7 +36,9 @@ got. It is one native SwiftUI app for iPhone, iPad and Mac.
 |---|---|
 | `Packages/NextBagKit/Package.swift` | The local package: library `NextBagKit` (iOS and macOS 26), the app's Swift settings, its own `Resources/Localizable.xcstrings` |
 | `Source/App/NextBagApp.swift` | App entry, CloudKit-backed SwiftData container opened through the migration plan, duplicate merge and Keychain reload on activation, Mac Settings window, menu commands |
-| `Kit/Models/NextBagSchema.swift` | `NextBagSchemaV1` and `NextBagSchemaV2` (frozen copies of the models as they shipped; V2 added bags, storage spot, missing parts, build log, saved instructions), `NextBagSchemaV3` (frozen: adds the wishlist), `NextBagSchemaV4` (current: adds `LegoSet.missingMinifiguresRaw`, issue 37), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
+| `Kit/Models/NextBagSchema.swift` | `NextBagSchemaV1` (frozen copy of the models as they first shipped), `NextBagSchemaV5` (current: adds the typed lists, issue 38), `NextBagMigrationPlan` and `NextBagStore.schema` (how to add a model version) |
+| `Kit/Models/NextBagSchemaHistory.swift` | Frozen `NextBagSchemaV2` (bags, storage spot, missing parts, build log, saved instructions), `NextBagSchemaV3` (the wishlist) and `NextBagSchemaV4` (`LegoSet.missingMinifiguresRaw`, issue 37) |
+| `Kit/Models/LegoSet+TypedLists.swift` | Keeps the typed lists (`missingPartList`, `missingMinifigureList`, `instructionBooklets`) in step with the text they copy; synced for every set when the app becomes active |
 | `Kit/Services/SyncMonitor.swift` | `SyncActivity` (pure iCloud sync state, tested) and `SyncMonitor`, which feeds it from the store's sync events and publishes `status` only when what's shown changes |
 | `Kit/Models/LegoSet.swift` | `LegoSet` and `SetPhoto` models; bag counting (`setBagCount`, `setBagsDone`), `missingParts`, `missingMinifigures`, `savedBooklets`, `lastWorkedOn` |
 | `Kit/Models/BuildLogEntry.swift`, `MissingParts.swift`, `MissingMinifigures.swift` | Build log entries (dated note and optional photo), the missing-pieces list stored as text on the set, and the missing minifigures, stored in the same text format with no color |
@@ -195,7 +197,17 @@ features. In this repo that means:
   the progress bar and the rebuild counts, and sort into "Still built" after
   the rebuild stages. Their `buildProgress` is kept, so switching a set back
   to a project restores it. Ask `SetOrganizer.stage(of:)` rather than
-  `BuildStatus(progress:)` wherever the kind matters.
+  `BuildStatus(progress:)` wherever the kind matters. The kind stays stored as
+  text, not a typed field: a kind added by a newer build must survive on an
+  older one, and an enum field can't hold a value its build doesn't know.
+- Missing parts, missing minifigures and saved instructions are stored twice:
+  as text (`missingPartsRaw`, `missingMinifiguresRaw`, `instructionsRaw`) and
+  as typed lists (schema version 5, issue 38). Read and write them through
+  `missingParts`, `missingMinifigures` and `savedBooklets`, which write both
+  and read the text, because builds before version 5 write only the text. After
+  setting a `…Raw` field directly, call `syncTypedLists()`. Once every device
+  runs a version 5 build, a later build reads the typed lists and stops writing
+  the text (issue 59).
 - Photos are `SetPhoto` rows with `.externalStorage` data and cascade-delete
   with their set.
 - A photo's role comes from its caption (`SetPictureRules`): the app writes
@@ -340,6 +352,8 @@ by hand, so the look and motion stay consistent:
    Done: Visual Intelligence camera and screenshot lookup (issue 47).
    Done: each set's minifigures, with the ones no longer there marked
    (issue 37, schema version 4).
+   Done: typed copies of a set's text lists, written alongside the text
+   (issue 38, schema version 5).
    Done: every LEGO set in Spotlight, owned ones first, and "Find a set in
    Next Bag" (issue 46).
    Later: widgets ("Next up", reusing `SetEntity`) and a Live Activity (need a widget extension,

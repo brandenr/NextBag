@@ -126,7 +126,7 @@ public nonisolated struct CatalogMinifigure: Hashable, Sendable, Identifiable {
 }
 
 /// A building instructions booklet for a set.
-public nonisolated struct InstructionBooklet: Hashable, Sendable, Identifiable {
+public nonisolated struct InstructionBooklet: Hashable, Sendable, Identifiable, Codable {
   public var title: String
   public var pdfURL: URL
 

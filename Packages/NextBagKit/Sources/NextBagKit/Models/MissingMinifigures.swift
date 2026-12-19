@@ -16,8 +16,16 @@ public nonisolated struct MissingMinifigures: Equatable, Sendable {
     counts = MissingParts(encoded: encoded)
   }
 
+  /// The list from typed entries (issue 38).
+  public init(entries: [MissingPartCount]) {
+    counts = MissingParts(entries: entries)
+  }
+
   /// The stored text, the same for the same list.
   public var encoded: String { counts.encoded }
+
+  /// One entry for each figure, with no color, for storing typed.
+  public var entries: [MissingPartCount] { counts.entries }
 
   public var isEmpty: Bool { counts.isEmpty }
 

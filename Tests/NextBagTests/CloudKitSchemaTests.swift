@@ -61,7 +61,7 @@ struct CloudKitSchemaTests {
   /// version 2's sets, photos and log entries, and today's wishlist.
   @Test func versionThreeIsFrozen() throws {
     let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV3.models))
-    let live = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV4.models))
+    let live = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV5.models))
     let two = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
     #expect(frozen.entityVersionHashesByName["LegoSet"] == two.entityVersionHashesByName["LegoSet"])
     for name in ["SetPhoto", "BuildLogEntry", "WishlistItem"] {
@@ -86,6 +86,40 @@ struct CloudKitSchemaTests {
     #expect(oldFields.isSubset(of: newFields))
   }
 
+  /// Version 4's frozen copies must match the models that shipped in it:
+  /// today's photos, log entries and wishlist (version 5 only changes sets).
+  @Test func versionFourIsFrozen() throws {
+    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV4.models))
+    let live = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV5.models))
+    for name in ["SetPhoto", "BuildLogEntry", "WishlistItem"] {
+      #expect(frozen.entityVersionHashesByName[name] == live.entityVersionHashesByName[name], "\(name) changed")
+    }
+  }
+
+  /// Version 5 only adds the typed lists to a set, so every other model
+  /// keeps its shape and older builds keep syncing.
+  @Test func versionFiveOnlyAddsTypedLists() throws {
+    let four = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV4.models))
+    let five = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV5.models))
+    var unchanged = five.entityVersionHashesByName
+    unchanged.removeValue(forKey: "LegoSet")
+    var before = four.entityVersionHashesByName
+    before.removeValue(forKey: "LegoSet")
+    #expect(unchanged == before)
+
+    let oldSet = try #require(four.entitiesByName["LegoSet"])
+    let newSet = try #require(five.entitiesByName["LegoSet"])
+    let added = Set(newSet.attributesByName.keys).subtracting(oldSet.attributesByName.keys)
+    #expect(added == ["missingPartList", "missingMinifigureList", "instructionBooklets"])
+    for (name, attribute) in oldSet.attributesByName {
+      #expect(newSet.attributesByName[name]?.attributeType == attribute.attributeType, "\(name) changed")
+    }
+    // CloudKit needs every new field optional.
+    for name in added {
+      #expect(newSet.attributesByName[name]?.isOptional == true, "\(name) isn't optional")
+    }
+  }
+
   /// A store made by a version 2 build opens as the newest version with its sets.
   @Test func aVersionTwoStoreOpensAsTheNewestVersion() throws {
     let folder = URL.temporaryDirectory.appending(path: "NextBagMigration-\(UUID().uuidString)")
@@ -108,6 +142,11 @@ struct CloudKitSchemaTests {
     #expect(sets.first?.photos?.count == 1)
     #expect(sets.first?.logEntries?.count == 1)
     #expect(sets.first?.missingMinifigures.isEmpty == true)
+    #expect(sets.first?.missingPartList == nil)
+
+    LegoSet.syncTypedLists(in: context)
+    #expect(sets.first?.missingPartList == [])
+    #expect(sets.first?.instructionBooklets == [])
 
     context.insert(WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars"))
     try context.save()
