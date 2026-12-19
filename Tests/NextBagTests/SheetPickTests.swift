@@ -5,8 +5,11 @@ import Testing
 /// page never pushes mid-dismissal (which left a blank title on iPhone).
 struct SheetPickTests {
   /// Closes the sheet and waits for what the pick hands on, giving up
-  /// after `limit` so a pick that never comes doesn't hang the test.
-  private func handOff(from pick: SheetPick<String>, limit: Duration = .seconds(2)) async -> String? {
+  /// after `limit` so a pick that never comes doesn't hang the test. The
+  /// limit is generous because the hand-off runs on the main actor, which
+  /// other suites' store tests can keep busy for seconds on CI; a pick that
+  /// arrives returns at once.
+  private func handOff(from pick: SheetPick<String>, limit: Duration = .seconds(10)) async -> String? {
     var opened: String?
     pick.sheetClosed { opened = $0 }
     let deadline = ContinuousClock.now + limit

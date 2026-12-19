@@ -1,7 +1,8 @@
 import Foundation
 
 /// The pieces a set is missing, by part and color, with how many of each.
-/// Stored on `LegoSet` as plain text (`missingPartsRaw`) so it syncs through
+/// Stored on `LegoSet` as plain text (`missingPartsRaw`), and since schema
+/// version 5 also as `missingPartList`. The text syncs through
 /// CloudKit with no new record type and old builds simply ignore it.
 public nonisolated struct MissingParts: Equatable, Sendable {
   /// One part in one color. An empty color means the catalog gave none.
@@ -23,13 +24,29 @@ public nonisolated struct MissingParts: Equatable, Sendable {
 
   public init() {}
 
+  /// The list from typed entries, as `entries` gives them.
+  public init(entries: [MissingPartCount]) {
+    for entry in entries where entry.count > 0 {
+      let key = Key(partNumber: entry.partNumber, color: entry.color)
+      guard !key.partNumber.isEmpty else { continue }
+      counts[key, default: 0] += entry.count
+    }
+  }
+
+  /// One entry for each part and color, sorted like `encoded`, for storing
+  /// typed (issue 38).
+  public var entries: [MissingPartCount] {
+    counts.keys.sorted().map { MissingPartCount(partNumber: $0.partNumber, color: $0.color, count: counts[$0, default: 0]) }
+  }
+
   /// Reads the stored text: one part per line, "part<TAB>color<TAB>count".
   /// Lines it can't read are skipped rather than failing the whole list.
   public init(encoded: String) {
     for line in encoded.split(whereSeparator: \.isNewline) {
       let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-      guard fields.count == 3, let count = Int(fields[2]), count > 0, !fields[0].isEmpty else { continue }
+      guard fields.count == 3, let count = Int(fields[2]), count > 0 else { continue }
       let key = Key(partNumber: String(fields[0]), color: String(fields[1]))
+      guard !key.partNumber.isEmpty else { continue }
       counts[key, default: 0] += count
     }
   }
@@ -77,5 +94,22 @@ public nonisolated struct MissingParts: Equatable, Sendable {
   /// Tabs and line breaks would break the stored text, so they become spaces.
   fileprivate static func clean(_ text: String) -> String {
     text.replacing(/[\t\r\n]+/, with: " ").trimmingCharacters(in: .whitespaces)
+  }
+}
+
+/// How many of one part, in one color, a set is missing: one stored entry
+/// of `MissingParts` (and of `MissingMinifigures`, with no color).
+/// Stored with sets since schema version 5: add only optional properties,
+/// or builds without them can't read what newer ones saved.
+public nonisolated struct MissingPartCount: Codable, Hashable, Sendable {
+  public var partNumber: String
+  /// Empty when the catalog gave none, or for a minifigure.
+  public var color: String
+  public var count: Int
+
+  public init(partNumber: String, color: String, count: Int) {
+    self.partNumber = partNumber
+    self.color = color
+    self.count = count
   }
 }

@@ -36,5 +36,6 @@ struct SavedSetState {
     // A changed set number clears saved instructions; put them back too.
     set.instructionsRaw = instructionsRaw
     set.instructionsCheckedAt = instructionsCheckedAt
+    set.syncTypedLists()
   }
 }
