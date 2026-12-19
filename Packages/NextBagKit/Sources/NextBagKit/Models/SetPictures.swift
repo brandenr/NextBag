@@ -151,7 +151,7 @@ extension LegoSet: CatalogPictureTarget {
     let before = (pieceCount, name, theme, instructionsRaw, instructionsCheckedAt)
     func restore() {
       (pieceCount, name, theme, instructionsRaw, instructionsCheckedAt) = before
-      syncInstructionBooklets()
+      syncTypedLists()
     }
     var changed = false
     if let details = fill.details {

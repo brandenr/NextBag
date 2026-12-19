@@ -127,7 +127,7 @@ struct CloudKitSchemaTests {
     defer { try? FileManager.default.removeItem(at: folder) }
     let storeURL = folder.appending(path: "NextBag.store")
 
-    try makeVersionTwoStore(at: storeURL)
+    try makeOldStore(at: storeURL, models: NextBagSchemaV2.models)
 
     let schema = NextBagStore.schema
     let container = try ModelContainer(
@@ -153,12 +153,44 @@ struct CloudKitSchemaTests {
     #expect(try context.fetchCount(FetchDescriptor<WishlistItem>()) == 1)
   }
 
-  /// Writes a store with version 2's model, as those builds did. It uses
+  /// A store made by a version 4 build (the latest TestFlight builds before
+  /// the typed lists) opens as the newest version, and the typed lists fill
+  /// in from the text.
+  @Test func aVersionFourStoreOpensAndFillsTheTypedLists() throws {
+    let folder = URL.temporaryDirectory.appending(path: "NextBagMigration-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let storeURL = folder.appending(path: "NextBag.store")
+
+    try makeOldStore(at: storeURL, models: NextBagSchemaV4.models, missingMinifigures: "fig-1\t\t2")
+
+    let schema = NextBagStore.schema
+    let container = try ModelContainer(
+      for: schema,
+      migrationPlan: NextBagMigrationPlan.self,
+      configurations: ModelConfiguration(schema: schema, url: storeURL, cloudKitDatabase: .none)
+    )
+    let context = container.mainContext
+    let set = try #require(try context.fetch(FetchDescriptor<LegoSet>()).first)
+    #expect(set.missingMinifigures.count(for: "fig-1") == 2)
+    #expect(set.missingMinifigureList == nil)
+
+    LegoSet.syncTypedLists(in: context)
+    #expect(set.missingMinifigureList == [MissingPartCount(partNumber: "fig-1", color: "", count: 2)])
+    #expect(set.missingPartList == [])
+    #expect(!context.hasChanges)
+  }
+
+  /// Writes a store with an older version's model, as those builds did. It uses
   /// Core Data objects, not the frozen classes, because making instances of
   /// a second class for the same entity can upset other tests running at
   /// the same time.
-  private func makeVersionTwoStore(at url: URL) throws {
-    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
+  private func makeOldStore(
+    at url: URL,
+    models: [any PersistentModel.Type],
+    missingMinifigures: String? = nil
+  ) throws {
+    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: models))
     let model = try #require(frozen.copy() as? NSManagedObjectModel)
     for entity in model.entities {
       entity.managedObjectClassName = NSStringFromClass(NSManagedObject.self)
@@ -173,6 +205,9 @@ struct CloudKitSchemaTests {
       set.setValue("70708-1", forKey: "setNumber")
       set.setValue("Hive Crawler", forKey: "name")
       set.setValue(4, forKey: "bagCount")
+      if let missingMinifigures {
+        set.setValue(missingMinifigures, forKey: "missingMinifiguresRaw")
+      }
       let photo = NSEntityDescription.insertNewObject(forEntityName: "SetPhoto", into: context)
       photo.setValue(Data([0xFF, 0xD8]), forKey: "imageData")
       photo.setValue(set, forKey: "legoSet")

@@ -44,8 +44,9 @@ public nonisolated struct MissingParts: Equatable, Sendable {
   public init(encoded: String) {
     for line in encoded.split(whereSeparator: \.isNewline) {
       let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-      guard fields.count == 3, let count = Int(fields[2]), count > 0, !fields[0].isEmpty else { continue }
+      guard fields.count == 3, let count = Int(fields[2]), count > 0 else { continue }
       let key = Key(partNumber: String(fields[0]), color: String(fields[1]))
+      guard !key.partNumber.isEmpty else { continue }
       counts[key, default: 0] += count
     }
   }
@@ -98,6 +99,8 @@ public nonisolated struct MissingParts: Equatable, Sendable {
 
 /// How many of one part, in one color, a set is missing: one stored entry
 /// of `MissingParts` (and of `MissingMinifigures`, with no color).
+/// Stored with sets since schema version 5: add only optional properties,
+/// or builds without them can't read what newer ones saved.
 public nonisolated struct MissingPartCount: Codable, Hashable, Sendable {
   public var partNumber: String
   /// Empty when the catalog gave none, or for a minifigure.

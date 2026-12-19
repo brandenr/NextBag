@@ -125,7 +125,9 @@ public nonisolated struct CatalogMinifigure: Hashable, Sendable, Identifiable {
   public var id: String { figureNumber }
 }
 
-/// A building instructions booklet for a set.
+/// A building instructions booklet for a set. Stored with sets since schema
+/// version 5 (`LegoSet.instructionBooklets`): add only optional properties,
+/// or builds without them can't read what newer ones saved.
 public nonisolated struct InstructionBooklet: Hashable, Sendable, Identifiable, Codable {
   public var title: String
   public var pdfURL: URL

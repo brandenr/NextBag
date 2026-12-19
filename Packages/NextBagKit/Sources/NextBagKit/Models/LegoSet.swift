@@ -94,7 +94,7 @@ public final class LegoSet {
     set {
       let encoded = newValue.encoded
       if encoded != missingPartsRaw { missingPartsRaw = encoded }
-      syncMissingPartList()
+      setIfChanged(newValue.entries, at: \.missingPartList)
     }
   }
 
@@ -104,7 +104,7 @@ public final class LegoSet {
     set {
       let encoded = newValue.encoded
       if encoded != missingMinifiguresRaw { missingMinifiguresRaw = encoded }
-      syncMissingMinifigureList()
+      setIfChanged(newValue.entries, at: \.missingMinifigureList)
     }
   }
 
@@ -155,7 +155,7 @@ public final class LegoSet {
     if figures != missingMinifigures { missingMinifigures = figures }
     if instructionsRaw.isEmpty, !other.instructionsRaw.isEmpty {
       instructionsRaw = other.instructionsRaw
-      syncInstructionBooklets()
+      syncTypedLists()
       instructionsCheckedAt = other.instructionsCheckedAt
     } else if instructionsCheckedAt == nil {
       instructionsCheckedAt = other.instructionsCheckedAt
@@ -168,7 +168,7 @@ public final class LegoSet {
   /// can be looked up for the new number.
   public func clearSavedInstructions() {
     if !instructionsRaw.isEmpty { instructionsRaw = "" }
-    syncInstructionBooklets()
+    syncTypedLists()
     if instructionsCheckedAt != nil { instructionsCheckedAt = nil }
   }
 
@@ -177,7 +177,8 @@ public final class LegoSet {
     get { InstructionBooklet.decodeList(instructionsRaw) }
     set {
       instructionsRaw = InstructionBooklet.encodeList(newValue)
-      syncInstructionBooklets()
+      // From the text, which drops what it can't hold (an http link, say).
+      setIfChanged(savedBooklets, at: \.instructionBooklets)
     }
   }
 
