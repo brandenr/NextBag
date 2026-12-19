@@ -55,8 +55,37 @@ struct CloudKitSchemaTests {
     #expect(added == two.entityVersionHashesByName)
   }
 
-  /// A store made by a version 2 build opens as version 3 with its sets.
-  @Test func aVersionTwoStoreOpensAsVersionThree() throws {
+  /// Version 3's frozen copies must match the models that shipped in it:
+  /// version 2's sets, photos and log entries, and today's wishlist.
+  @Test func versionThreeIsFrozen() throws {
+    let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV3.models))
+    let live = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV4.models))
+    let two = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
+    #expect(frozen.entityVersionHashesByName["LegoSet"] == two.entityVersionHashesByName["LegoSet"])
+    for name in ["SetPhoto", "BuildLogEntry", "WishlistItem"] {
+      #expect(frozen.entityVersionHashesByName[name] == live.entityVersionHashesByName[name], "\(name) changed")
+    }
+  }
+
+  /// Version 4 only adds the missing minifigures to a set, so every other
+  /// model keeps its shape and older builds keep syncing.
+  @Test func versionFourOnlyAddsMissingMinifigures() throws {
+    let three = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV3.models))
+    let four = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV4.models))
+    var unchanged = four.entityVersionHashesByName
+    unchanged.removeValue(forKey: "LegoSet")
+    var before = three.entityVersionHashesByName
+    before.removeValue(forKey: "LegoSet")
+    #expect(unchanged == before)
+
+    let oldFields = Set(try #require(three.entitiesByName["LegoSet"]).attributesByName.keys)
+    let newFields = Set(try #require(four.entitiesByName["LegoSet"]).attributesByName.keys)
+    #expect(newFields.subtracting(oldFields) == ["missingMinifiguresRaw"])
+    #expect(oldFields.isSubset(of: newFields))
+  }
+
+  /// A store made by a version 2 build opens as the newest version with its sets.
+  @Test func aVersionTwoStoreOpensAsTheNewestVersion() throws {
     let folder = URL.temporaryDirectory.appending(path: "NextBagMigration-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -76,6 +105,7 @@ struct CloudKitSchemaTests {
     #expect(sets.first?.bagCount == 4)
     #expect(sets.first?.photos?.count == 1)
     #expect(sets.first?.logEntries?.count == 1)
+    #expect(sets.first?.missingMinifigures.isEmpty == true)
 
     context.insert(WishlistItem(setNumber: "75316-1", name: "Mandalorian Starfighter", theme: "Star Wars"))
     try context.save()

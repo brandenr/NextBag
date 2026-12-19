@@ -35,6 +35,9 @@ public final class LegoSet {
   public var lastWorkedOn: Date?
   /// `MissingParts` as text. Read and write it through `missingParts`.
   public var missingPartsRaw: String = ""
+  /// `MissingMinifigures` as text. Read and write it through
+  /// `missingMinifigures`. Added in schema version 4.
+  public var missingMinifiguresRaw: String = ""
   /// Instruction booklets found for the set, one "title<TAB>link" a line.
   /// Read and write through `savedBooklets`.
   public var instructionsRaw: String = ""
@@ -85,6 +88,15 @@ public final class LegoSet {
     }
   }
 
+  /// The minifigures the set no longer has.
+  public var missingMinifigures: MissingMinifigures {
+    get { MissingMinifigures(encoded: missingMinifiguresRaw) }
+    set {
+      let encoded = newValue.encoded
+      if encoded != missingMinifiguresRaw { missingMinifiguresRaw = encoded }
+    }
+  }
+
   /// Whether progress moves bag by bag: a new build with its bags counted.
   public var tracksBags: Bool { kind.tracksBags && bagCount > 0 }
 
@@ -122,12 +134,14 @@ public final class LegoSet {
 
   /// Fills in what this copy of a set lacks from another copy that's about
   /// to be removed, so nothing typed on either is lost: where the pieces
-  /// are kept, missing pieces, saved instructions, bag count and when it
-  /// was last worked on.
+  /// are kept, missing pieces and minifigures, saved instructions, bag
+  /// count and when it was last worked on.
   public func takeDetailsMissing(from other: LegoSet) {
     if storageSpot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { storageSpot = other.storageSpot }
     let missing = missingParts.merged(with: other.missingParts)
     if missing != missingParts { missingParts = missing }
+    let figures = missingMinifigures.merged(with: other.missingMinifigures)
+    if figures != missingMinifigures { missingMinifigures = figures }
     if instructionsRaw.isEmpty, !other.instructionsRaw.isEmpty {
       instructionsRaw = other.instructionsRaw
       instructionsCheckedAt = other.instructionsCheckedAt

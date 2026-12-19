@@ -51,6 +51,51 @@
         }
       }
     },
+    "%lld in the set · %@" : {},
+    "%lld minifigures" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minifigure"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minifigures"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld minifigures missing" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minifigure missing"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minifigures missing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld" : {},
     "%lld of %lld done" : {},
     "%lld photos couldn't be loaded." : {
@@ -394,10 +439,12 @@
     "Add or check your Brickset key in Settings to find instructions." : {},
     "Add or check your Rebrickable key in Settings to look up sets." : {},
     "Add or check your Rebrickable key in Settings to search the catalog." : {},
+    "Add or check your Rebrickable key in Settings to see this set's minifigures." : {},
     "Add or check your Rebrickable key in Settings to see this set's parts." : {},
     "Add or check your Rebrickable key in Settings to see which of your sets have this piece." : {},
     "Add or check your Rebrickable key to see which sets these pieces come from." : {},
     "Add the set's number to find its instructions." : {},
+    "Add the set's number to look up its minifigures." : {},
     "Add the set's number to look up its parts." : {},
     "Add to Collection" : {},
     "Add to Wishlist" : {},
@@ -530,6 +577,7 @@
     "Edit Wishlist Note" : {},
     "Edit the set's name, number, theme and kind" : {},
     "Entry deleted" : {},
+    "Every minifigure is here" : {},
     "Every set with a number is already filled in." : {},
     "Every set with a number is filled in." : {},
     "Fill In Sets" : {},
@@ -613,7 +661,9 @@
     "LEGO.com lists no price here" : {},
     "LEGO.com's price, from Brickset. Checked about once a week." : {},
     "Load More" : {},
+    "Load minifigures" : {},
     "Load parts list" : {},
+    "Loading the minifigures…" : {},
     "Loading the parts list…" : {},
     "Log a Session" : {},
     "Look Up" : {},
@@ -627,6 +677,7 @@
     "Looking up the set…" : {},
     "Looks like" : {},
     "Looks like the whole set" : {},
+    "Minifigures" : {},
     "Missing" : {},
     "More" : {},
     "Most pieces have their number molded on them, often underneath. Rebrickable and BrickLink numbers both work." : {},
@@ -640,6 +691,7 @@
     "No Rebuilds Yet" : {},
     "No Sets Yet" : {},
     "No Wishlist Sets Yet" : {},
+    "No minifigures come with this set." : {},
     "No photos yet." : {},
     "No pieces are marked missing." : {},
     "No pieces missing" : {},
@@ -697,6 +749,7 @@
     "Rebrickable didn't accept your key. Check it in Settings." : {},
     "Rebrickable doesn't know part %@. Check the number and try again." : {},
     "Rebrickable doesn't know this piece. Try another photo, or type its part number." : {},
+    "Rebrickable has no minifigures list for this set number." : {},
     "Rebrickable has no parts list for this set number." : {},
     "Rebrickable is busy. Try again in a minute." : {},
     "Rebrickable lists no parts for this set." : {},
@@ -722,6 +775,8 @@
     "Searching the catalog…" : {},
     "See every piece in the set, stickers and printed parts too, and mark the ones that are missing." : {},
     "See every piece in the set, stickers and printed parts too." : {},
+    "See which minifigures come with the set, and mark the ones you no longer have." : {},
+    "See which minifigures come with the set." : {},
     "Select a Set" : {},
     "Set" : {},
     "Set details and finding sets from photographed pieces come from Rebrickable, which needs a free API key. Sign in at rebrickable.com, open your account settings, choose API, and generate a key. The key syncs to your other devices through iCloud Keychain." : {},
@@ -788,6 +843,9 @@
     "The instructions couldn't be loaded this time. Try again." : {},
     "The lookup didn't work this time. Try again." : {},
     "The lookup service is busy. Try again in a minute." : {},
+    "The minifigures couldn't be loaded this time. Try again." : {},
+    "The minifigures didn't finish loading. Try again." : {},
+    "The missing minifigures couldn't be saved. Try again." : {},
     "The missing pieces couldn't be saved. Try again." : {},
     "The parts list couldn't be loaded this time. Try again." : {},
     "The parts list didn't finish loading. Try again." : {},

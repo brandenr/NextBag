@@ -86,30 +86,10 @@ struct PartsListSection: View {
         switch loader.phase {
         case .idle:
           loadPrompt
-        case .loading:
-          HStack(spacing: 14) {
-            BrickBuildingIndicator()
-            Text("Loading the parts list…")
-              .font(.brick(.subheadline, weight: .semibold))
-              .foregroundStyle(BrickPalette.ink)
-          }
-          .padding(.vertical, 6)
         case .loaded:
           loadedSummary
-        case .failed:
-          if let message = loader.message {
-            Text(message)
-              .font(.callout)
-              .foregroundStyle(BrickPalette.inkSecondary)
-          }
-          if loader.needsCatalogKey {
-            NavigationLink("Add Rebrickable Key") { ServiceKeyForm(.rebrickable) }
-          }
-          if hasSetNumber {
-            Button("Try Again", systemImage: "arrow.clockwise", action: load)
-              .buttonStyle(.brick(.yellow))
-              .padding(.vertical, 4)
-          }
+        case .loading, .failed:
+          CatalogListStatusRows(loader: loader, loadingTitle: "Loading the parts list…", canRetry: hasSetNumber, retry: load)
         }
       } else {
         loadPrompt

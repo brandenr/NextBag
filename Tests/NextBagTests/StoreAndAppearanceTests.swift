@@ -55,6 +55,9 @@ struct StoreTests {
     var missing = MissingParts()
     missing.setCount(2, for: .init(partNumber: "3001", color: "Red"))
     older.missingParts = missing
+    var figures = MissingMinifigures()
+    figures.setCount(1, for: "fig-000123")
+    older.missingMinifigures = figures
     let busier = LegoSet(setNumber: "21129", name: "The Mushroom Island", theme: "Minecraft", buildProgress: 0.6)
     busier.seedKey = "21129"
     busier.dateAdded = Date(timeIntervalSince1970: 200)
@@ -75,6 +78,7 @@ struct StoreTests {
     // Details typed only on the removed copy move over too.
     #expect(kept.storageSpot == "Bin 4")
     #expect(kept.missingParts.totalPieces == 2)
+    #expect(kept.missingMinifigures.count(for: "fig-000123") == 1)
   }
 
   @Test func catalogFillOnlyFillsEmptyDetails() throws {

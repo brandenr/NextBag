@@ -24,6 +24,8 @@ DEFINE SCHEMA
         CD_kindRawValue STRING,
         CD_kindRawValue_ckAsset ASSET,
         CD_lastWorkedOn TIMESTAMP,
+        CD_missingMinifiguresRaw STRING,
+        CD_missingMinifiguresRaw_ckAsset ASSET,
         CD_missingPartsRaw STRING,
         CD_missingPartsRaw_ckAsset ASSET,
         CD_name STRING,
