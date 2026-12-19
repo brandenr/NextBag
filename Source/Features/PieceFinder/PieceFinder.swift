@@ -8,14 +8,15 @@ nonisolated struct PieceGuess: Hashable, Sendable {
   var name: String
 }
 
-/// A set the user owns, as the catalog lists it, that has the piece.
+/// A set the user owns that has the piece.
 nonisolated struct OwnedPieceMatch: Identifiable, Hashable, Sendable {
-  var set: CatalogSet
+  /// The owned set's number, as the collection writes it.
+  var setNumber: String
   /// The guesses for the piece that this set has, likeliest first.
   var matchedPieces: [String]
 
   /// The set number without its variant suffix, as `OwnedSetMatcher` compares them.
-  var id: String { OwnedSetMatcher.normalized(set.setNumber) }
+  var id: String { OwnedSetMatcher.normalized(setNumber) }
 }
 
 /// Answers "which of my sets is this piece from?": takes guesses for one
@@ -92,22 +93,31 @@ nonisolated struct PieceFinder: Sendable {
   /// Looks up each guess (up to `maximumPieces`) and keeps the owned sets
   /// that contain it. A failed lookup for one guess doesn't throw away what
   /// the others found; an error is thrown only when no guess got an answer.
-  func ownedSets(for guesses: [PieceGuess], ownedSetNumbers: Set<String>) async throws -> Result {
+  /// `progress` hears how far each guess has got through the owned sets.
+  func ownedSets(
+    for guesses: [PieceGuess],
+    ownedSetNumbers: Set<String>,
+    progress: OwnedSetMatcher.Progress? = nil
+  ) async throws -> Result {
     let searched = Array(guesses.prefix(maximumPieces))
     guard !searched.isEmpty, !ownedSetNumbers.isEmpty else {
       return Result(searched: searched, matches: [])
     }
 
     let matcher = OwnedSetMatcher(catalog: catalog)
-    var found: [(piece: PieceGuess, sets: [CatalogSet])] = []
+    var found: [(piece: PieceGuess, setNumbers: [String])] = []
     var unknown: [PieceGuess] = []
     var needsCatalog = false
     var firstFailure: (any Error)?
 
     lookups: for guess in searched {
       do {
-        let sets = try await matcher.ownedSets(containingPart: guess.partNumber, ownedSetNumbers: ownedSetNumbers)
-        found.append((guess, sets))
+        let numbers = try await matcher.ownedSets(
+          containingPart: guess.partNumber,
+          ownedSetNumbers: ownedSetNumbers,
+          progress: progress
+        )
+        found.append((guess, numbers))
       } catch ServiceError.notFound {
         unknown.append(guess)
       } catch let error as ServiceError where error.isNotConfigured {
@@ -135,14 +145,14 @@ nonisolated struct PieceFinder: Sendable {
   /// Joins the owned sets found for each guess into one list: sets in the
   /// order the guesses came (likeliest first), each set once, with the names
   /// of every guess it has.
-  static func combine(_ found: [(piece: PieceGuess, sets: [CatalogSet])]) -> [OwnedPieceMatch] {
+  static func combine(_ found: [(piece: PieceGuess, setNumbers: [String])]) -> [OwnedPieceMatch] {
     var byKey: [String: OwnedPieceMatch] = [:]
     var order: [String] = []
     for entry in found {
-      for set in entry.sets {
-        let key = OwnedSetMatcher.normalized(set.setNumber)
+      for number in entry.setNumbers {
+        let key = OwnedSetMatcher.normalized(number)
         if byKey[key] == nil {
-          byKey[key] = OwnedPieceMatch(set: set, matchedPieces: [])
+          byKey[key] = OwnedPieceMatch(setNumber: number, matchedPieces: [])
           order.append(key)
         }
         if byKey[key]?.matchedPieces.contains(entry.piece.name) == false {

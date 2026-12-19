@@ -5,17 +5,16 @@ import Testing
 
 /// A catalog with fixed answers, the pattern every service test follows.
 private nonisolated struct FakeCatalog: PartialSetCatalog {
-  var setsByPart: [String: [CatalogSet]] = [:]
+  /// Part numbers in each set's parts list.
+  var partsBySet: [String: [String]] = [:]
 
   func set(number: String) async throws -> CatalogSet { throw ServiceError.notFound }
-  func parts(inSet setNumber: String) async throws -> [CatalogPart] { [] }
-  func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
-    setsByPart[partNumber] ?? []
+  func parts(inSet setNumber: String) async throws -> [CatalogPart] {
+    (partsBySet[setNumber] ?? []).map { CatalogPart(partNumber: $0, name: $0, color: nil, quantity: 1, kind: .brick) }
   }
-}
-
-private func catalogSet(_ number: String) -> CatalogSet {
-  CatalogSet(setNumber: number, name: "Set \(number)", theme: "Star Wars")
+  func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
+    []
+  }
 }
 
 @Suite struct ServiceTests {
@@ -29,11 +28,11 @@ private func catalogSet(_ number: String) -> CatalogSet {
     }
   }
 
-  @Test func matcherKeepsOnlyOwnedSets() async throws {
-    let catalog = FakeCatalog(setsByPart: ["3001": [catalogSet("75316-1"), catalogSet("10230-1"), catalogSet("99999-1")]])
+  @Test func matcherReadsOnlyOwnedSets() async throws {
+    let catalog = FakeCatalog(partsBySet: ["75316": ["3001"], "10230": ["3001", "3020"], "99999": ["3001"], "21129": ["3020"]])
     let matches = try await OwnedSetMatcher(catalog: catalog)
-      .ownedSets(containingPart: "3001", ownedSetNumbers: ["75316", "10230"])
-    #expect(matches.map(\.setNumber) == ["75316-1", "10230-1"])
+      .ownedSets(containingPart: "3001", ownedSetNumbers: ["75316", "10230", "21129"])
+    #expect(matches == ["10230", "75316"])
   }
 
   @Test func liveServicesNeedAKeyOnlyForTheCatalog() async {
@@ -42,7 +41,9 @@ private func catalogSet(_ number: String) -> CatalogSet {
       try await services.catalog.set(number: "75316")
     }
     #expect(services.partRecognizer is BrickognizeRecognizer)
-    #expect(AppServices.live(rebrickableKey: "abc").catalog is RebrickableCatalog)
+    // Parts lists are kept on the device, in front of Rebrickable.
+    let catalog = AppServices.live(rebrickableKey: "abc").catalog as? CachedPartsCatalog
+    #expect(catalog?.base is RebrickableCatalog)
   }
 
   @Test func liveServicesShareTheGivenNetworkClient() async throws {

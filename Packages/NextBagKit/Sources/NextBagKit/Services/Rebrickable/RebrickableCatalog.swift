@@ -71,7 +71,7 @@ actor RebrickableCatalog: SetCatalog {
   }
 
   func sets(containingPart partNumber: String) async throws -> [CatalogSet] {
-    let partNum = try await rebrickablePartNumber(for: partNumber)
+    let partNum = try await catalogPartNumber(for: partNumber)
     let colors: [RBPartColor] = try await allPages("parts/\(partNum)/colors/", maxPages: 2)
     let topColors = colors.sorted { $0.numSets > $1.numSets }.prefix(colorsPerPart)
     var seen = Set<String>()
@@ -112,11 +112,9 @@ actor RebrickableCatalog: SetCatalog {
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
-  // MARK: Helpers
-
   /// Brickognize names parts by their BrickLink number. Rebrickable mostly
   /// uses the same number; where it doesn't, look the BrickLink one up.
-  private func rebrickablePartNumber(for partNumber: String) async throws -> String {
+  func catalogPartNumber(for partNumber: String) async throws -> String {
     do {
       let part: RBPart = try await get("parts/\(partNumber)/")
       return part.partNum
@@ -126,6 +124,8 @@ actor RebrickableCatalog: SetCatalog {
       return first.partNum
     }
   }
+
+  // MARK: Helpers
 
   private func catalogSet(_ set: RBSet) async throws -> CatalogSet {
     CatalogSet(

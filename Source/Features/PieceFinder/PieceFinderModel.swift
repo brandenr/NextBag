@@ -19,6 +19,10 @@ final class PieceFinderModel {
   private(set) var message: String?
   /// Finding sets needs a Rebrickable key that isn't there or isn't accepted.
   private(set) var needsCatalogKey = false
+  /// How many owned sets the search has checked, out of `setsToCheck`.
+  /// The first search reads every set's parts list, so it can take a while.
+  private(set) var setsChecked = 0
+  private(set) var setsToCheck = 0
   /// Counts searches, so one that a newer search (or a reset) replaced stops writing.
   @ObservationIgnored private var generation = 0
 
@@ -91,7 +95,9 @@ final class PieceFinderModel {
 
   private func find(_ guesses: [PieceGuess], with finder: PieceFinder, ownedSetNumbers: Set<String>, ticket: Int, typed: Bool) async {
     do {
-      let result = try await finder.ownedSets(for: guesses, ownedSetNumbers: ownedSetNumbers)
+      let result = try await finder.ownedSets(for: guesses, ownedSetNumbers: ownedSetNumbers) { [weak self] checked, total in
+        await self?.showProgress(checked: checked, of: total, ticket: ticket)
+      }
       guard isCurrent(ticket) else { return }
       searched = result.searched
       matches = result.matches
@@ -117,7 +123,7 @@ final class PieceFinderModel {
         ? String(localized: "Rebrickable doesn't know part \(result.searched[0].partNumber). Check the number and try again.")
         : String(localized: "Rebrickable doesn't know this piece. Try another photo, or type its part number.")
     }
-    return String(localized: "None of your sets has this piece, as far as Rebrickable's lists show. Only sets with a set number are checked.")
+    return String(localized: "None of your sets has this piece, in any color, as far as Rebrickable's parts lists show. Only sets with a set number are checked.")
   }
 
   // MARK: Steps
@@ -133,6 +139,12 @@ final class PieceFinderModel {
     if ticket == generation { phase = .finished }
   }
 
+  private func showProgress(checked: Int, of total: Int, ticket: Int) {
+    guard isCurrent(ticket) else { return }
+    setsChecked = checked
+    setsToCheck = total
+  }
+
   private func isCurrent(_ ticket: Int) -> Bool {
     ticket == generation && !Task.isCancelled
   }
@@ -143,6 +155,8 @@ final class PieceFinderModel {
     matches = []
     message = nil
     needsCatalogKey = false
+    setsChecked = 0
+    setsToCheck = 0
   }
 
   /// Shrinks the photo for upload off the main actor.

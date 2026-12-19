@@ -8,12 +8,24 @@ import Foundation
 public nonisolated protocol SetCatalog: Sendable {
   func set(number: String) async throws -> CatalogSet
   func parts(inSet setNumber: String) async throws -> [CatalogPart]
-  /// Sets that contain a part, for "which of my sets is this piece from?".
+  /// Sets that contain a part, ranked for suggestions: a catalog may look
+  /// through only a part's commonest colors, so this isn't a full list.
   func sets(containingPart partNumber: String) async throws -> [CatalogSet]
+  /// The catalog's own number for a part, which can differ from the number
+  /// a recognizer or a person gives (Brickognize uses BrickLink's numbers).
+  /// Throws `ServiceError.notFound` for a part the catalog doesn't know.
+  func catalogPartNumber(for partNumber: String) async throws -> String
   /// One page of every set in the catalog that matches, owned or not.
   func searchSets(_ query: CatalogQuery) async throws -> CatalogPage
   /// The top-level themes, by name, for narrowing a search.
   func themes() async throws -> [CatalogTheme]
+}
+
+public nonisolated extension SetCatalog {
+  /// A catalog that numbers parts the way they're given needs no lookup.
+  func catalogPartNumber(for partNumber: String) async throws -> String {
+    partNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
 }
 
 /// Instruction booklets (planned source: Brickset).
