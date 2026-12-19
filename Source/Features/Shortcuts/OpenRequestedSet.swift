@@ -5,8 +5,8 @@ import SwiftUI
 
 /// Shows what Siri, Shortcuts, Spotlight or Visual Intelligence asked for:
 /// an owned set's page once the window's sets include it (on a cold launch
-/// they load a moment later), or a sheet for a catalog set, a piece or a
-/// picture's matches.
+/// they load a moment later), or a sheet for a catalog set, a piece, a
+/// picture's matches or a catalog search.
 struct OpenRequestedSet: ViewModifier {
   @Environment(SetNavigator.self) private var navigator: SetNavigator?
   let sets: [LegoSet]
@@ -32,6 +32,8 @@ struct OpenRequestedSet: ViewModifier {
           PieceFinderView(initialPartNumber: partNumber) { sheetPick.pick($0) }
         case .photoMatches(let jpeg):
           PhotoMatchesView(imageData: jpeg) { sheetPick.pick($0) }
+        case .catalogSearch(let text):
+          CatalogSearchView(initialText: text) { sheetPick.pick($0) }
         case .set:
           EmptyView()
         }
@@ -52,7 +54,7 @@ struct OpenRequestedSet: ViewModifier {
         sheetPick.pick(set)
         sheet = nil
       }
-    case .catalogSet, .piece, .photoMatches:
+    case .catalogSet, .piece, .photoMatches, .catalogSearch:
       // The newer request wins over a set an earlier one is waiting to open.
       sheetPick.cancel()
       sheet = RequestSheet(request: request)

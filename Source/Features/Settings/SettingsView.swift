@@ -3,8 +3,8 @@ import SwiftData
 import SwiftUI
 
 /// App settings: the Rebrickable and Brickset keys that set lookups and
-/// instructions need, filling in set pictures from the catalog, iCloud
-/// sync, and the brick spill toy.
+/// instructions need, filling in set pictures from the catalog, every set
+/// in Spotlight, iCloud sync, and the brick spill toy.
 struct SettingsView: View {
   /// False in the Mac's Settings window, which closes like any window.
   var showsDoneButton = true
@@ -36,6 +36,8 @@ struct SettingsView: View {
         }
 
         CatalogPictureSection()
+
+        SpotlightCatalogSection()
 
         if let activity = syncMonitor?.status {
           Section {

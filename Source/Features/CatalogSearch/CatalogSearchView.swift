@@ -20,13 +20,18 @@ struct CatalogSearchView: View {
   @Environment(PendingDeletes.self) private var pendingDeletes: PendingDeletes?
   @Query(sort: \LegoSet.name) private var allSets: [LegoSet]
   @Query(sort: \WishlistItem.dateAdded) private var allWishlist: [WishlistItem]
-  @State private var model = CatalogSearchModel()
+  @State private var model: CatalogSearchModel
   /// The catalog pages pushed over the results.
   @State private var path: [CatalogSet] = []
   @FocusState private var isSearchFocused: Bool
 
-  init(onSelect: ((LegoSet) -> Void)? = nil) {
+  /// - Parameter initialText: Words to search for as the sheet opens, such
+  ///   as those handed over by "Find a set in Next Bag".
+  init(initialText: String = "", onSelect: ((LegoSet) -> Void)? = nil) {
     self.onSelect = onSelect
+    let model = CatalogSearchModel()
+    model.text = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
+    _model = State(initialValue: model)
   }
 
   /// The settings' services pick up a key added while the sheet is open.

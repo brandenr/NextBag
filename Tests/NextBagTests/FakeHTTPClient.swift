@@ -7,6 +7,9 @@ final nonisolated class FakeHTTPClient: HTTPClient, @unchecked Sendable {
   struct Reply {
     var status: Int
     var body: String
+    /// Raw bytes to send instead of `body`, such as a gzip file.
+    var data: Data?
+    var headers: [String: String] = [:]
   }
 
   private let lock = NSLock()
@@ -34,8 +37,8 @@ final nonisolated class FakeHTTPClient: HTTPClient, @unchecked Sendable {
       replies[key] = queue
       return next
     }
-    let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: nil)!
+    let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: reply.headers)!
     if let error = ServiceError(httpStatus: reply.status) { throw error }
-    return (Data(reply.body.utf8), response)
+    return (reply.data ?? Data(reply.body.utf8), response)
   }
 }

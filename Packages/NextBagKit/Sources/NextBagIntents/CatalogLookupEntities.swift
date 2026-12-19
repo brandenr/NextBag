@@ -1,12 +1,15 @@
 import AppIntents
+import CoreSpotlight
 import Foundation
 import NextBagKit
 import OSLog
+import UniformTypeIdentifiers
 
-/// A catalog set the collection doesn't have, as Visual Intelligence shows
-/// it. Its ID is the catalog's set number ("75192-1"); tapping it opens the
-/// set's catalog page (`OpenCatalogSetIntent`).
-public struct CatalogSetEntity: AppEntity {
+/// A catalog set the collection doesn't have, as Visual Intelligence and
+/// Spotlight show it (`CatalogSpotlightIndexer`). Its ID is the catalog's
+/// set number ("75192-1"); tapping it opens the set's catalog page
+/// (`OpenCatalogSetIntent`).
+public struct CatalogSetEntity: AppEntity, IndexedEntity {
   public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Catalog Set")
   public static let defaultQuery = CatalogSetEntityQuery()
 
@@ -24,9 +27,13 @@ public struct CatalogSetEntity: AppEntity {
   /// "#75192 · Star Wars · 2017", or whichever of these the set has.
   public let detailLine: String
 
+  /// The set number without its variant ("75192"), as people type it.
+  public let boxNumber: String
+
   public init(_ set: CatalogSet, thumbnail: Data? = nil) {
     id = set.setNumber
     detailLine = set.detailLine
+    boxNumber = SetDetailsDraft.cleanedSetNumber(set.setNumber)
     self.thumbnail = thumbnail
     self.name = set.name
     self.theme = set.theme
@@ -39,6 +46,20 @@ public struct CatalogSetEntity: AppEntity {
       image: thumbnail.map { DisplayRepresentation.Image(data: $0) }
         ?? DisplayRepresentation.Image(systemName: "shippingbox")
     )
+  }
+
+  /// What Spotlight shows and searches: the name, both forms of the set
+  /// number and the theme. Ranked below owned sets (`SetEntity`), as far as
+  /// Spotlight follows the hint.
+  public var attributeSet: CSSearchableItemAttributeSet {
+    let attributes = CSSearchableItemAttributeSet(contentType: .content)
+    attributes.displayName = name
+    attributes.title = name
+    attributes.contentDescription = detailLine
+    attributes.keywords = Array(Set([boxNumber, id, theme].filter { !$0.isEmpty })).sorted()
+    attributes.thumbnailData = thumbnail
+    attributes.rankingHint = 0
+    return attributes
   }
 }
 
@@ -159,6 +180,28 @@ public struct OpenPieceIntent: OpenIntent {
   @MainActor
   public func perform() async throws -> some IntentResult {
     navigator.show(.piece(partNumber: target.id))
+    return .result()
+  }
+}
+
+/// "Find a set in Next Bag": opens Find a Set searching the catalog for the
+/// words given. Spotlight and Siri offer it to search inside the app, so a
+/// set Spotlight's own results don't show is a step away.
+public struct FindCatalogSetIntent: ShowInAppSearchResultsIntent {
+  public static let title: LocalizedStringResource = "Find a Set"
+  public static let description = IntentDescription("Searches every LEGO set in Next Bag by name or set number, owned or not.")
+  public static let searchScopes: [StringSearchScope] = [.general]
+
+  @Parameter(title: "Search")
+  public var criteria: StringSearchCriteria
+
+  @Dependency private var navigator: SetNavigator
+
+  public init() {}
+
+  @MainActor
+  public func perform() async throws -> some IntentResult {
+    navigator.show(.catalogSearch(text: criteria.term))
     return .result()
   }
 }

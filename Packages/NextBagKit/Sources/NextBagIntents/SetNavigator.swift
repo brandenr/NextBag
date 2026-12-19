@@ -20,6 +20,8 @@ public final class SetNavigator {
     case piece(partNumber: String)
     /// Every set a photo could be from (Visual Intelligence's More Results).
     case photoMatches(jpeg: Data)
+    /// Find a Set, searching the catalog for this text.
+    case catalogSearch(text: String)
   }
 
   /// The next thing to show, until a window shows it.

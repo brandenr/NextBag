@@ -85,6 +85,8 @@ public struct SetEntity: AppEntity, IndexedEntity {
     attributes.contentDescription = [detailLine, status].filter { !$0.isEmpty }.joined(separator: "\n")
     attributes.keywords = [setNumber, theme].filter { !$0.isEmpty }
     attributes.thumbnailData = thumbnail
+    // Above catalog sets (`CatalogSetEntity`, 0), as far as Spotlight follows the hint.
+    attributes.rankingHint = 1
     return attributes
   }
 }
