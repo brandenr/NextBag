@@ -41,7 +41,9 @@ struct CloudKitSchemaTests {
   /// stores made by those builds wouldn't be found as version 2.
   @Test func versionTwoIsFrozen() throws {
     let frozen = try #require(NSManagedObjectModel.makeManagedObjectModel(for: NextBagSchemaV2.models))
-    let shipped = try #require(NSManagedObjectModel.makeManagedObjectModel(for: [LegoSet.self, SetPhoto.self, BuildLogEntry.self]))
+    let shipped = try #require(NSManagedObjectModel.makeManagedObjectModel(
+      for: [NextBagSchemaV3.LegoSet.self, NextBagSchemaV3.SetPhoto.self, NextBagSchemaV3.BuildLogEntry.self]
+    ))
     #expect(frozen.entityVersionHashesByName == shipped.entityVersionHashesByName)
   }
 

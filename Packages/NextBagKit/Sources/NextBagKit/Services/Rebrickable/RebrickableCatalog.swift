@@ -94,7 +94,7 @@ actor RebrickableCatalog: SetCatalog {
   }
 
   func minifigures(inSet setNumber: String) async throws -> [CatalogMinifigure] {
-    let number = SetDetailsDraft.catalogSetNumber(setNumber) ?? setNumber
+    guard let number = SetDetailsDraft.catalogSetNumber(setNumber) else { throw ServiceError.notFound }
     let figures: [RBSetMinifig] = try await allPages("sets/\(number)/minifigs/", maxPages: 1)
     return figures.map { figure in
       CatalogMinifigure(

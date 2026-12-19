@@ -2,18 +2,6 @@ import Foundation
 import NextBagKit
 import SwiftUI
 
-/// Missing-piece marks on a parts list: what's marked now and how to save a
-/// change. Only an owned set has them.
-struct MissingPiecesMarking {
-  /// Reads the stored marks each time, so two quick changes in a row each
-  /// start from the latest marks rather than from the last redraw.
-  var current: () -> MissingParts
-  /// Saves new marks. False when the save failed.
-  var save: (MissingParts) -> Bool
-
-  var missing: MissingParts { current() }
-}
-
 /// Any set's parts list by its number: loads the list from the catalog when
 /// asked and shows it grouped (parts, then stickers, then printed parts).
 /// With `marking`, as on an owned set's page, the user can also mark how many

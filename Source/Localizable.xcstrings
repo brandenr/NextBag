@@ -903,7 +903,8 @@
     "Your sets couldn't be read, so nothing was imported. Try again." : {},
     "e.g. Blue bin 3" : {},
     "e.g. Star Wars" : {},
-    "iCloud" : {}
+    "iCloud" : {},
+    "missing" : {}
   },
   "version" : "1.0"
 }

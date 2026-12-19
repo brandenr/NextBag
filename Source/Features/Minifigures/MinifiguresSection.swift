@@ -2,18 +2,6 @@ import Foundation
 import NextBagKit
 import SwiftUI
 
-/// Missing-minifigure marks: what's marked now and how to save a change.
-/// Only an owned set has them.
-struct MissingMinifiguresMarking {
-  /// Reads the stored marks each time, so two quick changes in a row each
-  /// start from the latest marks rather than from the last redraw.
-  var current: () -> MissingMinifigures
-  /// Saves new marks. False when the save failed.
-  var save: (MissingMinifigures) -> Bool
-
-  var missing: MissingMinifigures { current() }
-}
-
 /// Any set's minifigures by its number (issue 37): loads the list from the
 /// catalog when asked and shows each figure. With `marking`, as on an owned
 /// set's page, the user can mark how many of each are missing; without it,
